@@ -391,7 +391,9 @@ pub async fn self_verify(app: AppHandle) -> serde_json::Value {
         if !key_configured() {
             return serde_json::json!({"status": "source"});
         }
-        let Ok(exe) = std::env::current_exe() else { return serde_json::json!({"status": "unknown"}) };
+        // An AppImage is checked as the whole .AppImage file; everything else by its executable.
+        let appimage = std::env::var_os("APPIMAGE").map(std::path::PathBuf::from);
+        let Some(exe) = appimage.clone().or_else(|| std::env::current_exe().ok()) else { return serde_json::json!({"status": "unknown"}) };
         let Ok(bytes) = std::fs::read(&exe) else { return serde_json::json!({"status": "unknown"}) };
         let got = hex::encode(Sha256::digest(&bytes));
         let base = format!("https://github.com/{REPO}/releases/download/v{}", current());
@@ -399,7 +401,7 @@ pub async fn self_verify(app: AppHandle) -> serde_json::Value {
         else {
             return serde_json::json!({"status": "unknown", "detail": "offline or not an official release"});
         };
-        let name = format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH);
+        let name = format!("{}-{}{}", std::env::consts::OS, std::env::consts::ARCH, if appimage.is_some() { "-appimage" } else { "" });
         match verify_sums(&sums, &asc, &name) {
             Ok(want) if want == got => serde_json::json!({"status": "official", "detail": got}),
             Ok(_) => serde_json::json!({"status": "mismatch", "detail": got}),

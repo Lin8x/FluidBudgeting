@@ -10,7 +10,7 @@ description: |
 license: Apache-2.0
 website: https://github.com/Lin8x/FluidBudgeting
 contact: lin8x.github@gmail.com
-icon: ../../apps/desktop/src-tauri/icons/128x128@2x.png
+icon: apps/desktop/src-tauri/icons/128x128@2x.png
 grade: stable
 confinement: strict
 platforms:
@@ -27,8 +27,13 @@ apps:
 parts:
   fluidbudgeting:
     plugin: dump
-    source: https://github.com/Lin8x/FluidBudgeting/releases/download/v@VERSION@/FluidBudgeting-linux-$CRAFT_ARCH_BUILD_FOR.deb
+    source:
+      - on amd64: https://github.com/Lin8x/FluidBudgeting/releases/download/v@VERSION@/FluidBudgeting-linux-amd64.deb
+      - on arm64: https://github.com/Lin8x/FluidBudgeting/releases/download/v@VERSION@/FluidBudgeting-linux-arm64.deb
     source-type: deb
+    source-checksum:
+      - on amd64: sha256/@SHA256:FluidBudgeting-linux-amd64.deb@
+      - on arm64: sha256/@SHA256:FluidBudgeting-linux-arm64.deb@
     override-prime: |
       craftctl default
       mkdir -p usr/share/applications

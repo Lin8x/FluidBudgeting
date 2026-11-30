@@ -1,0 +1,114 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # PR builds have no signing secrets: skip updater signatures.
+  TAURI_ARGS: --config {"bundle":{"createUpdaterArtifacts":false}}
+
+jobs:
+  lint-test:
+    name: Lint and test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { desktop-deps: "true" }
+      - run: scripts/lint.sh
+      - run: scripts/test.sh --e2e
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: rustsec/audit-check@v2
+        with: { token: "${{ secrets.GITHUB_TOKEN }}" }
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: web/package.json }
+      - run: pnpm --dir web audit --prod --audit-level high
+
+  desktop:
+    name: Desktop (${{ matrix.name }})
+    needs: lint-test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x86_64, os: ubuntu-22.04 }
+          - { name: linux-aarch64, os: ubuntu-22.04-arm }
+          - { name: macos-universal, os: macos-14, target: universal-apple-darwin }
+          - { name: windows-x64, os: windows-2022 }
+    runs-on: ${{ matrix.os }}
+    env:
+      TAURI_TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          desktop-deps: "true"
+          rust-targets: ${{ matrix.target == 'universal-apple-darwin' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - run: scripts/build.sh desktop
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with: { name: "desktop-${{ matrix.name }}", path: dist/, retention-days: 7 }
+
+  android:
+    name: Android
+    needs: lint-test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { android: "true" }
+      - run: scripts/build.sh android
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: dist/FluidBudgeting.apk, retention-days: 7 }
+
+  ios:
+    name: iOS (unsigned ipa + Xcode zip check)
+    needs: lint-test
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { rust-targets: "aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios", web: "false" }
+      - run: apps/ios/scripts/package.sh
+      - name: The Xcode zip builds with CODE_SIGNING_ALLOWED=NO
+        run: apps/ios/scripts/check-xcode-zip.sh dist/FluidBudgeting-iOS-Xcode.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: ios, path: "dist/FluidBudgeting*", retention-days: 7 }
+
+  docker:
+    name: Docker image
+    needs: lint-test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: true
+          tags: fluidbudgeting:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Smoke test
+        run: |
+          docker run -d --name fb -p 8080:8080 fluidbudgeting:ci
+          for i in $(seq 1 30); do curl -fsS localhost:8080/healthz && break; sleep 1; done
+          curl -fsS localhost:8080/readyz
+          curl -fsS localhost:8080/ | grep -q FluidBudgeting
+          docker logs fb

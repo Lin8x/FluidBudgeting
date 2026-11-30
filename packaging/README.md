@@ -7,14 +7,14 @@ by `scripts/render-manifests.sh` from a release's `SHA256SUMS`, and CI publishes
 | Path | Channel | Published to |
 |---|---|---|
 | `linux/` | desktop entry + AppStream metainfo | shared by every Linux package |
-| `flatpak/` | Flatpak / Flathub | `flathub/io.github.lin8x.fluidbudgeting` (PR) and the `.flatpak` bundle on releases |
+| `flatpak/` | Flatpak / Flathub | first submission is a PR to `flathub/flathub`; afterwards Flathub's bot follows releases |
 | `snap/` | Snap Store | `snapcraft upload` (needs `SNAPCRAFT_STORE_CREDENTIALS`) |
 | `aur/fluidbudgeting-bin/` | Arch User Repository | `aur.archlinux.org/fluidbudgeting-bin.git` (needs `AUR_SSH_KEY`) |
-| `rpm/` | Fedora COPR and openSUSE OBS | `copr-cli build lin8x/fluidbudgeting`, `osc` (needs `COPR_*`, `OBS_*`) |
+| `rpm/` | Fedora COPR and openSUSE OBS | COPR is automatic (needs `COPR_CONFIG`); OBS: `osc` upload of the rendered spec by hand |
 | `../flake.nix` | Nix / NixOS | this repository (`nix run github:Lin8x/FluidBudgeting`) |
 | `homebrew/` | Homebrew cask | `Lin8x/homebrew-tap` (needs `TAP_TOKEN`) |
-| `winget/` | winget | PR to `microsoft/winget-pkgs` (needs `WINGET_TOKEN`) |
-| `scoop/` | Scoop | `Lin8x/scoop-bucket` and this folder (`scoop bucket add lin8x https://github.com/Lin8x/FluidBudgeting`) |
+| `winget/` | winget | PR to `microsoft/winget-pkgs` by winget-releaser (needs `WINGET_TOKEN`); these files are the reference copy |
+| `scoop/` | Scoop | rendered into `bucket/` in this repo (`scoop bucket add lin8x https://github.com/Lin8x/FluidBudgeting`) |
 | `chocolatey/` | Chocolatey | `choco push` (needs `CHOCO_API_KEY`) |
 | `fdroid/` + `../fastlane/` | F-Droid | metadata for `fdroiddata` (reproducible build from tag) |
 | `obtainium/` | Obtainium | one-tap import link in the README |

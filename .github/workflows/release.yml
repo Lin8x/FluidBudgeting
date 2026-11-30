@@ -1,0 +1,282 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag: { description: "Existing tag to (re)build, like v1.2.3", required: true }
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  desktop:
+    name: Desktop (${{ matrix.name }})
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { name: linux-x86_64, os: ubuntu-22.04 }
+          - { name: linux-aarch64, os: ubuntu-22.04-arm }
+          - { name: macos-universal, os: macos-14, target: universal-apple-darwin }
+          - { name: windows-x64, os: windows-2022 }
+    runs-on: ${{ matrix.os }}
+    env:
+      TAURI_TARGET: ${{ matrix.target }}
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.TAG }}" }
+      - uses: ./.github/actions/setup
+        with:
+          desktop-deps: "true"
+          rust-targets: ${{ matrix.target == 'universal-apple-darwin' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - run: scripts/build.sh desktop
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with: { name: "dist-desktop-${{ matrix.name }}", path: dist/ }
+
+  android:
+    runs-on: ubuntu-24.04
+    env:
+      ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.TAG }}" }
+      - uses: ./.github/actions/setup
+        with: { android: "true" }
+      - run: |
+          [ -n "$ANDROID_KEYSTORE_B64" ] || { echo "::error::Signing secrets are missing. Run scripts/make-signing-keys.sh"; exit 1; }
+          scripts/build.sh android
+      - name: The APK is signed with the official certificate
+        run: |
+          want="$(cat apps/desktop/src-tauri/apk-cert-sha256.txt)"
+          got="$("$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs dist/FluidBudgeting.apk | sed -n 's/.*SHA-256 digest: //p' | head -1)"
+          [ "$want" = "$got" ] || { echo "::error::APK certificate $got does not match apk-cert-sha256.txt"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with: { name: dist-android, path: dist/ }
+
+  ios:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.TAG }}" }
+      - uses: ./.github/actions/setup
+        with: { rust-targets: "aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios", web: "false" }
+      - run: apps/ios/scripts/package.sh
+      - run: apps/ios/scripts/check-xcode-zip.sh dist/FluidBudgeting-iOS-Xcode.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: dist-ios, path: dist/ }
+
+  web-server:
+    name: Web app and server binaries
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.TAG }}" }
+      - uses: ./.github/actions/setup
+      - run: scripts/build.sh server
+      - if: matrix.os == 'ubuntu-24.04'
+        run: scripts/build.sh web
+      - uses: actions/upload-artifact@v4
+        with: { name: "dist-web-server-${{ matrix.os }}", path: dist/ }
+
+  publish:
+    name: Sign and publish the release
+    needs: [desktop, android, ios, web-server]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write      # create the release
+      id-token: write      # cosign keyless signing (GitHub OIDC)
+      attestations: write  # build provenance
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.TAG }}", fetch-depth: 0 }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "dist-*", path: dist, merge-multiple: true }
+      - name: Checksums and updater manifest
+        run: |
+          pip install --quiet git-cliff
+          git-cliff --latest --strip all > notes.md || echo "See CHANGELOG.md" > notes.md
+          scripts/release-assets.py "$TAG" --dist dist --notes notes.md
+      - name: SBOM (SPDX)
+        uses: anchore/sbom-action@v0
+        with: { path: ., format: spdx-json, output-file: dist/FluidBudgeting-sbom.spdx.json, upload-artifact: false }
+      - name: Re-list the SBOM in SHA256SUMS
+        run: scripts/release-assets.py "$TAG" --dist dist --notes notes.md
+      - name: Sign SHA256SUMS with the release key
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          GPG_FINGERPRINT: ${{ secrets.GPG_FINGERPRINT }}
+        run: |
+          [ -n "$GPG_PRIVATE_KEY" ] || { echo "::error::GPG_PRIVATE_KEY is missing. Run scripts/make-signing-keys.sh"; exit 1; }
+          export GNUPGHOME="$(mktemp -d)"
+          printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --quiet --import
+          for f in SHA256SUMS SHA256SUMS-binaries; do
+            printf '%s' "$GPG_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+              --local-user "$GPG_FINGERPRINT" --armor --detach-sign -o "dist/$f.asc" "dist/$f"
+          done
+          # Prove it with the public key committed in the repo, exactly as users will.
+          export GNUPGHOME="$(mktemp -d)"
+          gpg --batch --quiet --import docs/release-key.asc
+          gpg --batch --status-fd 1 --verify dist/SHA256SUMS.asc dist/SHA256SUMS | grep -q "VALIDSIG $GPG_FINGERPRINT"
+          (cd dist && sha256sum --check --quiet SHA256SUMS)
+      - uses: actions/attest-build-provenance@v2
+        with: { subject-path: "dist/*" }
+      - name: Create the GitHub release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          pre=""; case "$TAG" in *-*) pre="--prerelease" ;; esac
+          gh release view "$TAG" >/dev/null 2>&1 && gh release upload "$TAG" dist/* --clobber \
+            || gh release create "$TAG" dist/* $pre --title "FluidBudgeting ${TAG#v}" --notes-file notes.md --verify-tag
+      - name: Render store manifests
+        run: scripts/render-manifests.py "$TAG" dist/SHA256SUMS --dist dist --out dist/manifests
+      - uses: actions/upload-artifact@v4
+        with: { name: manifests, path: dist/manifests }
+
+  docker:
+    name: Docker image (multi-arch, cosign, SBOM)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.TAG }}" }
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/lin8x/fluidbudgeting
+          tags: |
+            type=semver,pattern={{version}},value=${{ env.TAG }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ env.TAG }}
+            type=raw,value=latest,enable=${{ !contains(env.TAG, '-') }}
+            type=raw,value=beta
+      - id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          sbom: true
+          provenance: mode=max
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - uses: sigstore/cosign-installer@v3
+      - name: Sign the image (keyless)
+        run: cosign sign --yes "ghcr.io/lin8x/fluidbudgeting@${{ steps.build.outputs.digest }}"
+      - uses: actions/attest-build-provenance@v2
+        with: { subject-name: ghcr.io/lin8x/fluidbudgeting, subject-digest: "${{ steps.build.outputs.digest }}", push-to-registry: true }
+
+  stores:
+    name: Publish to package managers
+    needs: publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # commit the Scoop bucket and Nix pins back to main
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/download-artifact@v4
+        with: { name: manifests, path: manifests }
+      - name: Scoop bucket and Nix pins (this repository)
+        run: |
+          [ "${TAG#*-}" = "$TAG" ] || { echo "pre-release: not updating stable pins"; exit 0; }
+          mkdir -p bucket && cp manifests/scoop/fluidbudgeting.json bucket/
+          curl -fsSL "https://github.com/${{ github.repository }}/releases/download/$TAG/SHA256SUMS" -o sums
+          python3 - "$TAG" <<'PY'
+          import json, re, sys
+          sums = dict((n, h) for h, n in (l.split() for l in open("sums")))
+          v = sys.argv[1].lstrip("v")
+          json.dump({"version": v, "appimage": {a: sums.get(f"FluidBudgeting-linux-{a}.AppImage", "0" * 64) for a in ("x86_64", "aarch64")}},
+                    open("packaging/nix/release.json", "w"), indent=2)
+          PY
+          git add bucket packaging/nix/release.json
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qm "chore(packaging): pin ${TAG} for Scoop and Nix" && git push -q || echo "nothing to update"
+      - name: Homebrew tap
+        env: { TOKEN: "${{ secrets.TAP_TOKEN }}" }
+        if: env.TOKEN != '' && !contains(env.TAG, '-')
+        run: |
+          git clone -q "https://x-access-token:$TOKEN@github.com/Lin8x/homebrew-tap.git" tap
+          mkdir -p tap/Casks && cp manifests/homebrew/fluidbudgeting.rb tap/Casks/
+          cd tap && git add -A && git -c user.name=Lin8x -c user.email=lin8x.github@gmail.com commit -qm "fluidbudgeting ${TAG#v}" && git push -q
+      - name: AUR
+        env: { AUR_SSH_KEY: "${{ secrets.AUR_SSH_KEY }}" }
+        if: env.AUR_SSH_KEY != '' && !contains(env.TAG, '-')
+        run: |
+          mkdir -p ~/.ssh && printf '%s\n' "$AUR_SSH_KEY" > ~/.ssh/aur && chmod 600 ~/.ssh/aur
+          ssh-keyscan -t ed25519 aur.archlinux.org >> ~/.ssh/known_hosts
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/aur"
+          git clone -q ssh://aur@aur.archlinux.org/fluidbudgeting-bin.git aur
+          cp manifests/aur/fluidbudgeting-bin/PKGBUILD aur/
+          docker run --rm -v "$PWD/aur:/pkg" archlinux:base bash -c \
+            "useradd -m b && chown -R b /pkg && cd /pkg && su b -c 'makepkg --printsrcinfo > .SRCINFO'"
+          cd aur && git add PKGBUILD .SRCINFO && git -c user.name=Lin8x -c user.email=lin8x.github@gmail.com commit -qm "${TAG#v}" && git push -q
+      - name: winget
+        env: { WINGET_TOKEN: "${{ secrets.WINGET_TOKEN }}" }
+        if: env.WINGET_TOKEN != '' && !contains(env.TAG, '-')
+        uses: vedantmgoyal9/winget-releaser@v2
+        with:
+          identifier: Lin8x.FluidBudgeting
+          release-tag: ${{ env.TAG }}
+          installers-regex: 'FluidBudgeting-windows-x64(-setup\.exe|\.msi)$'
+          token: ${{ secrets.WINGET_TOKEN }}
+      - name: Chocolatey
+        env: { CHOCO_API_KEY: "${{ secrets.CHOCO_API_KEY }}" }
+        if: env.CHOCO_API_KEY != '' && !contains(env.TAG, '-')
+        run: |
+          docker run --rm -v "$PWD/manifests/chocolatey:/c" -w /c -e CHOCO_API_KEY chocolatey/choco:latest bash -c \
+            'choco pack fluidbudgeting.nuspec && choco push fluidbudgeting.*.nupkg --source https://push.chocolatey.org/ --api-key "$CHOCO_API_KEY"'
+      - name: COPR (Fedora)
+        env: { COPR_CONFIG: "${{ secrets.COPR_CONFIG }}" }
+        if: env.COPR_CONFIG != '' && !contains(env.TAG, '-')
+        run: |
+          mkdir -p ~/.config && printf '%s\n' "$COPR_CONFIG" > ~/.config/copr
+          docker run --rm -v "$PWD:/w" -v "$HOME/.config/copr:/root/.config/copr:ro" -w /w fedora:latest bash -c \
+            'dnf -qy install rpm-build rpmdevtools copr-cli >/dev/null && spectool -g -R manifests/rpm/fluidbudgeting.spec && rpmbuild -bs manifests/rpm/fluidbudgeting.spec && copr-cli build lin8x/fluidbudgeting ~/rpmbuild/SRPMS/*.src.rpm'
+
+  snap:
+    name: Snap Store
+    needs: publish
+    runs-on: ubuntu-24.04
+    if: ${{ !contains(github.ref_name, '-') }}
+    env:
+      SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.TAG }}" }
+      - uses: actions/download-artifact@v4
+        with: { name: manifests, path: manifests }
+      - run: mkdir -p snap && cp manifests/snap/snapcraft.yaml snap/
+      - if: env.SNAPCRAFT_STORE_CREDENTIALS != ''
+        id: build
+        uses: snapcore/action-build@v1
+      - if: env.SNAPCRAFT_STORE_CREDENTIALS != ''
+        uses: snapcore/action-publish@v1
+        with: { snap: "${{ steps.build.outputs.snap }}", release: stable }
+
+  pages:
+    needs: publish
+    uses: ./.github/workflows/pages.yml
+    permissions: { contents: write, pages: write, id-token: write }

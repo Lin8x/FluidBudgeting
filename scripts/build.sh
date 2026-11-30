@@ -19,9 +19,11 @@ server() {
 
 desktop() {
   say "Desktop ($os $arch)"
-  (cd web && pnpm exec tauri build ${TAURI_ARGS:-})
-  b=target/release/bundle
-  [ -d "$b" ] || b=target/${TAURI_TARGET:-}/release/bundle
+  # TAURI_TARGET (e.g. universal-apple-darwin) and TAURI_ARGS come from CI.
+  # shellcheck disable=SC2086
+  (cd web && pnpm exec tauri build ${TAURI_TARGET:+--target $TAURI_TARGET} ${TAURI_ARGS:-})
+  rel=target/${TAURI_TARGET:+$TAURI_TARGET/}release
+  b=$rel/bundle
   case "$os" in
     Linux)
       deb_arch=$([ "$arch" = x86_64 ] && echo amd64 || echo arm64)
@@ -31,7 +33,7 @@ desktop() {
       for s in "$b"/appimage/*.AppImage.sig; do [ -f "$s" ] && cp "$s" "dist/FluidBudgeting-linux-$arch.AppImage.sig"; done
       # Plain tarball for install.sh, COPR/OBS and anyone who wants no package manager.
       t="$(mktemp -d)/FluidBudgeting"; mkdir -p "$t"
-      cp target/release/fluidbudgeting "$t/"
+      cp "$rel/fluidbudgeting" "$t/"
       cp packaging/linux/io.github.lin8x.fluidbudgeting.desktop packaging/linux/io.github.lin8x.fluidbudgeting.metainfo.xml install.sh LICENSE "$t/"
       sed -i "s/@VERSION@/$VERSION/; s/@DATE@/$(date +%F)/" "$t/io.github.lin8x.fluidbudgeting.metainfo.xml"
       cp apps/desktop/src-tauri/icons/128x128@2x.png "$t/icon.png"
@@ -46,7 +48,7 @@ desktop() {
       cp "$b"/nsis/*-setup.exe dist/FluidBudgeting-windows-x64-setup.exe
       for s in "$b"/nsis/*-setup.exe.sig; do [ -f "$s" ] && cp "$s" dist/FluidBudgeting-windows-x64-setup.exe.sig; done
       cp "$b"/msi/*.msi dist/FluidBudgeting-windows-x64.msi
-      t="$(mktemp -d)"; cp target/release/fluidbudgeting.exe "$t/FluidBudgeting.exe"; cp LICENSE "$t/"
+      t="$(mktemp -d)"; cp "$rel/fluidbudgeting.exe" "$t/FluidBudgeting.exe"; cp LICENSE "$t/"
       echo "This file makes FluidBudgeting portable: it updates itself in place." > "$t/portable.txt"
       (cd "$t" && 7z a -tzip "$ROOT/dist/FluidBudgeting-windows-x64-portable.zip" . >/dev/null)
       ;;

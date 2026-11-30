@@ -1,0 +1,67 @@
+name: Pages
+# The hosted PWA (https://lin8x.github.io/FluidBudgeting/), the AltStore/SideStore source and
+# the beta update feed, all from one place.
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", "crates/core/**", "apps/ios/altstore/**", ".github/workflows/pages.yml"]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: ./.github/actions/setup
+      - name: Build the PWA from the latest release tag (main when there is none)
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          tag="$(gh release view --json tagName -q .tagName 2>/dev/null || true)"
+          if [ -n "$tag" ]; then git fetch -q --tags && git checkout -q "$tag"; fi
+          pnpm --dir web install --frozen-lockfile
+          pnpm --dir web run build
+          mkdir -p site && cp -r web/dist/. site/
+          git checkout -q main
+      - name: AltStore source and update feeds
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p site/updates
+          latest="$(gh release view --json tagName -q .tagName 2>/dev/null || true)"
+          beta="$(gh release list --limit 20 --json tagName,isPrerelease -q '[.[] | select(.isPrerelease)][0].tagName' 2>/dev/null || true)"
+          if [ -n "$latest" ]; then
+            mkdir -p rel && gh release download "$latest" -p SHA256SUMS -p FluidBudgeting.ipa -p latest.json -D rel || true
+            [ -f rel/SHA256SUMS ] && scripts/render-manifests.py "$latest" rel/SHA256SUMS --dist rel --out rel/manifests --lenient \
+              && cp rel/manifests/altstore.json site/altstore.json
+            [ -f rel/latest.json ] && cp rel/latest.json site/updates/stable.json
+          fi
+          [ -f site/altstore.json ] || cp apps/ios/altstore/source.json site/altstore.json
+          # Beta channel: newest pre-release if it is newer than stable, else stable.
+          src="${beta:-$latest}"
+          if [ -n "$src" ]; then
+            gh release download "$src" -p latest.json -O site/updates/beta.json --clobber || true
+          fi
+          [ -f site/updates/beta.json ] || echo '{"version":"0.0.0","platforms":{}}' > site/updates/beta.json
+          git checkout -q -- packaging/nix/release.json 2>/dev/null || true
+          touch site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
