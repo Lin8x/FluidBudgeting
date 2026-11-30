@@ -93,6 +93,53 @@ pub fn builtin_category(vendor: &str) -> Option<&'static str> {
     VENDORS.iter().find(|(n, b, _)| vendor == *b || has_words(vendor, n)).map(|(_, _, c)| *c)
 }
 
+/// Words that give a category away when the vendor itself isn't known, checked in order.
+const KEYWORDS: &[(&str, &str)] = &[
+    ("payroll|direct dep|salary|paycheck|wages", "income"),
+    ("interest paid|dividend|refund|cashback|cash back reward", "income"),
+    ("autopay|payment thank you|credit card payment|card payment|transfer to|transfer from|xfer|zelle to self|online transfer", "transfers"),
+    ("rent|apartments|apts|property management|leasing|mortgage|hoa|homeowners assoc", "housing"),
+    ("electric|power|energy|water|sewer|utility|utilities|gas company|natural gas|waste|trash|internet|broadband|fiber|wireless|cable", "utilities"),
+    ("grocery|groceries|supermarket|market|foods|farmers|produce|butcher|bakery", "groceries"),
+    ("gas station|fuel|petro|shell oil|gasoline|chevron|exxon|sunoco|marathon|citgo|valero|wawa|racetrac", "fuel"),
+    ("parking|toll|sunpass|e-zpass|transit|metro|bus|rail|uber|lyft|taxi|cab", "transport"),
+    ("auto repair|tire|car wash|jiffy|oil change|dmv|registration", "transport"),
+    ("insurance|insur|geico|progressive|allstate|state farm|assurance", "insurance"),
+    ("pharmacy|drug|medical|clinic|hospital|dental|dentist|doctor|urgent care|vision|optical|lab corp|labcorp|quest diag|health", "health"),
+    ("coffee|cafe|espresso|roasters|tea house", "coffee"),
+    ("restaurant|grill|kitchen|pizza|pizzeria|burger|taco|sushi|diner|bistro|bbq|wings|deli|bar & |pub|tavern|eatery|steakhouse|noodle|ramen|thai|chinese|mexican|cantina|doordash|grubhub|ubereats|uber eats", "dining"),
+    ("cinema|theater|theatre|movies|concert|tickets|ticketmaster|museum|bowling|golf|arcade|games|steam|playstation|xbox|nintendo", "entertainment"),
+    ("hotel|motel|inn |resort|airbnb|vrbo|airlines|airways|air lines|flight|expedia|booking.com|travel", "travel"),
+    ("salon|barber|spa|nails|beauty|cosmetics|massage", "personal"),
+    ("vet|veterinary|pet|petco|petsmart|chewy|grooming", "pets"),
+    ("tuition|school|college|university|academy|course|udemy|coursera|books", "education"),
+    ("donation|charity|church|foundation|gofundme|giving", "gifts"),
+    ("irs|tax|treasury|dept of revenue", "taxes"),
+    ("fee|overdraft|nsf|late charge|finance charge|interest charge|annual fee", "fees"),
+    ("atm|cash withdrawal|withdrawal", "cash"),
+    ("subscription|membership|monthly plan|premium", "subscriptions"),
+    ("store|shop|outlet|mall|boutique|depot|hardware|supply|electronics", "shopping"),
+];
+
+/// Best guess for a payee no rule or dictionary knows, from words in the payee and memo.
+pub fn guess_category(payee: &str, memo: &str, amount: i64) -> Option<&'static str> {
+    let text = format!(" {} {} ", payee.to_lowercase(), memo.to_lowercase()).replace(['*', '#', ',', '.'], " ");
+    for (words, cat) in KEYWORDS {
+        for w in words.split('|') {
+            let hit =
+                if w.contains(' ') || w.ends_with(' ') { text.contains(w) } else { text.contains(&format!(" {w} ")) || text.contains(&format!(" {w}s ")) };
+            if hit {
+                // Money in that looks like a purchase is a refund: keep the shop's category.
+                if *cat == "income" && amount < 0 {
+                    continue;
+                }
+                return Some(cat);
+            }
+        }
+    }
+    None
+}
+
 /// Whole-word containment, so "irs" doesn't match "first" and "tax" doesn't match "taxi".
 fn has_words(hay: &str, needle: &str) -> bool {
     let needle = needle.trim();

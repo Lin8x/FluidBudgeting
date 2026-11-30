@@ -239,6 +239,119 @@ pub fn generate(node: u64, now_ms: u64, seed: u64, profile: Profile) -> Ledger {
     l
 }
 
+/// Build a decoy from your real history: the same kinds of accounts, vendors and habits,
+/// with every amount scaled to a smaller, believable life. Vendors in `exclude` (vendor
+/// keys) never appear. Falls back to [`generate`] when there's too little history.
+pub fn from_real(real: &Ledger, node: u64, now_ms: u64, seed: u64, exclude: &[String]) -> Ledger {
+    let today = date::from_unix_ms(now_ms);
+    let since = date::add_months(&today, -13);
+    let skip = |vendor: &str| exclude.iter().any(|e| e.eq_ignore_ascii_case(vendor) || crate::categorize::vendor_key(e) == vendor);
+    let real_txns: Vec<Txn> = real.list::<Txn>(TXN).into_iter().filter(|t| t.date >= since && !skip(&t.vendor)).collect();
+    if real_txns.len() < 30 {
+        return generate(node, now_ms, seed, Profile::Modest);
+    }
+    let mut r = Rng::new(seed);
+    let mut l = Ledger::with_defaults(node, now_ms);
+    // One scale for the whole life, so income, spending and balances stay consistent.
+    let f = r.range(30, 55) as f64 / 100.0;
+    let scale = |v: i64, r: &mut Rng| ((v as f64) * f * (1.0 + r.range(-12, 12) as f64 / 100.0)).round() as i64;
+    let mut ids = std::collections::HashMap::new();
+    let mut counts: std::collections::HashMap<&'static str, u32> = Default::default();
+    for a in real.accounts().into_iter().filter(|a| !a.archived) {
+        let base: &'static str = match a.kind.as_str() {
+            "checking" => "Checking",
+            "savings" => "Savings",
+            "credit" => "Credit Card",
+            "investment" => "Brokerage",
+            "retirement" => "Retirement",
+            "crypto" => "Crypto",
+            "loan" => "Loan",
+            "mortgage" => "Mortgage",
+            "property" => "Home",
+            "vehicle" => "Car",
+            "cash" => "Cash",
+            _ => "Account",
+        };
+        let n = counts.entry(base).or_insert(0);
+        *n += 1;
+        let id = new_id();
+        ids.insert(a.id.clone(), id.clone());
+        let fake = Account {
+            id: id.clone(),
+            name: if *n > 1 { format!("{base} {n}") } else { base.to_string() },
+            balance: scale(a.balance, &mut r),
+            credit_limit: (scale(a.credit_limit, &mut r) / 10_000) * 10_000,
+            min_payment: scale(a.min_payment, &mut r),
+            contribution: scale(a.contribution, &mut r),
+            external_id: String::new(),
+            source: if a.source == "simplefin" { String::new() } else { a.source.clone() },
+            ..a
+        };
+        l.put(now_ms, ACCOUNT, &id, &fake);
+    }
+    for h in real.list::<Holding>(HOLDING) {
+        let Some(acc) = ids.get(&h.account) else { continue };
+        let q = (h.quantity * f).max(1.0).round();
+        let fake = Holding { id: new_id(), account: acc.clone(), quantity: q, cost_basis: (h.cost_basis as f64 * f) as i64, ..h };
+        l.put(now_ms, HOLDING, &fake.id.clone(), &fake);
+    }
+    for t in real_txns {
+        let Some(acc) = ids.get(&t.account) else { continue };
+        // Small everyday amounts (coffee, subscriptions) stay as they are; they'd look odd scaled.
+        let amount = if t.amount.abs() < 3_000 { t.amount } else { scale(t.amount, &mut r) };
+        let fake = Txn { id: new_id(), account: acc.clone(), amount, external_id: String::new(), memo: String::new(), random: String::new(), ..t };
+        l.put(now_ms, TXN, &fake.id.clone(), &fake);
+    }
+    for rule in real.list::<Rule>(RULE).into_iter().filter(|x| !skip(&x.id)) {
+        l.put(now_ms, RULE, &rule.id.clone(), &rule);
+    }
+    for b in real.list::<Budget>(BUDGET) {
+        let fake = Budget { id: new_id(), amount: (scale(b.amount, &mut r) / 1_000).max(1) * 1_000, ..b };
+        l.put(now_ms, BUDGET, &fake.id.clone(), &fake);
+    }
+    for sn in real.list::<Snapshot>(SNAPSHOT) {
+        let fake = Snapshot { assets: scale(sn.assets, &mut r), liabilities: scale(sn.liabilities, &mut r), investments: scale(sn.investments, &mut r), ..sn };
+        l.put(now_ms, SNAPSHOT, &fake.id.clone(), &fake);
+    }
+    if let Some(mut p) = real.setting("profile") {
+        if let Some(inc) = p.get("income").and_then(|v| v.as_i64()) {
+            p["income"] = serde_json::json!((inc as f64 * f).round() as i64);
+        }
+        l.set_setting(now_ms, "profile", p);
+    }
+    for k in ["base_currency", "include_random", "inflation_assumptions", "standards"] {
+        if let Some(v) = real.setting(k) {
+            l.set_setting(now_ms, k, v);
+        }
+    }
+    l.store.outbox.clear();
+    l
+}
+
+/// Move a real-history decoy's dates forward by `days`, so it never looks stale.
+pub fn shift_days(l: &mut Ledger, now_ms: u64, days: i64) {
+    if days <= 0 {
+        return;
+    }
+    let shift = |d: &str| date::parse(d).map_or_else(|| d.to_string(), |x| date::format(x + days));
+    for t in l.list::<Txn>(TXN) {
+        let mut m = serde_json::Map::new();
+        m.insert("date".into(), serde_json::json!(shift(&t.date)));
+        l.patch(now_ms, TXN, &t.id, &m);
+    }
+    for a in l.accounts().into_iter().filter(|a| !a.balance_date.is_empty()) {
+        let mut m = serde_json::Map::new();
+        m.insert("balance_date".into(), serde_json::json!(shift(&a.balance_date)));
+        l.patch(now_ms, ACCOUNT, &a.id, &m);
+    }
+    for sn in l.list::<Snapshot>(SNAPSHOT) {
+        let id = shift(&sn.id);
+        l.delete(now_ms, SNAPSHOT, &sn.id);
+        l.put(now_ms, SNAPSHOT, &id.clone(), &Snapshot { id, ..sn });
+    }
+    l.store.outbox.clear();
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -258,5 +371,23 @@ mod tests {
         // Same seed, same story.
         let l2 = generate(7, now, 42, Profile::Modest);
         assert_eq!(l2.list::<Txn>(TXN).len(), txns.len());
+    }
+
+    #[test]
+    fn decoy_from_real_hides_excluded_vendors_and_scales() {
+        let now = 1_796_000_000_000;
+        let real = generate(7, now, 42, Profile::Comfortable);
+        let d = from_real(&real, 7, now, 9, &["netflix".to_string(), "Trader Joe's".to_string()]);
+        let txns: Vec<Txn> = d.list(TXN);
+        assert!(txns.len() > 200);
+        assert!(txns.iter().all(|t| t.vendor != "netflix" && t.vendor != "trader joe's"));
+        assert!(txns.iter().any(|t| t.vendor == "spotify"));
+        let today = date::from_unix_ms(now);
+        let (rn, dn) = (crate::reports::net_worth(&real, &today).net, crate::reports::net_worth(&d, &today).net);
+        assert!(dn < rn * 7 / 10 && dn > 0, "{dn} vs {rn}");
+        // No real ids or account names carry over.
+        let real_ids: std::collections::HashSet<String> = real.list::<Txn>(TXN).into_iter().map(|t| t.id).collect();
+        assert!(txns.iter().all(|t| !real_ids.contains(&t.id)));
+        assert!(d.accounts().iter().all(|a| a.name != "Everyday Checking"));
     }
 }

@@ -63,6 +63,11 @@ pub struct Spending {
     pub by_category: Vec<Bucket>,
     pub by_vendor: Vec<Bucket>,
     pub biggest: Vec<TxnView>,
+    /// Random (one-off or unusually large) charges in the range.
+    pub random: i64,
+    pub random_count: u32,
+    /// Whether random charges are counted in the totals above.
+    pub random_included: bool,
 }
 
 #[derive(Debug, Default, Serialize, Clone)]
@@ -81,6 +86,85 @@ pub struct TxnView {
     pub txn: Txn,
     pub category_final: String,
     pub vendor_name: String,
+    #[serde(default)]
+    pub is_random: bool,
+}
+
+/// Whether random charges count toward spending (Settings toggle, on by default).
+pub fn include_random(l: &Ledger) -> bool {
+    !crate::feature(l, "random_detection") || l.setting("include_random").and_then(|v| v.as_bool()).unwrap_or(true)
+}
+
+/// Charges that don't fit your pattern: a one-time vendor with a large amount, or a usual
+/// vendor at several times its normal amount. A transaction's `random` field overrides.
+pub fn random_ids(l: &Ledger) -> std::collections::HashSet<String> {
+    // Reports call this many times per screen; cache it until the data changes.
+    thread_local! {
+        static CACHE: std::cell::RefCell<Option<(String, std::collections::HashSet<String>)>> = const { std::cell::RefCell::new(None) };
+    }
+    let key = format!(
+        "{}:{:?}:{}:{}",
+        l.store.node,
+        l.store.clock,
+        l.store.entities.get(TXN).map_or(0, |m| m.len()),
+        l.store.entities.get(RULE).map_or(0, |m| m.len())
+    );
+    if let Some(hit) = CACHE.with(|c| c.borrow().as_ref().filter(|(k, _)| *k == key).map(|(_, v)| v.clone())) {
+        return hit;
+    }
+    let out = if crate::feature(l, "random_detection") {
+        compute_random_ids(l)
+    } else {
+        l.list::<Txn>(TXN).into_iter().filter(|t| t.random == "yes").map(|t| t.id).collect()
+    };
+    CACHE.with(|c| *c.borrow_mut() = Some((key, out.clone())));
+    out
+}
+
+fn compute_random_ids(l: &Ledger) -> std::collections::HashSet<String> {
+    let rules = l.rules();
+    let txns: Vec<Txn> = l.list::<Txn>(TXN).into_iter().filter(|t| t.amount < 0 && !t.transfer).collect();
+    let mut amounts: Vec<i64> = txns.iter().map(|t| -t.amount).collect();
+    amounts.sort_unstable();
+    let median_all = amounts.get(amounts.len() / 2).copied().unwrap_or(0);
+    let mut by_vendor: HashMap<&str, Vec<&Txn>> = HashMap::new();
+    for t in &txns {
+        by_vendor.entry(t.vendor.as_str()).or_default().push(t);
+    }
+    let mut out = std::collections::HashSet::new();
+    for t in &txns {
+        match t.random.as_str() {
+            "yes" => {
+                out.insert(t.id.clone());
+                continue;
+            }
+            "no" => continue,
+            _ => {}
+        }
+        let amt = -t.amount;
+        let cat = l.category_of(t, &rules);
+        if amt < 4_000 || matches!(cat.as_str(), "housing" | "taxes" | "transfers" | "income" | "insurance" | "utilities") {
+            continue;
+        }
+        let near: Vec<i64> = by_vendor[t.vendor.as_str()]
+            .iter()
+            .filter(|o| o.id != t.id && date::parse(&o.date).zip(date::parse(&t.date)).is_some_and(|(a, b)| (a - b).abs() <= 365))
+            .map(|o| -o.amount)
+            .collect();
+        let random = if near.is_empty() {
+            amt >= (median_all * 2).max(7_500)
+        } else if near.len() >= 3 {
+            let mut v = near.clone();
+            v.sort_unstable();
+            amt >= v[v.len() / 2] * 3 && amt - v[v.len() / 2] >= 5_000
+        } else {
+            false
+        };
+        if random {
+            out.insert(t.id.clone());
+        }
+    }
+    out
 }
 
 fn in_range(d: &str, from: &str, to: &str) -> bool {
@@ -96,9 +180,19 @@ pub fn spending(l: &Ledger, from: &str, to: &str, top: usize) -> Spending {
     let mut by_vendor: BTreeMap<String, Bucket> = BTreeMap::new();
     let mut outflows = Vec::new();
     let hidden: std::collections::HashSet<String> = l.accounts().into_iter().filter(|a| a.hidden).map(|a| a.id).collect();
+    let randoms = random_ids(l);
+    s.random_included = include_random(l);
     for t in l.list::<Txn>(TXN) {
         if !in_range(&t.date, from, to) || hidden.contains(&t.account) {
             continue;
+        }
+        let is_random = randoms.contains(&t.id);
+        if is_random {
+            s.random += -t.amount;
+            s.random_count += 1;
+            if !s.random_included {
+                continue;
+            }
         }
         let cid = l.category_of(&t, &rules);
         let c = cats.get(&cid);
@@ -130,7 +224,7 @@ pub fn spending(l: &Ledger, from: &str, to: &str, top: usize) -> Spending {
         v.amount += amt;
         v.count += 1;
         if t.amount < 0 {
-            outflows.push(TxnView { vendor_name: crate::categorize::display_name(&t.vendor), category_final: cid, txn: t });
+            outflows.push(TxnView { vendor_name: crate::categorize::display_name(&t.vendor), category_final: cid, is_random, txn: t });
         }
     }
     s.net = s.income - s.spent;

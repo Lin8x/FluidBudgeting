@@ -9,11 +9,15 @@
     clippy::field_reassign_with_default
 )]
 
+pub mod advice;
 pub mod app;
 pub mod backup;
+pub mod benefits;
 pub mod categorize;
 pub mod date;
 pub mod decoy;
+pub mod econ;
+pub mod goals;
 pub mod hlc;
 pub mod import;
 pub mod ledger;
@@ -24,9 +28,39 @@ pub mod schedule;
 pub mod simplefin;
 pub mod store;
 pub mod sync;
+pub mod tips;
 pub mod vault;
 
 pub use app::App;
+
+/// "$1,234" for plain-language messages.
+pub fn advice_money(minor: i64) -> String {
+    advice::money(minor)
+}
+
+/// Optional features, each on unless turned off in Settings (`features` setting).
+pub const FEATURES: &[(&str, &str)] = &[
+    ("suggestions", "Suggestions on the home page"),
+    ("tips", "Ways to save on your biggest costs"),
+    ("standards", "Money standards (emergency fund, 50/30/20 and more)"),
+    ("auto_budgets", "Create budgets automatically from the standards"),
+    ("goals", "Goals"),
+    ("comparisons", "Compare months and years"),
+    ("inflation", "Inflation and price projections"),
+    ("salary_check", "Salary check and job benchmarks"),
+    ("benefits", "Government benefits finder"),
+    ("debt_planner", "Credit card and debt planner"),
+    ("random_detection", "Spot random charges"),
+    ("smart_categories", "Smart categories for unknown vendors"),
+    ("upcoming_bills", "Upcoming bills"),
+    ("health_score", "Financial health score"),
+    ("net_worth", "Net worth and forecast"),
+    ("investments", "Investments"),
+];
+
+pub fn feature(l: &ledger::Ledger, name: &str) -> bool {
+    l.setting("features").and_then(|f| f.get(name).and_then(|v| v.as_bool())).unwrap_or(true)
+}
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 

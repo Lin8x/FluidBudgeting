@@ -37,6 +37,12 @@ pub struct Account {
     pub external_id: String,
     pub hidden: bool,
     pub archived: bool,
+    /// Credit cards and lines: limit in minor units (positive).
+    pub credit_limit: i64,
+    /// Yearly interest rate in percent, for cards and loans.
+    pub apr: f64,
+    /// Minimum monthly payment in minor units (positive).
+    pub min_payment: i64,
 }
 
 impl Account {
@@ -69,6 +75,8 @@ pub struct Txn {
     pub external_id: String,
     pub pending: bool,
     pub transfer: bool,
+    /// "yes" or "no" to override random-charge detection; empty means automatic.
+    pub random: String,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]

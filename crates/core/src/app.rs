@@ -165,10 +165,16 @@ impl App {
         if l.setting("_decoy").and_then(|v| v.as_bool()).unwrap_or(false) {
             let last = l.setting("_decoy_day").and_then(|v| v.as_str().map(String::from)).unwrap_or_default();
             let today = date::from_unix_ms(now_ms);
-            if last != today {
+            if last != today && l.setting("_decoy_source").and_then(|v| v.as_str().map(String::from)).as_deref() == Some("real") {
+                let days = date::parse(&today).zip(date::parse(&last)).map_or(0, |(a, b)| a - b);
+                crate::decoy::shift_days(&mut l, now_ms, days);
+                l.set_setting(now_ms, "_decoy_day", json!(today));
+                l.store.outbox.clear();
+                self.dirty = true;
+            } else if last != today {
                 let seed = l.setting("_decoy_seed").and_then(|v| v.as_u64()).unwrap_or(1);
                 let mut fresh = crate::decoy::generate(self.node, now_ms, seed, crate::decoy::Profile::Modest);
-                for k in ["_decoy", "_decoy_seed"] {
+                for k in ["_decoy", "_decoy_seed", "features", "profile"] {
                     if let Some(val) = l.setting(k) {
                         fresh.set_setting(now_ms, k, val);
                     }
@@ -176,6 +182,14 @@ impl App {
                 fresh.set_setting(now_ms, "_decoy_day", json!(today));
                 fresh.store.outbox.clear();
                 l = fresh;
+                self.dirty = true;
+            }
+        }
+        // Standards pick budgets for you once, when you have income but no budgets yet.
+        if crate::feature(&l, "auto_budgets") && l.setting("_auto_budgets_done").is_none() && l.list::<Budget>(BUDGET).is_empty() {
+            let today = date::from_unix_ms(now_ms);
+            if crate::advice::apply_standard_budgets(&mut l, now_ms, &today) > 0 {
+                l.set_setting(now_ms, "_auto_budgets_done", json!(true));
                 self.dirty = true;
             }
         }
@@ -247,6 +261,22 @@ impl App {
                         || !matches!(x["id"].as_str(), Some(id) if id.starts_with('_') || id == "sync_key" || id == "simplefin_access"))
                     .collect::<Vec<_>>())),
                 "overview" => Some(overview(l, &today)),
+                "dashboard" => {
+                    let mut d = crate::advice::dashboard(l, &today);
+                    d["insights"] = json!(reports::insights(l, &today));
+                    d["conflicts"] = json!(l.store.conflicts.len());
+                    Some(d)
+                }
+                "economy" => Some(crate::advice::economy(l, &today, v.get("salary").and_then(|x| x.as_i64()))),
+                "goals" => Some(json!(crate::goals::all(l, &today))),
+                "compare" => Some(crate::goals::compare(l, &today, v.get("period").and_then(|x| x.as_str()).unwrap_or("month"))),
+                "stats" => Some(crate::goals::stats(l, &today)),
+                "features" => {
+                    Some(json!(crate::FEATURES.iter().map(|(k, label)| json!({"id": k, "label": label, "on": crate::feature(l, k)})).collect::<Vec<_>>()))
+                }
+                "debts" => Some(json!(crate::advice::debts(l, v.get("extra").and_then(|x| x.as_i64()).unwrap_or(0)))),
+                "survivability" => Some(crate::econ::survivability(l, &crate::econ::profile(l), v.get("salary").and_then(|x| x.as_i64()).unwrap_or(0))),
+                "decoy_vendors" => Some(json!({"vendors": vendors(l), "excluded": l.setting("decoy_exclude").unwrap_or(json!([]))})),
                 "net_worth" => Some(json!(reports::net_worth(l, &today))),
                 "spending" => Some(json!(reports::spending(l, s(v, "from"), s(v, "to"), v.get("top").and_then(|x| x.as_u64()).unwrap_or(10) as usize))),
                 "monthly" => Some(json!(reports::monthly(l, &today, v.get("n").and_then(|x| x.as_i64()).unwrap_or(12) as i32))),
@@ -409,6 +439,29 @@ impl App {
                 l.snapshot(now);
                 json!({"ok": true})
             }
+            "apply_standards" => json!({"added": crate::advice::apply_standard_budgets(l, now, &today)}),
+            "dismiss_tip" => {
+                let mut d: Vec<String> = l.setting("dismissed_tips").and_then(|x| serde_json::from_value(x).ok()).unwrap_or_default();
+                let id = s(v, "id").to_string();
+                if !d.contains(&id) {
+                    d.push(id);
+                }
+                l.set_setting(now, "dismissed_tips", json!(d));
+                json!({"ok": true})
+            }
+            "set_feature" => {
+                let mut f = l.setting("features").filter(|x| x.is_object()).unwrap_or(json!({}));
+                f[s(v, "id")] = json!(v.get("on").and_then(|x| x.as_bool()).unwrap_or(true));
+                l.set_setting(now, "features", f);
+                json!({"ok": true})
+            }
+            "set_random" => {
+                // "yes", "no" or "" (automatic) for one transaction.
+                let mut m = serde_json::Map::new();
+                m.insert("random".into(), json!(s(v, "value")));
+                l.patch(now, TXN, s(v, "id"), &m);
+                json!({"ok": true})
+            }
             "set_setting" => {
                 let k = s(v, "key");
                 if k.starts_with('_') || k == "sync_key" || k == "simplefin_access" {
@@ -467,8 +520,10 @@ impl App {
                 };
                 match crate::backup::open(&b, v.get("passphrase").and_then(|p| p.as_str())) {
                     Ok(a) => {
-                        let keep: Vec<(String, Value)> =
-                            ["_decoy", "_decoy_seed", "decoy_enabled"].iter().filter_map(|k| l.setting(k).map(|x| (k.to_string(), x))).collect();
+                        let keep: Vec<(String, Value)> = ["_decoy", "_decoy_seed", "_decoy_source", "_decoy_day", "decoy_enabled"]
+                            .iter()
+                            .filter_map(|k| l.setting(k).map(|x| (k.to_string(), x)))
+                            .collect();
                         let mut fresh = crate::backup::restore_archive(&a, l.store.node);
                         for (k, x) in keep {
                             fresh.set_setting(now, &k, x);
@@ -502,7 +557,20 @@ impl App {
                     return json!({"ok": true});
                 }
                 let seed = u64::from_le_bytes(crate::vault::random());
-                let mut d = crate::decoy::generate(self.node, now, seed, crate::decoy::Profile::Modest);
+                let exclude: Vec<String> = v.get("exclude").and_then(|x| serde_json::from_value(x.clone()).ok()).unwrap_or_default();
+                let from_real = s(v, "source") != "generated";
+                l.set_setting(now, "decoy_exclude", json!(exclude));
+                l.set_setting(now, "decoy_source", json!(if from_real { "real" } else { "generated" }));
+                let mut d = if from_real {
+                    crate::decoy::from_real(l, self.node, now, seed, &exclude)
+                } else {
+                    crate::decoy::generate(self.node, now, seed, crate::decoy::Profile::Modest)
+                };
+                d.set_setting(now, "_decoy_source", json!(if from_real { "real" } else { "generated" }));
+                // Keep the toggles the same so the decoy looks like your app.
+                if let Some(f) = l.setting("features") {
+                    d.set_setting(now, "features", f);
+                }
                 d.set_setting(now, "_decoy", json!(true));
                 d.set_setting(now, "_decoy_seed", json!(seed));
                 d.set_setting(now, "_decoy_day", json!(today));
@@ -602,6 +670,8 @@ fn txns(l: &Ledger, v: &Value) -> Value {
     let q = s(v, "q").to_lowercase();
     let limit = v.get("limit").and_then(|x| x.as_u64()).unwrap_or(200) as usize;
     let offset = v.get("offset").and_then(|x| x.as_u64()).unwrap_or(0) as usize;
+    let randoms = reports::random_ids(l);
+    let only_random = v.get("random").and_then(|x| x.as_bool()).unwrap_or(false);
     let mut out: Vec<reports::TxnView> = l
         .list::<Txn>(TXN)
         .into_iter()
@@ -609,8 +679,14 @@ fn txns(l: &Ledger, v: &Value) -> Value {
         .filter(|t| acc.is_empty() || t.account == acc)
         .filter(|t| vendor.is_empty() || t.vendor == vendor)
         .filter(|t| q.is_empty() || t.payee.to_lowercase().contains(&q) || t.memo.to_lowercase().contains(&q) || t.vendor.contains(&q))
-        .map(|t| reports::TxnView { category_final: l.category_of(&t, &rules), vendor_name: crate::categorize::display_name(&t.vendor), txn: t })
+        .map(|t| reports::TxnView {
+            category_final: l.category_of(&t, &rules),
+            vendor_name: crate::categorize::display_name(&t.vendor),
+            is_random: randoms.contains(&t.id),
+            txn: t,
+        })
         .filter(|t| cat.is_empty() || t.category_final == cat)
+        .filter(|t| !only_random || t.is_random)
         .collect();
     out.sort_by(|a, b| b.txn.date.cmp(&a.txn.date).then(a.txn.amount.cmp(&b.txn.amount)));
     let total = out.len();

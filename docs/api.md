@@ -46,7 +46,16 @@ fluidbudgeting-cli call '{"cmd":"move_vendor","vendor":"blue bottle","category":
 Every command the apps use is available through `call`: `list`, `put`, `patch`, `delete`,
 `overview`, `net_worth`, `spending`, `monthly`, `budgets`, `recurring`, `forecast`, `txns`,
 `vendors`, `move_vendor`, `set_txn_category`, `import`, `export_json`, `export_csv`,
-`backup_create`, `backup_verify`, `backup_restore`, `settings`, `set_setting`, `diagnostics`.
+`backup_create`, `backup_verify`, `backup_restore`, `settings`, `set_setting`, `diagnostics`,
+`dashboard`, `economy` (`salary`), `goals`, `compare` (`period`: `month`, `last_month`,
+`month_yoy`, `ytd`), `stats`, `features`, `set_feature` (`id`, `on`), `debts` (`extra`),
+`survivability` (`salary`), `apply_standards`, `dismiss_tip` (`id`), `set_random` (`id`,
+`value`: `yes`, `no` or empty), `decoy_vendors`, and `set_decoy` (`pass`, `source`: `real` or
+`generated`, `exclude`: vendor keys).
+
+Your situation lives in the `profile` setting (job title, state, metro, household, children,
+age, yearly income in cents, filing status and a few yes/no facts); inflation overrides in
+`inflation_assumptions`; feature switches in `features`.
 The command reference lives in [`crates/core/src/app.rs`](../crates/core/src/app.rs).
 
 ## Import and export formats

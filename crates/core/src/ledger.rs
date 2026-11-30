@@ -125,6 +125,17 @@ impl Ledger {
             // Money in from a shop is a refund, still that shop's category.
             return c.into();
         }
+        let smart = crate::feature(self, "smart_categories");
+        if let Some(c) = crate::categorize::guess_category(&t.payee, &t.memo, t.amount).filter(|_| smart) {
+            return c.into();
+        }
+        // A vendor whose first word matches a vendor you've already sorted ("joe's pizza
+        // downtown" after "joe's pizza") follows that rule.
+        if let Some(first) = t.vendor.split(' ').next().filter(|w| smart && w.len() >= 4) {
+            if let Some((_, c)) = rules.iter().find(|(k, _)| k.split(' ').next() == Some(first)) {
+                return c.clone();
+            }
+        }
         if t.amount > 0 {
             "income".into()
         } else {
@@ -235,10 +246,15 @@ mod tests {
         assert_eq!(l.import(1001, "acc", &rows), 0, "re-import adds nothing");
         let rules = l.rules();
         let txns: Vec<Txn> = l.list(TXN);
-        assert!(txns.iter().filter(|t| t.vendor == "joe's diner").all(|t| l.category_of(t, &rules) == "other"));
-        l.move_vendor(2000, "joe's diner", "dining");
-        let rules = l.rules();
+        // Smart categories guess "diner" is dining before any rule exists.
         assert!(txns.iter().filter(|t| t.vendor == "joe's diner").all(|t| l.category_of(t, &rules) == "dining"));
+        l.move_vendor(2000, "joe's diner", "travel");
+        let rules = l.rules();
+        assert!(txns.iter().filter(|t| t.vendor == "joe's diner").all(|t| l.category_of(t, &rules) == "travel"));
         assert!(txns.iter().filter(|t| t.vendor == "starbucks").all(|t| l.category_of(t, &rules) == "coffee"));
+        // With smart categories off, unknown vendors fall back to "other".
+        l.set_setting(3000, "features", serde_json::json!({"smart_categories": false}));
+        let unknown = Txn { vendor: "zq holdings".into(), payee: "ZQ HOLDINGS DINER".into(), amount: -100, ..Default::default() };
+        assert_eq!(l.category_of(&unknown, &Default::default()), "other");
     }
 }
