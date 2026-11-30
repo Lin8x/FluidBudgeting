@@ -1,0 +1,19 @@
+name: fluidbudgeting
+services:
+  fluidbudgeting:
+    image: ghcr.io/lin8x/fluidbudgeting:latest
+    restart: unless-stopped
+    ports: ["8080:8080"]
+    volumes: ["/DATA/AppData/fluidbudgeting:/data"]
+    environment: { FB_INVITE: "" }
+x-casaos:
+  architectures: [amd64, arm64]
+  main: fluidbudgeting
+  category: Finance
+  author: Lin8x
+  developer: Lin8x
+  icon: https://raw.githubusercontent.com/Lin8x/FluidBudgeting/main/docs/images/logo.png
+  tagline: { en_us: Private, local-first budgeting }
+  description: { en_us: Sync server and web app for FluidBudgeting. Your data is encrypted on your devices; the server can't read it. }
+  title: { en_us: FluidBudgeting }
+  port_map: "8080"

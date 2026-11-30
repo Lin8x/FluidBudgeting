@@ -1,0 +1,10 @@
+# TrueNAS SCALE "Custom App" (Apps → Discover → Custom App → Install via YAML)
+services:
+  fluidbudgeting:
+    image: ghcr.io/lin8x/fluidbudgeting:latest
+    restart: unless-stopped
+    ports: ["8080:8080"]
+    volumes: ["/mnt/tank/apps/fluidbudgeting:/data"]
+    environment:
+      FB_INVITE: ""
+      FB_TRUST_PROXY: "false"

@@ -1,0 +1,31 @@
+# FluidBudgeting server: `docker compose up -d`, then open http://localhost:8080
+# Put it behind HTTPS before using it from other devices (docs/self-hosting.md).
+services:
+  fluidbudgeting:
+    image: ghcr.io/lin8x/fluidbudgeting:latest
+    container_name: fluidbudgeting
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - fluidbudgeting-data:/data
+      # Optional: rclone config for backup destinations (SFTP, SMB, Google Drive...)
+      # - ./rclone.conf:/config/rclone.conf:ro
+      # Optional: lets "Update now" in the app pull and restart this container
+      # - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      FB_INVITE: ""            # require this code for every device after the first
+      FB_TRUST_PROXY: "false"  # "true" when behind Caddy/nginx/Traefik
+      FB_METRICS: "false"      # Prometheus metrics at /metrics
+      FB_LOG: "info"
+      FB_LOG_FORMAT: "text"    # or "json"
+      # FB_RCLONE_CONFIG: /config/rclone.conf
+      # FB_BACKUP_REMOTE: "b2:my-bucket/fluidbudgeting"
+      # FB_BACKUP_CRON: "0 3 * * *"
+      FB_SELF_UPDATE: "false"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+volumes:
+  fluidbudgeting-data:

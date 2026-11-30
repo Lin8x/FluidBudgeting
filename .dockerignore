@@ -1,0 +1,9 @@
+target
+**/node_modules
+web/dist
+web/src/wasm/pkg
+apps/ios
+apps/desktop/src-tauri/gen
+.git
+*.fbv
+dist

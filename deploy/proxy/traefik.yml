@@ -1,0 +1,9 @@
+# Labels for the fluidbudgeting service in compose.yaml when using Traefik v3.
+labels:
+  - traefik.enable=true
+  - traefik.http.routers.fluidbudgeting.rule=Host(`budget.example.com`)
+  - traefik.http.routers.fluidbudgeting.entrypoints=websecure
+  - traefik.http.routers.fluidbudgeting.tls.certresolver=letsencrypt
+  - traefik.http.services.fluidbudgeting.loadbalancer.server.port=8080
+  # Optional SSO via forward auth (Authelia, authentik, oauth2-proxy):
+  # - traefik.http.routers.fluidbudgeting.middlewares=authelia@docker

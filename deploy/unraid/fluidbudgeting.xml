@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>FluidBudgeting</Name>
+  <Repository>ghcr.io/lin8x/fluidbudgeting:latest</Repository>
+  <Registry>https://github.com/Lin8x/FluidBudgeting/pkgs/container/fluidbudgeting</Registry>
+  <Network>bridge</Network>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/Lin8x/FluidBudgeting/issues</Support>
+  <Project>https://github.com/Lin8x/FluidBudgeting</Project>
+  <Overview>Private, local-first budgeting. This container is the optional sync server and web app: it relays end-to-end encrypted changes between your devices and can't read your finances.</Overview>
+  <Category>Productivity: Tools:</Category>
+  <WebUI>http://[IP]:[PORT:8080]/</WebUI>
+  <Icon>https://raw.githubusercontent.com/Lin8x/FluidBudgeting/main/docs/images/logo.png</Icon>
+  <Config Name="Web port" Target="8080" Default="8080" Mode="tcp" Type="Port" Display="always" Required="true">8080</Config>
+  <Config Name="Data" Target="/data" Default="/mnt/user/appdata/fluidbudgeting" Mode="rw" Type="Path" Display="always" Required="true">/mnt/user/appdata/fluidbudgeting</Config>
+  <Config Name="Invite code" Target="FB_INVITE" Default="" Type="Variable" Display="always" Required="false" Mask="true"/>
+  <Config Name="Behind a reverse proxy" Target="FB_TRUST_PROXY" Default="false" Type="Variable" Display="advanced" Required="false">false</Config>
+  <Config Name="Prometheus metrics" Target="FB_METRICS" Default="false" Type="Variable" Display="advanced" Required="false">false</Config>
+</Container>
