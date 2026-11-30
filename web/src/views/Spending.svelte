@@ -10,6 +10,8 @@
   let s = $state<any>(null);
   let cats = $state<any[]>([]);
   let pickedCat = $state("");
+  let allCats = $state(false);
+  let allVendors = $state(false);
 
   function range(p: Period): [string, string] {
     const td = today();
@@ -58,23 +60,25 @@
     <section class="card" aria-labelledby="bycat">
       <header><h3 id="bycat">{t("byCategory")}</h3>{#if pickedCat}<button class="btn plain" onclick={() => (pickedCat = "")}>{t("showAll")}</button>{/if}</header>
       {#if s.by_category.length}
-        <BarList items={s.by_category} total={s.spent} onpick={(id) => (pickedCat = pickedCat === id ? "" : id)} />
+        <BarList items={allCats ? s.by_category : s.by_category.slice(0, 8)} total={s.spent} onpick={(id) => (pickedCat = pickedCat === id ? "" : id)} />
+        {#if s.by_category.length > 8}<button class="btn plain more" onclick={() => (allCats = !allCats)}>{allCats ? t("showLess") : t("showMore", { n: s.by_category.length - 8 })}</button>{/if}
       {:else}<p class="empty">{t("noSpending")}</p>{/if}
     </section>
     <section class="card" aria-labelledby="byv">
       <header><h3 id="byv">{t("byVendor")}</h3><span class="faint">{t("moveHint")}</span></header>
       <ul class="list">
-        {#each vendors as v (v.id)}
+        {#each allVendors ? vendors : vendors.slice(0, 10) as v (v.id)}
           <li>
             <span class="grow"><div class="title">{v.name}</div><div class="sub">{t("payments", { n: v.count })}</div></span>
             <label class="sr-only" for="mv-{v.id}">{t("categoryFor", { vendor: v.name })}</label>
-            <select id="mv-{v.id}" value={v.category} onchange={(e) => move(v.id, (e.currentTarget as HTMLSelectElement).value, v.name)}>
+            <select class="quiet" id="mv-{v.id}" value={v.category} onchange={(e) => move(v.id, (e.currentTarget as HTMLSelectElement).value, v.name)}>
               {#each cats as c}<option value={c.id}>{c.name}</option>{/each}
             </select>
             <strong class="num amt">{money(v.amount)}</strong>
           </li>
         {/each}
       </ul>
+      {#if vendors.length > 10}<button class="btn plain more" onclick={() => (allVendors = !allVendors)}>{allVendors ? t("showLess") : t("showMore", { n: vendors.length - 10 })}</button>{/if}
     </section>
     <section class="card span2" aria-labelledby="bigp">
       <header><h3 id="bigp">{t("biggestPayments")}</h3></header>
@@ -94,5 +98,8 @@
   .kpis { margin-bottom: 14px; }
   .span2 { grid-column: 1 / -1; }
   select { max-width: 150px; }
+  select.quiet { border-color: transparent; background: transparent; color: var(--text-2); text-align: right; }
+  select.quiet:hover, select.quiet:focus { border-color: var(--line-strong); background: var(--card); }
+  .more { margin-top: 8px; }
   .amt { width: 90px; text-align: right; }
 </style>

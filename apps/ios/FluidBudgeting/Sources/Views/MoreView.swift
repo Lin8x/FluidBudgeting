@@ -7,7 +7,7 @@ struct MoreView: View {
     var body: some View {
         List {
             SwiftUI.Section {
-                ForEach([AppSection.goals, .accounts, .investments, .forecast, .economy, .apps]) { s in
+                ForEach([AppSection.insights, .spending, .goals, .economy, .investments, .forecast, .apps]) { s in
                     NavigationLink { s.view } label: { Label(s.title, systemImage: s.icon) }
                 }
             }

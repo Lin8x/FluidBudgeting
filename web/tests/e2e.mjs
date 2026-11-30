@@ -28,7 +28,7 @@ try {
   await page.fill("#pass2", REAL);
   await page.check(".sample input[type=checkbox]");
   await page.click("button.primary.big");
-  await page.waitForSelector(".hero", { timeout: 60_000 });
+  await page.waitForSelector("[data-nw]", { timeout: 60_000 });
   const realNet = (await page.textContent("[data-nw]")).trim();
   console.log("real net worth:", realNet);
 
@@ -51,7 +51,7 @@ try {
 
   await page.fill("#pass", DECOY);
   await page.click("button.primary.big");
-  await page.waitForSelector(".hero", { timeout: 60_000 });
+  await page.waitForSelector("[data-nw]", { timeout: 60_000 });
   const decoyNet = (await page.textContent("[data-nw]")).trim();
   console.log("decoy net worth:", decoyNet);
   if (decoyNet === realNet) fail("decoy shows the real numbers");
@@ -61,7 +61,7 @@ try {
   await page.waitForSelector("#pass");
   await page.fill("#pass", REAL);
   await page.click("button.primary.big");
-  await page.waitForSelector(".hero", { timeout: 60_000 });
+  await page.waitForSelector("[data-nw]", { timeout: 60_000 });
   const again = (await page.textContent("[data-nw]")).trim();
   if (again !== realNet) fail(`real data changed after reload: ${again} vs ${realNet}`);
   if (!process.exitCode) console.log("e2e passed");

@@ -1,8 +1,7 @@
-import Charts
 import SwiftUI
 
-/// The home dashboard: everything the core's `dashboard` command knows, section by section.
-/// Sections whose feature is turned off come back as null and are skipped.
+/// Home: what's left to spend, the four numbers that matter, and the next three steps.
+/// Everything else is one tap away under Insights.
 struct OverviewView: View {
     @EnvironmentObject var store: Store
 
@@ -10,374 +9,131 @@ struct OverviewView: View {
         Query(cmd: "dashboard") { d in
             ScrollView {
                 VStack(spacing: 14) {
-                    if !d.score.isNil { scoreCard(d) }
-                    if d.features.net_worth.bool { hero(d) }
-                    if d.conflicts.int > 0 {
-                        Card {
-                            Label("\(d.conflicts.int) edits from different devices need a look", systemImage: "arrow.triangle.merge")
-                                .foregroundStyle(.orange)
+                    glance(d)
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                        if d.features.net_worth.bool {
+                            tile("Net worth", Fmt.money(d.net_worth.net.int, compact: true),
+                                 d.real_change.isNil ? "" : "\(Fmt.money(d.real_change.nominal.int, compact: true, sign: true)) this year",
+                                 d.real_change.nominal.int >= 0 ? Color.green : Color.red)
+                        }
+                        tile("Cash on hand", Fmt.money(d.liquid.int, compact: true),
+                             d.stats.runway_months.isNil ? "" : String(format: "Covers %.1f months", d.stats.runway_months.double), .secondary)
+                        tile("Debts", Fmt.money(d.debts.isNil ? -d.net_worth.liabilities.int : d.debts.total.int, compact: true),
+                             d.debts.monthly_interest.int > 0 ? "\(Fmt.money(d.debts.monthly_interest.int)) a month in interest" : "No interest charges",
+                             d.debts.monthly_interest.int > 0 ? Color.red : Color.secondary)
+                        if !d.score.isNil {
+                            tile("Financial health", "\(d.score.int)/100", d.score.int >= 75 ? "Strong" : d.score.int >= 50 ? "Getting there" : "Needs attention",
+                                 d.score.int >= 75 ? Color.green : d.score.int >= 50 ? Color.orange : Color.red)
                         }
                     }
-                    if !d.suggestions.array.isEmpty { suggestions(d) }
-                    monthCard(d)
-                    flowCard(d)
-                    if !d.income.take_home.isNil { taxCard(d) }
-                    if !d.survivability.isNil { surviveCard(d) }
-                    if !d.debts.isNil && !d.debts.debts.array.isEmpty { debtCard(d.debts) }
-                    if !d.goals.isNil { goalsCard(d) }
-                    if !d.standards.isNil { standardsCard(d) }
-                    statsCard(d.stats)
-                    if !d.tips.array.isEmpty { tipsCard(d) }
-                    if !d.inflation.isNil { inflationCard(d) }
-                    if !d.upcoming.isNil { upcoming(d) }
-                    budgets(d)
-                    biggest(d)
+                    let steps = d.suggestions.array.prefix(3)
+                    if !steps.isEmpty {
+                        Card(title: "Next steps") {
+                            ForEach(Array(steps)) { s in
+                                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                    Circle().fill(s.priority.int == 1 ? Color.red : Color.orange).frame(width: 7, height: 7)
+                                    Text(s.title.string).font(.subheadline)
+                                    Spacer()
+                                    if s.impact.int > 0 { Text("\(Fmt.money(s.impact.int, compact: true))/yr").font(.caption).foregroundStyle(.green) }
+                                }
+                            }
+                            NavigationLink { InsightsView() } label: { Text("See all insights").font(.subheadline) }
+                        }
+                    }
+                    Card(title: "Where your money went") {
+                        let cats = d.month.by_category.array.prefix(5)
+                        let top = max(1, cats.first?.amount.int ?? 1)
+                        if cats.isEmpty { Text("Nothing yet this month").foregroundStyle(.secondary) }
+                        ForEach(Array(cats)) { c in
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    Text(c.name.string).font(.subheadline)
+                                    Spacer()
+                                    Money(minor: c.amount.int, compact: true).font(.subheadline.weight(.semibold))
+                                }
+                                GeometryReader { g in
+                                    Capsule().fill(Color(hex: c.color.string)).frame(width: g.size.width * CGFloat(c.amount.int) / CGFloat(top))
+                                }
+                                .frame(height: 6)
+                            }
+                        }
+                    }
+                    if !d.upcoming.array.isEmpty {
+                        Card(title: "Coming up") {
+                            ForEach(Array(d.upcoming.array.prefix(4).enumerated()), id: \.offset) { _, r in
+                                HStack {
+                                    Text(Fmt.date(r.next.string)).font(.caption).foregroundStyle(.secondary).frame(width: 64, alignment: .leading)
+                                    Text(r.name.string)
+                                    Spacer()
+                                    Money(minor: r.amount.int, compact: true)
+                                }
+                            }
+                        }
+                    }
+                    let attention = d.budgets.array.filter { $0.over.bool || $0.spent.int > $0.pace.int }
+                    if !d.budgets.array.isEmpty {
+                        Card(title: "Budgets") {
+                            if attention.isEmpty {
+                                Label("All \(d.budgets.array.count) budgets on track", systemImage: "checkmark.circle").foregroundStyle(.green)
+                            }
+                            ForEach(Array(attention.prefix(4))) { BudgetBar(b: $0) }
+                        }
+                    }
                 }
                 .padding()
             }
             .refreshable { await store.runAuto(force: true) }
         }
-        .navigationTitle("Overview")
+        .navigationTitle("Home")
         .toolbar { ToolbarItem(placement: .topBarLeading) { HideAmountsButton() } }
     }
 
-    private func tone(_ status: String) -> Color {
-        switch status {
-        case "met", "done", "on_track", "comfortable", "okay": .green
-        case "close", "warn", "tight": .orange
-        case "behind", "over", "short": .red
-        default: .secondary
-        }
-    }
-
-    private func scoreCard(_ d: J) -> some View {
-        let s = d.score.int
-        return Card(title: "Financial health") {
-            HStack(alignment: .firstTextBaseline) {
-                Text("\(s)").font(.system(size: 38, weight: .bold, design: .rounded)).foregroundStyle(s >= 75 ? Color.green : s >= 50 ? Color.orange : Color.red)
-                Text("/ 100").foregroundStyle(.secondary)
+    private func glance(_ d: J) -> some View {
+        let income = max(d.flow.income.int, d.month.income.int)
+        let typical = max(1, d.stats.avg_monthly_spending.int)
+        let monthEnd = monthBounds().1
+        let billsDue = d.upcoming.array.filter { $0.next.string <= monthEnd }.reduce(Int64(0)) { $0 + $1.amount.int }
+        let left = income - d.month.spent.int - billsDue
+        let fast = d.stats.projected_month.int > typical * 11 / 10
+        let (text, color): (String, Color) = income <= 0 ? ("Add income to see what's left", .secondary)
+            : left < 0 ? ("You've spent more than you usually earn", .red)
+            : fast ? ("Spending is ahead of your usual pace", .orange) : ("You're on track this month", .green)
+        let cal = Calendar.current
+        let dayShare = Double(cal.component(.day, from: Date())) / Double(cal.range(of: .day, in: .month, for: Date())?.count ?? 30)
+        let spentShare = min(1, Double(d.month.spent.int) / Double(typical))
+        return Card {
+            Label(text, systemImage: color == .green ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(color)
+            Text(income > 0 ? "Left to spend this month" : "Spent this month").font(.subheadline).foregroundStyle(.secondary)
+            Money(minor: income > 0 ? left : d.month.spent.int).font(.system(size: 44, weight: .bold, design: .rounded))
+            if income > 0 {
+                Text(billsDue > 0 ? "After \(Fmt.money(billsDue)) in bills still due" : "No more bills due this month").font(.caption).foregroundStyle(.secondary)
             }
-            ProgressView(value: Double(s) / 100)
-            ForEach(d.standards.array.prefix(4)) { st in
-                HStack {
-                    Circle().fill(tone(st.status.string)).frame(width: 8, height: 8)
-                    Text(st.name.string).font(.subheadline)
-                    Spacer()
-                    Text("\(Int(st.progress.double))%").font(.caption).foregroundStyle(.secondary)
-                }
-            }
-        }
-    }
-
-    private func hero(_ d: J) -> some View {
-        Card {
-            HStack {
-                Text("Net worth").font(.subheadline).foregroundStyle(.secondary)
-                Spacer()
-                if !d.real_change.isNil {
-                    Text("\(Fmt.money(d.real_change.real.int, compact: true, sign: true)) after inflation")
-                        .font(.caption).foregroundStyle(d.real_change.real.int >= 0 ? Color.green : Color.red)
-                }
-            }
-            Money(minor: d.net_worth.net.int).font(.system(size: 38, weight: .bold, design: .rounded))
-            HStack(spacing: 18) {
-                stat("Assets", d.net_worth.assets.int)
-                stat("Debts", d.net_worth.liabilities.int)
-                stat("Cash", d.liquid.int)
-            }
-            let h = d.history.array
-            if h.count > 1 {
-                Chart(h) { p in
-                    AreaMark(x: .value("Date", isoDate(p.id)), y: .value("Net worth", Double(p.assets.int + p.liabilities.int) / 100))
-                        .foregroundStyle(Color.series1.opacity(0.15))
-                    LineMark(x: .value("Date", isoDate(p.id)), y: .value("Net worth", Double(p.assets.int + p.liabilities.int) / 100))
-                        .foregroundStyle(Color.series1)
-                        .lineStyle(StrokeStyle(lineWidth: 2))
-                }
-                .chartXAxis(.hidden)
-                .chartYAxis { AxisMarks(position: .trailing) { _ in AxisGridLine().foregroundStyle(.quaternary); AxisValueLabel() } }
-                .frame(height: 120)
-                .opacity(store.hideAmounts ? 0 : 1)
-            }
-        }
-    }
-
-    private func stat(_ label: String, _ v: Int64) -> some View {
-        VStack(alignment: .leading) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
-            Money(minor: v, compact: true).font(.subheadline.weight(.semibold))
-        }
-    }
-
-    private func row(_ label: String, _ value: String, color: Color = .primary) -> some View {
-        HStack {
-            Text(label).font(.subheadline)
-            Spacer()
-            Text(value).font(.subheadline).monospacedDigit().foregroundStyle(color)
-        }
-    }
-
-    private func suggestions(_ d: J) -> some View {
-        Card(title: "Suggestions for you") {
-            ForEach(d.suggestions.array.prefix(6)) { s in
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(alignment: .top) {
-                        Image(systemName: s.priority.int == 1 ? "exclamationmark.circle.fill" : "lightbulb").foregroundStyle(s.priority.int == 1 ? Color.red : Color.accentColor)
-                        Text(s.title.string).font(.subheadline.weight(.semibold))
-                    }
-                    Text(s.detail.string).font(.caption).foregroundStyle(.secondary)
-                    if s.impact.int > 0 { Text("\(Fmt.money(s.impact.int, compact: true)) a year").font(.caption.weight(.semibold)).foregroundStyle(.green) }
-                }
-                .padding(.vertical, 2)
-            }
-        }
-    }
-
-    private func monthCard(_ d: J) -> some View {
-        Card(title: "This month") {
-            Money(minor: d.month.spent.int).font(.title.bold())
-            if !d.compare.isNil {
-                DeltaRow(label: "vs same days last month", change: d.compare.month.spent, goodWhenDown: true)
-                if d.compare.month_yoy.complete.bool {
-                    DeltaRow(label: "vs same days last year", change: d.compare.month_yoy.spent, goodWhenDown: true)
-                }
-            }
-            row("Income", Fmt.money(d.month.income.int), color: .green)
-            row("Left", Fmt.money(d.month.net.int))
-            row("On pace for", Fmt.money(d.stats.projected_month.int, compact: true))
-            if d.month.random_count.int > 0 {
-                Label(d.month.random_included.bool ? "\(d.month.random_count.int) random charges (\(Fmt.money(d.month.random.int, compact: true))) are counted" : "\(d.month.random_count.int) random charges are left out",
-                      systemImage: "dice").font(.caption).foregroundStyle(.secondary)
-            }
-            ForEach(Array(d.insights.array.enumerated()), id: \.offset) { _, i in
-                Label(i.text.string, systemImage: "lightbulb").font(.caption)
-            }
-        }
-    }
-
-    private func flowCard(_ d: J) -> some View {
-        let f = d.flow
-        let income = max(1, f.income.int)
-        let needs = Double(f.needs.int) / Double(income) * 100
-        let wants = Double(f.wants.int) / Double(income) * 100
-        return Card(title: "Cash flow (\(f.months.int)-month average)") {
-            row("Income", Fmt.money(f.income.int, compact: true))
-            row("Spent", Fmt.money(f.spent.int, compact: true))
-            row("Saved", Fmt.money(f.saved.int, compact: true), color: f.saved.int < 0 ? Color.red : Color.green)
-            if f.income.int > 0 {
-                Text("Needs \(Int(needs))% · Wants \(Int(wants))% · Saved \(Int(max(0, 100 - needs - wants)))%  (aim 50 / 30 / 20)")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    private func taxCard(_ d: J) -> some View {
-        let th = d.income.take_home
-        return Card(title: "Income and taxes") {
-            HStack(alignment: .firstTextBaseline) {
-                Money(minor: th.monthly.int).font(.title2.bold())
-                Text("a month take-home").font(.caption).foregroundStyle(.secondary)
-            }
-            row("Gross pay", Fmt.money(th.gross.int, compact: true))
-            row("Federal income tax", "−" + Fmt.money(th.federal.int, compact: true))
-            row("Social Security and Medicare", "−" + Fmt.money(th.fica.int, compact: true))
-            row("State income tax", th.state.int == 0 ? "None" : "−" + Fmt.money(th.state.int, compact: true))
-            Text("Effective rate \(Fmt.percent(th.effective_rate.double)). Estimate only.").font(.caption).foregroundStyle(.secondary)
-        }
-    }
-
-    private func surviveCard(_ d: J) -> some View {
-        let sv = d.survivability
-        return Card(title: "Can your salary cover it?") {
-            Text(verdictText(sv.verdict.string)).font(.subheadline.weight(.semibold)).foregroundStyle(tone(sv.verdict.string))
-            row("Average costs here", Fmt.money(sv.average.int, compact: true) + "/mo")
-            row("Higher-end costs", Fmt.money(sv.high.int, compact: true) + "/mo")
-            row("Left after average costs", Fmt.money(sv.left_average.int, compact: true, sign: true), color: sv.left_average.int < 0 ? Color.red : Color.green)
-            row("Salary to live comfortably", Fmt.money(sv.needed_gross.int, compact: true))
-            if !d.salary.occupation.string.isEmpty {
-                Text("\(d.salary.occupation.string)s here usually earn about \(Fmt.money(d.salary.local_median.int, compact: true)).").font(.caption).foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    private func debtCard(_ db: J) -> some View {
-        Card(title: "Debts and cards") {
-            Money(minor: db.total.int).font(.title2.bold()).foregroundStyle(.red)
-            row("Interest a month", Fmt.money(db.monthly_interest.int))
-            if !db.utilization.isNil { row("Card utilization", Fmt.percent(db.utilization.double), color: db.utilization.double > 30 ? Color.red : Color.primary) }
-            if !db.payoff_months.isNil { row("Debt-free in", "\(db.payoff_months.int) months") }
-            ForEach(db.debts.array.prefix(5)) { x in
-                HStack {
-                    VStack(alignment: .leading) {
-                        Text(x.name.string).font(.subheadline)
-                        Text("\(String(format: "%g", x.apr.double))% APR · min \(Fmt.money(x.min_payment.int))").font(.caption).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Money(minor: x.balance.int)
-                }
-            }
-        }
-    }
-
-    private func goalsCard(_ d: J) -> some View {
-        Card(title: "Goals") {
-            let goals = d.goals.array.filter { !$0.archived.bool }
-            if goals.isEmpty { Text("No goals yet. Add one under More > Goals.").foregroundStyle(.secondary) }
-            ForEach(goals.prefix(5)) { g in GoalRow(g: g) }
-        }
-    }
-
-    private func standardsCard(_ d: J) -> some View {
-        Card(title: "How you compare to the standards") {
-            ForEach(d.standards.array) { s in
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack {
-                        Text(s.name.string).font(.subheadline)
-                        Spacer()
-                        Text(s.status.string.capitalized).font(.caption.weight(.semibold)).foregroundStyle(tone(s.status.string))
-                    }
-                    ProgressView(value: min(1, s.progress.double / 100)).tint(tone(s.status.string))
-                    Text("\(s.rule.string) · \(s.detail.string)").font(.caption).foregroundStyle(.secondary)
-                }
-            }
-        }
-    }
-
-    private func statsCard(_ s: J) -> some View {
-        Card(title: "Key numbers") {
-            row("Average income a month", Fmt.money(s.avg_monthly_income.int, compact: true))
-            row("Average spending a month", Fmt.money(s.avg_monthly_spending.int, compact: true))
-            row("Savings rate", Fmt.percent(s.savings_rate.double))
-            row("Daily spending", Fmt.money(s.daily_spend.int))
-            if !s.runway_months.isNil { row("Runway", String(format: "%.1f months", s.runway_months.double)) }
-            row("Fixed costs share", Fmt.percent(s.fixed_share.double))
-            row("Income stability", Fmt.percent(s.income_stability.double))
-            row("Financial independence (25×)", "\(Fmt.money(s.fi_number.int, compact: true)) (\(Fmt.percent(s.fi_progress.double)))")
-        }
-    }
-
-    private func tipsCard(_ d: J) -> some View {
-        Card(title: "Ways to save on your biggest costs") {
-            ForEach(d.tips.array.prefix(5)) { tip in
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(tip.title.string).font(.subheadline.weight(.semibold))
-                    Text(tip.detail.string).font(.caption).foregroundStyle(.secondary)
-                    HStack {
-                        if tip.saves.int > 0 { Text("Up to \(Fmt.money(tip.saves.int, compact: true))/yr").font(.caption.weight(.semibold)).foregroundStyle(.green) }
-                        Spacer()
-                        if let url = URL(string: tip.url.string), !tip.url.string.isEmpty { Link("Learn more", destination: url).font(.caption) }
-                        Button("Hide") { store.call("dismiss_tip", ["id": tip.id]) }.font(.caption)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("\(Fmt.money(d.month.spent.int, compact: true)) spent of a usual \(Fmt.money(typical, compact: true))").font(.caption).foregroundStyle(.secondary)
+                GeometryReader { g in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.secondary.opacity(0.15))
+                        Capsule().fill(spentShare > dayShare + 0.1 ? Color.orange : Color.series1).frame(width: g.size.width * spentShare)
+                        Rectangle().fill(Color.primary).frame(width: 2, height: 18).offset(x: g.size.width * dayShare - 1)
                     }
                 }
-                .padding(.vertical, 2)
+                .frame(height: 10)
             }
+            .padding(.top, 6)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Spent \(Int(spentShare * 100)) percent of a usual month, \(Int(dayShare * 100)) percent of the month gone"))
         }
     }
 
-    private func inflationCard(_ d: J) -> some View {
-        let i = d.inflation
-        return Card(title: "Inflation where you live") {
-            Text("\(i.name.string) · 12 months to \(i.month.string)").font(.caption).foregroundStyle(.secondary)
-            row("All items", Fmt.percent(i.all.double))
-            row("Food", Fmt.percent(i.food.double))
-            row("Housing", Fmt.percent(i.shelter.double))
-            row("Energy", Fmt.percent(i.energy.double))
-            if d.benefits_count.int > 0 {
-                Label("\(d.benefits_count.int) benefits you may qualify for: see More > Economy", systemImage: "gift").font(.caption)
-            }
-        }
-    }
-
-    private func upcoming(_ d: J) -> some View {
-        Card(title: "Upcoming bills") {
-            if d.upcoming.array.isEmpty { Text("Nothing found yet").foregroundStyle(.secondary) }
-            ForEach(Array(d.upcoming.array.prefix(7).enumerated()), id: \.offset) { _, r in
-                HStack {
-                    VStack(alignment: .leading) {
-                        Text(r.name.string)
-                        Text("Next \(Fmt.date(r.next.string))").font(.caption).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Money(minor: r.amount.int)
-                }
-            }
-        }
-    }
-
-    private func biggest(_ d: J) -> some View {
-        Card(title: "Biggest payments") {
-            ForEach(d.month.biggest.array.prefix(5)) { TxnRow(t: $0) }
-            if d.month.biggest.array.isEmpty { Text("Nothing yet this month").foregroundStyle(.secondary) }
-        }
-    }
-
-    private func budgets(_ d: J) -> some View {
-        Card(title: "Budgets") {
-            if d.budgets.array.isEmpty { Text("No budgets yet").foregroundStyle(.secondary) }
-            ForEach(d.budgets.array.prefix(5)) { BudgetBar(b: $0) }
-        }
-    }
-}
-
-func verdictText(_ v: String) -> String {
-    switch v {
-    case "comfortable": "Comfortable"
-    case "okay": "Okay"
-    case "tight": "Tight"
-    default: "Not enough"
-    }
-}
-
-/// "+$120 (+8%)" with color: green when the change is good.
-struct DeltaRow: View {
-    let label: String
-    let change: J
-    var goodWhenDown = false
-    var body: some View {
-        let diff = change.diff.int
-        let good = diff == 0 ? nil : (goodWhenDown ? diff < 0 : diff > 0)
-        HStack {
-            Text(label).font(.caption).foregroundStyle(.secondary)
-            Spacer()
-            Text(Fmt.money(diff, compact: true, sign: true) + (change.pct.isNil ? "" : " (\(String(format: "%+.1f", change.pct.double))%)"))
-                .font(.caption.weight(.semibold)).monospacedDigit()
-                .foregroundStyle(good == nil ? Color.secondary : (good! ? Color.green : Color.red))
-        }
-    }
-}
-
-struct GoalRow: View {
-    let g: J
-    var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack {
-                Text(g.name.string).font(.subheadline)
-                Spacer()
-                Text(g.status.string.replacingOccurrences(of: "_", with: " ").capitalized).font(.caption.weight(.semibold))
-                    .foregroundStyle(["behind", "over"].contains(g.status.string) ? Color.red : Color.green)
-            }
-            ProgressView(value: min(1, g.progress.double / 100))
-            Text(g.detail.string).font(.caption).foregroundStyle(.secondary)
-        }
-    }
-}
-
-struct BudgetBar: View {
-    let b: J
-    var body: some View {
-        let limit = max(1, b.limit.int + b.carried.int)
-        let frac = min(1.0, Double(b.spent.int) / Double(limit))
+    private func tile(_ label: String, _ value: String, _ sub: String, _ color: Color) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(b.name.string).font(.subheadline)
-                Spacer()
-                Text("\(Fmt.money(b.spent.int)) of \(Fmt.money(limit))").font(.caption).monospacedDigit().foregroundStyle(.secondary)
-            }
-            ProgressView(value: frac)
-                .tint(b.over.bool ? .red : (b.spent.int > b.pace.int ? .orange : Color.series1))
-            if b.over.bool {
-                Label("Over by \(Fmt.money(-b.remaining.int))", systemImage: "exclamationmark.circle").font(.caption).foregroundStyle(.red)
-            }
+            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(store.hideAmounts && label != "Financial health" ? "•••••" : value).font(.title3.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            if !sub.isEmpty { Text(sub).font(.caption2).foregroundStyle(color).lineLimit(2) }
         }
+        .padding(14)
+        .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
+        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import * as core from "./lib/core";
-  import { ui, refresh, setHide, toast, type View } from "./lib/state.svelte";
+  import { ui, refresh, setHide, toast, SECTIONS, sectionOf, featureOn, type View, type Section } from "./lib/state.svelte";
   import { t } from "./lib/i18n";
   import { isMac, onPrivacyChange, isTauri } from "./lib/platform";
   import { runAuto, startAuto, stopAuto } from "./lib/automation";
@@ -17,26 +17,25 @@
   import Forecast from "./views/Forecast.svelte";
   import Goals from "./views/Goals.svelte";
   import Economy from "./views/Economy.svelte";
+  import Insights from "./views/Insights.svelte";
   import Apps from "./views/Apps.svelte";
   import Settings from "./views/Settings.svelte";
   import Onboarding from "./views/Onboarding.svelte";
 
-  const allNav: { id: View; icon: string; section?: string; feature?: string[] }[] = [
-    { id: "overview", icon: "overview" },
-    { id: "goals", icon: "flag", feature: ["goals", "comparisons"] },
-    { id: "spending", icon: "spending" },
-    { id: "transactions", icon: "transactions" },
-    { id: "budgets", icon: "budgets" },
-    { id: "accounts", icon: "accounts", section: "wealth" },
-    { id: "investments", icon: "investments", feature: ["investments"] },
-    { id: "forecast", icon: "forecast", feature: ["net_worth"] },
-    { id: "economy", icon: "globe", feature: ["inflation", "salary_check", "benefits"] },
-    { id: "apps", icon: "apps", section: "more" },
-    { id: "settings", icon: "settings" },
-  ];
-  const on = (f: string) => ui.settings.features?.[f] !== false;
-  const nav = $derived(allNav.filter((n) => !n.feature || n.feature.some(on)));
-  const mobileNav: View[] = ["overview", "spending", "transactions", "accounts", "settings"];
+  const nav = $derived(SECTIONS.map((s) => ({ ...s, views: s.views.filter((v) => !v.feature || v.feature.some(featureOn)) })).filter((s) => s.views.length));
+  const section = $derived(nav.find((s) => s.id === sectionOf(ui.view)) ?? nav[0]);
+  const mobileNav: Section[] = ["home", "activity", "plan", "wealth", "insights"];
+  // Remember the last tab in each section.
+  const lastTab: Partial<Record<Section, View>> = {};
+  $effect(() => {
+    lastTab[sectionOf(ui.view)] = ui.view;
+  });
+  function goSection(id: Section) {
+    const s = nav.find((x) => x.id === id);
+    if (!s) return;
+    const last = lastTab[id];
+    ui.view = last && s.views.some((v) => v.id === last) ? last : s.views[0].id;
+  }
 
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
   let hiddenAt = 0;
@@ -82,7 +81,7 @@
     const n = Number(e.key);
     if (n >= 1 && n <= nav.length) {
       e.preventDefault();
-      go(nav[n - 1].id);
+      goSection(nav[n - 1].id);
     } else if (e.key === "l" || e.key === "L") {
       e.preventDefault();
       lockNow();
@@ -136,9 +135,8 @@
       <div class="brand row"><img src="./icons/icon-192.png" alt="" width="22" height="22" /> <strong>FluidBudgeting</strong></div>
       <nav>
         {#each nav as n, i}
-          {#if n.section}<div class="section">{t("nav.section." + n.section)}</div>{/if}
-          <button class="item" aria-current={ui.view === n.id ? "page" : undefined} onclick={() => go(n.id)} title="{t('nav.' + n.id)} ({isMac ? '⌘' : 'Ctrl+'}{i + 1})">
-            <Icon name={n.icon} />{t("nav." + n.id)}
+          <button class="item" aria-current={section?.id === n.id ? "page" : undefined} onclick={() => goSection(n.id)} title="{t('sec.' + n.id)} ({isMac ? '⌘' : 'Ctrl+'}{i + 1})">
+            <Icon name={n.icon} size={18} />{t("sec." + n.id)}
           </button>
         {/each}
       </nav>
@@ -150,7 +148,7 @@
         <button class="icon-btn" onclick={lockNow} title="{t('lockNow')} ({isMac ? '⌘' : 'Ctrl+'}L)"><Icon name="lock" /></button>
       </div>
     </aside>
-    <main class="content" id="main">
+    <main class="content" class:tabbed={section && section.views.length > 1} id="main">
       {#if ui.updateReady || updateInfo}
         <div class="banner row" role="status">
           <Icon name="download" /> {updateInfo?.version ? t("update.readyV", { v: updateInfo.version }) : t("update.ready")}
@@ -158,8 +156,16 @@
           <button class="btn primary" onclick={() => (updateInfo ? go("settings") : install())}>{ui.updateReady ? t("update.reload") : t("update.view")}</button>
         </div>
       {/if}
+      {#if section && section.views.length > 1}
+        <div class="tabs" role="tablist" aria-label={t("sec." + section.id)}>
+          {#each section.views as v}
+            <button role="tab" aria-selected={ui.view === v.id} onclick={() => go(v.id)}>{t("nav." + v.id)}</button>
+          {/each}
+        </div>
+      {/if}
       {#key ui.view}
         {#if ui.view === "overview"}<Overview />
+        {:else if ui.view === "insights"}<Insights />
         {:else if ui.view === "spending"}<Spending />
         {:else if ui.view === "transactions"}<Transactions />
         {:else if ui.view === "budgets"}<Budgets />
@@ -174,8 +180,8 @@
     </main>
     <nav class="tabbar" aria-label={t("nav.label")}>
       {#each mobileNav as id}
-        {@const n = allNav.find((x) => x.id === id)!}
-        <button aria-current={ui.view === id ? "page" : undefined} onclick={() => go(id)}><Icon name={n.icon} size={22} /><span>{t("nav." + id)}</span></button>
+        {@const n = SECTIONS.find((x) => x.id === id)!}
+        <button aria-current={section?.id === id ? "page" : undefined} onclick={() => goSection(id)}><Icon name={n.icon} size={22} /><span>{t("sec." + id)}</span></button>
       {/each}
     </nav>
   </div>
@@ -198,13 +204,20 @@
   .sidebar { display: flex; flex-direction: column; background: var(--sidebar); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border-right: 0.5px solid var(--line-strong); padding: 14px 10px 10px; min-width: 0; overflow: hidden; }
   .brand { padding: 4px 8px 14px; gap: 8px; font-size: 13.5px; }
   .brand img { border-radius: 6px; }
-  .section { font-size: 11px; font-weight: 650; color: var(--text-3); padding: 14px 10px 4px; }
-  .item { display: flex; align-items: center; gap: 9px; width: 100%; border: 0; background: none; padding: 6px 10px; border-radius: 7px; color: var(--text); text-align: left; font-weight: 500; }
+  nav { display: grid; gap: 2px; }
+  .item { display: flex; align-items: center; gap: 11px; width: 100%; border: 0; background: none; padding: 8px 12px; border-radius: 8px; color: var(--text); text-align: left; font-weight: 520; font-size: 14px; }
   .item :global(svg) { color: var(--accent); }
   .item:hover { background: var(--line); }
   .item[aria-current="page"] { background: var(--accent-soft); }
   .foot { display: flex; gap: 2px; align-items: center; padding: 6px 4px 0; border-top: 0.5px solid var(--line); }
-  .content { overflow: auto; padding: 22px 26px 40px; min-width: 0; background: var(--window); }
+  .content { overflow: auto; padding: 28px 36px 48px; min-width: 0; background: var(--bg); }
+  .content > :global(*) { max-width: 1180px; margin-left: auto; margin-right: auto; }
+  .tabbed :global(.vh > h1) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .tabbed :global(.vh) { justify-content: flex-end; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 18px; border-bottom: 0.5px solid var(--line-strong); }
+  .tabs button { border: 0; background: none; padding: 8px 12px 10px; font-size: 14px; font-weight: 550; color: var(--text-2); border-bottom: 2px solid transparent; margin-bottom: -0.5px; }
+  .tabs button:hover { color: var(--text); }
+  .tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
   .banner { background: var(--accent-soft); border-radius: 10px; padding: 8px 12px; margin-bottom: 14px; color: var(--text); }
   .tabbar { display: none; }
   .shield { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--bg); }
@@ -216,6 +229,7 @@
     .window, .window.nosidebar { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
     .sidebar { display: none; }
     .content { padding: calc(14px + env(safe-area-inset-top)) 14px 20px; }
+    .tabs { overflow-x: auto; }
     .tabbar { display: flex; justify-content: space-around; border-top: 0.5px solid var(--line-strong); background: var(--sidebar); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); padding: 4px 0 calc(4px + env(safe-area-inset-bottom)); }
     .tabbar button { display: grid; justify-items: center; gap: 2px; border: 0; background: none; color: var(--text-3); font-size: 10.5px; padding: 4px 8px; min-width: 56px; min-height: 44px; }
     .tabbar button[aria-current="page"] { color: var(--accent); }

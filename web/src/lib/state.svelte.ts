@@ -1,6 +1,6 @@
 // App-wide UI state (Svelte 5 runes).
 
-export type View = "overview" | "goals" | "economy" | "spending" | "transactions" | "budgets" | "accounts" | "investments" | "forecast" | "apps" | "settings";
+export type View = "overview" | "insights" | "goals" | "economy" | "spending" | "transactions" | "budgets" | "accounts" | "investments" | "forecast" | "apps" | "settings";
 
 export const ui = $state({
   ready: false,
@@ -49,4 +49,21 @@ export function setTheme(t: "system" | "light" | "dark"): void {
 export function setHide(h: boolean): void {
   ui.hideAmounts = h;
   localStorage.setItem("fb.hide", h ? "1" : "0");
+}
+
+/** The sidebar groups views into a few sections; each section shows its views as tabs. */
+export type Section = "home" | "activity" | "plan" | "wealth" | "insights" | "settings";
+export const SECTIONS: { id: Section; icon: string; views: { id: View; feature?: string[] }[] }[] = [
+  { id: "home", icon: "overview", views: [{ id: "overview" }] },
+  { id: "activity", icon: "transactions", views: [{ id: "spending" }, { id: "transactions" }] },
+  { id: "plan", icon: "target", views: [{ id: "budgets" }, { id: "goals", feature: ["goals", "comparisons"] }] },
+  { id: "wealth", icon: "accounts", views: [{ id: "accounts" }, { id: "investments", feature: ["investments"] }, { id: "forecast", feature: ["net_worth"] }, { id: "apps" }] },
+  { id: "insights", icon: "sparkle", views: [{ id: "insights" }, { id: "economy", feature: ["inflation", "salary_check", "benefits"] }] },
+  { id: "settings", icon: "settings", views: [{ id: "settings" }] },
+];
+export function sectionOf(v: View): Section {
+  return SECTIONS.find((s) => s.views.some((x) => x.id === v))?.id ?? "home";
+}
+export function featureOn(f: string): boolean {
+  return ui.settings.features?.[f] !== false;
 }

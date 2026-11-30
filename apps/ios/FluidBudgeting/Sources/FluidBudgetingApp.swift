@@ -103,17 +103,18 @@ struct LockButton: View {
 }
 
 enum AppSection: String, CaseIterable, Identifiable, Hashable {
-    case overview, goals, spending, transactions, budgets, accounts, investments, forecast, economy, apps, settings
+    case overview, insights, goals, spending, transactions, budgets, accounts, investments, forecast, economy, apps, settings
     var id: String { rawValue }
 
     /// The phone tab bar holds five; the rest live under More.
-    static let tabs: [AppSection] = [.overview, .spending, .transactions, .budgets, .more]
+    static let tabs: [AppSection] = [.overview, .transactions, .budgets, .accounts, .more]
 
     static var more: AppSection { .settings }
 
     var title: String {
         switch self {
-        case .overview: "Overview"
+        case .overview: "Home"
+        case .insights: "Insights"
         case .spending: "Spending"
         case .transactions: "Transactions"
         case .budgets: "Budgets"
@@ -129,7 +130,8 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
 
     var icon: String {
         switch self {
-        case .overview: "square.grid.2x2"
+        case .overview: "house"
+        case .insights: "sparkle.magnifyingglass"
         case .spending: "chart.bar"
         case .transactions: "list.bullet.rectangle"
         case .budgets: "gauge.with.dots.needle.33percent"
@@ -146,6 +148,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
     @ViewBuilder var view: some View {
         switch self {
         case .overview: OverviewView()
+        case .insights: InsightsView()
         case .spending: SpendingView()
         case .transactions: TransactionsView()
         case .budgets: BudgetsView()

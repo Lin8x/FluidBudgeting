@@ -127,7 +127,7 @@
 <style>
   .top { margin-bottom: 14px; display: grid; gap: 12px; }
   .top .row { gap: 26px; }
-  .linkish { all: unset; display: block; min-width: 0; cursor: default; }
+  .linkish { all: unset; display: block; flex: 1; min-width: 0; cursor: default; }
   .linkish:focus-visible { outline: 2px solid var(--accent); border-radius: 4px; }
   .small { font-size: 11.5px; }
 </style>
