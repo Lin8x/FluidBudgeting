@@ -18,7 +18,7 @@ s = open(p).read()
 signing = '''
     signingConfigs {
         create("fluidbudgetingRelease") {
-            val props = java.util.Properties().apply { load(rootProject.file("keystore.properties").inputStream()) }
+            val props = Properties().apply { load(rootProject.file("keystore.properties").inputStream()) }
             storeFile = file(props.getProperty("storeFile"))
             keyAlias = props.getProperty("keyAlias")
             // Passwords come from the environment only, never from a file.
@@ -28,6 +28,9 @@ signing = '''
         }
     }
 '''
+# In the Kotlin DSL `java` means the Java extension, so import Properties instead of java.util.Properties.
+if "import java.util.Properties" not in s:
+    s = "import java.util.Properties\n" + s
 s = s.replace("android {", "android {" + signing, 1)
 s = re.sub(r'(getByName\("release"\)\s*\{)', r'\1\n            signingConfig = signingConfigs.getByName("fluidbudgetingRelease")', s, count=1)
 open(p, "w").write(s)

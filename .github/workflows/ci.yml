@@ -71,7 +71,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
         with: { android: "true" }
+      - name: Throwaway keystore, so the release signing path is tested too
+        run: |
+          pw="$(openssl rand -hex 16)"; echo "::add-mask::$pw"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/ci.p12" -storetype PKCS12 -alias fluidbudgeting -keyalg RSA -keysize 2048 \
+            -validity 1 -dname "CN=CI throwaway" -storepass "$pw" -keypass "$pw" >/dev/null 2>&1
+          { echo "ANDROID_KEYSTORE_B64=$(base64 -w0 "$RUNNER_TEMP/ci.p12")"; echo "ANDROID_KEYSTORE_PASSWORD=$pw"; echo "ANDROID_KEY_PASSWORD=$pw"; } >> "$GITHUB_ENV"
+          rm "$RUNNER_TEMP/ci.p12"
       - run: scripts/build.sh android
+      - name: The APK is signed
+        run: '"$ANDROID_HOME"/build-tools/*/apksigner verify dist/FluidBudgeting.apk'
       - uses: actions/upload-artifact@v4
         with: { name: android, path: dist/FluidBudgeting.apk, retention-days: 7 }
 
