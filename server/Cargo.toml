@@ -1,0 +1,26 @@
+[package]
+name = "fluidbudgeting-server"
+description = "Optional self-hosted sync server for FluidBudgeting (end-to-end encrypted relay + web app)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "fluidbudgeting-server"
+path = "src/main.rs"
+
+[dependencies]
+fluidbudgeting-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio", "tower-log"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "process", "time", "fs", "io-util"] }
+tower-http = { version = "0.6", features = ["fs", "compression-gzip", "compression-zstd", "limit", "set-header"] }
+rusqlite = { version = "0.37", features = ["bundled"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+sha2 = "0.10"
+getrandom = "0.2"
+hex = "0.4"

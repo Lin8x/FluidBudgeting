@@ -95,14 +95,14 @@ export interface HttpRes {
   body: string;
 }
 
-export async function http(req: HttpReq, relay?: string): Promise<HttpRes> {
+export async function http(req: HttpReq, relay?: string, relayToken = ""): Promise<HttpRes> {
   if (isTauri) return invoke<HttpRes>("http_request", { req });
   try {
-    const r = await fetch(req.url, { method: req.method ?? "GET", headers: req.headers, body: req.body });
+    const r = await fetch(req.url, { method: req.method ?? "GET", headers: req.headers, body: req.body, signal: AbortSignal.timeout(20_000) });
     return { status: r.status, body: await r.text() };
   } catch (e) {
     if (!relay) throw new Error("This service can't be reached from a browser. Connect a FluidBudgeting server in Settings → Sync, or use the desktop or mobile app.");
-    const r = await fetch(relay.replace(/\/$/, "") + "/v1/relay", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(req) });
+    const r = await fetch(relay.replace(/\/$/, "") + "/v1/relay", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${relayToken}` }, body: JSON.stringify(req), signal: AbortSignal.timeout(60_000) });
     if (!r.ok) throw new Error(`Relay error ${r.status}`);
     return r.json();
   }

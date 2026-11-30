@@ -1,6 +1,6 @@
 // Everything that runs on its own: bank sync (SimpleFIN), investment prices, device
 // sync, net worth snapshots and budget alerts.
-import { call } from "./core";
+import { call, onWrite } from "./core";
 import { http, notify } from "./platform";
 import { refresh, toast, ui } from "./state.svelte";
 import { t } from "./i18n";
@@ -11,10 +11,11 @@ const HOUR = 3_600_000;
 function relay(): string | undefined {
   return ui.settings.sync_server || undefined;
 }
+const tok = () => ui.settings.sync_token ?? "";
 
 export async function connectSimplefin(setupToken: string): Promise<void> {
   const { url } = await call<{ url: string }>("simplefin_claim_url", { token: setupToken });
-  const r = await http({ url, method: "POST", headers: { "content-length": "0" }, body: "" }, relay());
+  const r = await http({ url, method: "POST", headers: { "content-length": "0" }, body: "" }, relay(), tok());
   if (r.status !== 200) throw new Error(r.status === 403 ? t("sf.tokenUsed") : `SimpleFIN error ${r.status}`);
   await call("simplefin_connect", { access_url: r.body.trim() });
   await syncBanks();
@@ -23,7 +24,7 @@ export async function connectSimplefin(setupToken: string): Promise<void> {
 export async function syncBanks(): Promise<{ new_transactions: number } | undefined> {
   if (!ui.settings.simplefin_connected) return;
   const req = await call<{ url: string; auth: string }>("simplefin_request");
-  const r = await http({ url: req.url, headers: { authorization: req.auth } }, relay());
+  const r = await http({ url: req.url, headers: { authorization: req.auth } }, relay(), tok());
   if (r.status === 403) throw new Error(t("sf.revoked"));
   if (r.status !== 200) throw new Error(`SimpleFIN error ${r.status}`);
   const res = await call("simplefin_apply", { body: r.body });
@@ -36,7 +37,7 @@ export async function refreshPrices(): Promise<number> {
   let n = 0;
   for (const q of reqs) {
     try {
-      const r = await http({ url: q.url }, relay());
+      const r = await http({ url: q.url }, relay(), tok());
       if (r.status === 200) n += (await call<{ updated: number }>("price_apply", { provider: q.provider, body: r.body })).updated;
     } catch {
       /* one provider down shouldn't stop the other */
@@ -76,7 +77,20 @@ export async function registerDevice(server: string, name: string, invite?: stri
   ui.settings = await call("settings");
 }
 
-export async function syncDevices(): Promise<void> {
+let syncing: Promise<void> | undefined;
+let pushTimer: ReturnType<typeof setTimeout> | undefined;
+onWrite(() => {
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => !ui.locked && navigator.onLine && syncDevices().catch(() => {}), 1500);
+});
+
+/** One sync at a time; a second caller waits for the running one. */
+export function syncDevices(): Promise<void> {
+  syncing ??= syncOnce().finally(() => (syncing = undefined));
+  return syncing;
+}
+
+async function syncOnce(): Promise<void> {
   if (!ui.settings.sync_server || !deviceToken()) return;
   const push = await call<{ batches: { id: string; data: string }[]; ops?: string[] }>("sync_push");
   if (push.batches.length) {

@@ -44,6 +44,7 @@ async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T
 
 // ---------- web ----------
 let waiting: ServiceWorker | null = null;
+let userAskedReload = false;
 
 export function registerServiceWorker(): void {
   if (isTauri || !("serviceWorker" in navigator) || location.protocol === "http:" && location.hostname !== "localhost") return;
@@ -63,12 +64,10 @@ export function registerServiceWorker(): void {
     reg.addEventListener("updatefound", () => track(reg.installing));
     setInterval(() => reg.update(), 6 * 3_600_000);
   });
-  let reloading = false;
+  // Reload only when the user chose "Reload to update", never on the first install
+  // (that would wipe whatever they were typing).
   navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (!reloading) {
-      reloading = true;
-      location.reload();
-    }
+    if (userAskedReload) location.reload();
   });
 }
 
@@ -85,6 +84,7 @@ export async function check(): Promise<UpdateInfo> {
 
 export async function install(onProgress?: (pct: number) => void): Promise<void> {
   if (!isTauri) {
+    userAskedReload = true;
     if (waiting) waiting.postMessage("skipWaiting");
     else location.reload();
     return;

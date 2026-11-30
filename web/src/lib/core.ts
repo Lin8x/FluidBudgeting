@@ -72,10 +72,18 @@ export async function erase(): Promise<void> {
   localStorage.removeItem("fb.bio");
 }
 
+const WRITES = new Set(["put", "patch", "delete", "move_vendor", "set_txn_category", "import", "resolve", "simplefin_apply", "price_apply", "backup_restore", "snapshot"]);
+let writeHook: (() => void) | undefined;
+/** Called after every change, so sync can push it soon. */
+export function onWrite(f: () => void): void {
+  writeHook = f;
+}
+
 /** Run a core command. Writes are saved to disk right away (encrypted). */
 export async function call<T = any>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
   const out = JSON.parse(core!.call(JSON.stringify({ cmd, ...args }), Date.now()));
   if (out && typeof out === "object" && "error" in out && Object.keys(out).length === 1) throw new Error(out.error);
   await persist();
+  if (WRITES.has(cmd)) writeHook?.();
   return out as T;
 }
