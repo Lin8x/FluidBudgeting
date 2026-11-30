@@ -59,7 +59,8 @@ jobs:
       - name: The APK is signed with the official certificate
         run: |
           want="$(cat apps/desktop/src-tauri/apk-cert-sha256.txt)"
-          got="$("$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs dist/FluidBudgeting.apk | sed -n 's/.*SHA-256 digest: //p' | head -1)"
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
+          got="$("$apksigner" verify --print-certs dist/FluidBudgeting.apk | sed -n 's/.*SHA-256 digest: //p' | head -1)"
           [ "$want" = "$got" ] || { echo "::error::APK certificate $got does not match apk-cert-sha256.txt"; exit 1; }
       - uses: actions/upload-artifact@v4
         with: { name: dist-android, path: dist/ }
