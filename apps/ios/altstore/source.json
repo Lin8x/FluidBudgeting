@@ -1,0 +1,40 @@
+{
+  "name": "FluidBudgeting",
+  "identifier": "io.github.lin8x.fluidbudgeting.source",
+  "subtitle": "Private, automatic budgeting",
+  "description": "Official FluidBudgeting source. Builds come straight from GitHub releases.",
+  "iconURL": "https://raw.githubusercontent.com/Lin8x/FluidBudgeting/main/docs/images/logo.png",
+  "website": "https://github.com/Lin8x/FluidBudgeting",
+  "tintColor": "#257DE0",
+  "apps": [
+    {
+      "name": "FluidBudgeting",
+      "bundleIdentifier": "io.github.lin8x.fluidbudgeting",
+      "developerName": "Lin8x",
+      "subtitle": "Private, automatic budgeting",
+      "localizedDescription": "Track spending, budgets, investments and net worth. Banks sync on their own through SimpleFIN and prices update automatically. Everything is encrypted on your device, hidden until you unlock it, with an optional decoy passphrase that shows made-up numbers.",
+      "iconURL": "https://raw.githubusercontent.com/Lin8x/FluidBudgeting/main/docs/images/logo.png",
+      "tintColor": "#257DE0",
+      "category": "utilities",
+      "screenshots": ["https://raw.githubusercontent.com/Lin8x/FluidBudgeting/main/docs/images/screenshot-mobile.png"],
+      "versions": [
+        {
+          "version": "0.1.0",
+          "buildVersion": "1",
+          "date": "2026-11-30",
+          "localizedDescription": "First release.",
+          "downloadURL": "https://github.com/Lin8x/FluidBudgeting/releases/download/v0.1.0/FluidBudgeting.ipa",
+          "size": 0,
+          "minOSVersion": "17.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSFaceIDUsageDescription": "Unlock your encrypted budget with Face ID."
+        }
+      }
+    }
+  ],
+  "news": []
+}

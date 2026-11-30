@@ -1,0 +1,200 @@
+import BackgroundTasks
+import Foundation
+import UserNotifications
+
+/// Everything that runs on its own: bank sync (SimpleFIN), investment prices,
+/// end-to-end encrypted device sync, net worth snapshots, budget alerts and update checks.
+/// Mirrors web/src/lib/automation.ts so every platform behaves the same.
+@MainActor
+enum Automation {
+    static let refreshId = "io.github.lin8x.fluidbudgeting.refresh"
+    private static let hour: Double = 3_600_000
+    private static var syncing: Task<Void, Error>?
+
+    static let session: URLSession = {
+        let c = URLSessionConfiguration.ephemeral
+        c.timeoutIntervalForRequest = 20
+        c.httpCookieStorage = nil
+        c.urlCache = nil
+        c.httpAdditionalHeaders = ["User-Agent": "FluidBudgeting-iOS"]
+        return URLSession(configuration: c)
+    }()
+
+    struct Response {
+        let status: Int
+        let body: String
+    }
+
+    static func http(_ url: String, method: String = "GET", headers: [String: String] = [:], body: String? = nil) async throws -> Response {
+        guard let u = URL(string: url), u.scheme == "https" || u.host == "localhost" || u.host == "127.0.0.1" else {
+            throw AppError("Only HTTPS addresses are allowed")
+        }
+        var r = URLRequest(url: u)
+        r.httpMethod = method
+        headers.forEach { r.setValue($1, forHTTPHeaderField: $0) }
+        if let body { r.httpBody = Data(body.utf8) }
+        let (data, resp) = try await session.data(for: r)
+        return Response(status: (resp as? HTTPURLResponse)?.statusCode ?? 0, body: String(decoding: data, as: UTF8.self))
+    }
+
+    // MARK: banks
+
+    static func connectSimplefin(_ s: Store, setupToken: String) async throws {
+        let claim = s.call("simplefin_claim_url", ["token": setupToken.trimmingCharacters(in: .whitespacesAndNewlines)])
+        if let e = claim.error { throw AppError(e) }
+        let r = try await http(claim.url.string, method: "POST", headers: ["Content-Length": "0"], body: "")
+        guard r.status == 200 else {
+            throw AppError(r.status == 403 ? "That setup token was already used. Make a new one at SimpleFIN Bridge." : "SimpleFIN error \(r.status)")
+        }
+        let c = s.call("simplefin_connect", ["access_url": r.body.trimmingCharacters(in: .whitespacesAndNewlines)])
+        if let e = c.error { throw AppError(e) }
+        _ = try await syncBanks(s)
+    }
+
+    @discardableResult
+    static func syncBanks(_ s: Store) async throws -> Int64 {
+        guard s.settings["simplefin_connected"].bool else { return 0 }
+        let req = s.call("simplefin_request")
+        if let e = req.error { throw AppError(e) }
+        let r = try await http(req.url.string, headers: ["Authorization": req.auth.string])
+        if r.status == 403 { throw AppError("SimpleFIN access was revoked. Connect again in Settings.") }
+        guard r.status == 200 else { throw AppError("SimpleFIN error \(r.status)") }
+        let res = s.call("simplefin_apply", ["body": r.body])
+        if let e = res.error { throw AppError(e) }
+        s.setSetting("bank_synced_at", Fmt.nowMs())
+        return res.new_transactions.int
+    }
+
+    // MARK: prices
+
+    @discardableResult
+    static func refreshPrices(_ s: Store) async -> Int64 {
+        var n: Int64 = 0
+        for q in s.call("price_requests").array {
+            if let r = try? await http(q.url.string), r.status == 200 {
+                n += s.call("price_apply", ["provider": q.provider.string, "body": r.body]).updated.int
+            }
+        }
+        s.setSetting("prices_at", Fmt.nowMs())
+        return n
+    }
+
+    // MARK: devices
+
+    private static func api(_ s: Store, _ path: String, method: String = "GET", body: Any? = nil) async throws -> J {
+        let base = s.settings["sync_server"].string.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let r = try await http(base + path, method: method,
+                               headers: ["Content-Type": "application/json", "Authorization": "Bearer \(s.settings["sync_token"].string)"],
+                               body: body.map(jsonString))
+        if r.status == 401 { throw AppError("This device was removed from sync") }
+        guard (200..<300).contains(r.status) else { throw AppError("Sync server error \(r.status)") }
+        return J(string: r.body)
+    }
+
+    static func registerDevice(_ s: Store, server: String, name: String, invite: String) async throws {
+        let base = server.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let r = try await http(base + "/v1/devices", method: "POST", headers: ["Content-Type": "application/json"],
+                               body: jsonString(["name": name, "invite": invite]))
+        guard r.status == 200 else { throw AppError(r.body.isEmpty ? "Server error \(r.status)" : r.body) }
+        s.setSetting("sync_token", J(string: r.body).token.string)
+    }
+
+    static func syncDevices(_ s: Store) async throws {
+        if let running = syncing { return try await running.value }
+        let t = Task { try await syncOnce(s) }
+        syncing = t
+        defer { syncing = nil }
+        try await t.value
+    }
+
+    private static func syncOnce(_ s: Store) async throws {
+        guard !s.settings["sync_server"].string.isEmpty, !s.settings["sync_token"].string.isEmpty else { return }
+        let push = s.call("sync_push")
+        if !push.batches.array.isEmpty {
+            _ = try await api(s, "/v1/sync/push", method: "POST", body: ["batches": push.batches.raw ?? [Any]()])
+            s.call("sync_ack", ["ops": push.ops.raw ?? [Any]()])
+        }
+        for _ in 0..<50 {
+            let cursor = s.call("sync_cursor").cursor.int
+            let pull = try await api(s, "/v1/sync/pull?after=\(cursor)")
+            if pull.batches.array.isEmpty { break }
+            s.call("sync_pull_apply", ["batches": pull.batches.raw ?? [Any](), "cursor": pull.cursor.int])
+            s.revision += 1
+            if !pull.more.bool { break }
+        }
+        s.setSetting("devices_synced_at", Fmt.nowMs())
+    }
+
+    // MARK: loop
+
+    static func run(_ s: Store, force: Bool) async {
+        s.settings = s.call("settings")
+        let st = s.settings
+        let now = Double(Fmt.nowMs())
+        if force || now - st.devices_synced_at.double > 5 * 60_000 {
+            do { try await syncDevices(s) } catch { s.show(describe(error)) }
+        }
+        if st.simplefin_connected.bool, force || now - st.bank_synced_at.double > 4 * hour {
+            do { try await syncBanks(s) } catch { s.show(describe(error)) }
+        }
+        if st.auto_prices.isNil || st.auto_prices.bool, force || now - st.prices_at.double > hour {
+            await refreshPrices(s)
+        }
+        s.call("snapshot")
+        await budgetAlerts(s)
+        await Backups.runDue(s)
+        await Updates.maybeCheck(s)
+        s.settings = s.call("settings")
+    }
+
+    private static func budgetAlerts(_ s: Store) async {
+        if !s.settings.budget_alerts.isNil && !s.settings.budget_alerts.bool { return }
+        let month = String(Fmt.today.prefix(7))
+        let sent = s.settings.alerts_sent[month].array.map(\.string)
+        let fresh = s.call("budgets").array.filter { $0.over.bool && !sent.contains($0.id) }
+        for b in fresh {
+            await notify("Over budget", "\(b.name.string) is over its budget this month.")
+        }
+        if !fresh.isEmpty {
+            s.setSetting("alerts_sent", [month: sent + fresh.map(\.id)])
+        }
+    }
+
+    static func notify(_ title: String, _ body: String) async {
+        let c = UNUserNotificationCenter.current()
+        guard (try? await c.requestAuthorization(options: [.alert, .sound])) == true else { return }
+        let n = UNMutableNotificationContent()
+        n.title = title
+        n.body = body
+        try? await c.add(UNNotificationRequest(identifier: UUID().uuidString, content: n, trigger: nil))
+    }
+
+    // MARK: background refresh
+
+    nonisolated static func registerBackgroundTask() {
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: refreshId, using: nil) { task in
+            Task { @MainActor in
+                scheduleBackgroundRefresh()
+                // The vault key is only in memory while unlocked; a locked app has nothing to sync.
+                let store = BackgroundStore.current
+                guard let store, store.unlocked else { task.setTaskCompleted(success: true); return }
+                let work = Task { await store.runAuto() }
+                task.expirationHandler = { work.cancel() }
+                await work.value
+                task.setTaskCompleted(success: true)
+            }
+        }
+    }
+
+    static func scheduleBackgroundRefresh() {
+        let r = BGAppRefreshTaskRequest(identifier: refreshId)
+        r.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
+        try? BGTaskScheduler.shared.submit(r)
+    }
+}
+
+/// Weak handle so the background task can reach the live store.
+@MainActor
+enum BackgroundStore {
+    static weak var current: Store?
+}

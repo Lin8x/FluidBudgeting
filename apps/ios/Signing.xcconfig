@@ -1,0 +1,11 @@
+// Fill in these two lines to build FluidBudgeting with your own Apple ID.
+// A free Apple ID works: apps signed that way run for 7 days, then you build again.
+// See BUILD-iOS.md for the full steps. This is the only file you need to edit.
+
+// Your Team ID: Xcode > Settings > Accounts > your Apple ID > Team (10 characters, like AB12CD34EF).
+FB_TEAM =
+
+// Must be unique to you. Change "yourname" to anything, like com.alex.fluidbudgeting.
+FB_BUNDLE_ID = com.yourname.fluidbudgeting
+
+CODE_SIGN_STYLE = Automatic

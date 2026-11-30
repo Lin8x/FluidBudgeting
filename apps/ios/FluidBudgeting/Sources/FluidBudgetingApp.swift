@@ -1,0 +1,155 @@
+import BackgroundTasks
+import SwiftUI
+
+@main
+struct FluidBudgetingApp: App {
+    @StateObject private var store = Store()
+    @Environment(\.scenePhase) private var phase
+
+    init() {
+        Automation.registerBackgroundTask()
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environmentObject(store)
+                .onOpenURL { store.handle(url: $0) }
+        }
+        .onChange(of: phase) { _, new in
+            store.scenePhaseChanged(new)
+        }
+    }
+}
+
+struct RootView: View {
+    @EnvironmentObject var store: Store
+
+    var body: some View {
+        ZStack {
+            if store.unlocked {
+                if store.onboarding {
+                    OnboardingView()
+                } else {
+                    MainView()
+                }
+            } else {
+                LockView()
+            }
+            // Hide balances in the app switcher and screen recordings.
+            if store.shielded {
+                PrivacyShield()
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if let t = store.toast {
+                Text(t).font(.subheadline).padding(.horizontal, 16).padding(.vertical, 10)
+                    .background(.regularMaterial, in: Capsule())
+                    .padding(.bottom, 70)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .tint(.accentColor)
+        .animation(.easeInOut(duration: 0.15), value: store.shielded)
+    }
+}
+
+struct PrivacyShield: View {
+    var body: some View {
+        ZStack {
+            Rectangle().fill(.ultraThickMaterial).ignoresSafeArea()
+            VStack(spacing: 12) {
+                Image("Logo").resizable().frame(width: 72, height: 72).clipShape(RoundedRectangle(cornerRadius: 16))
+                Text("FluidBudgeting").font(.headline)
+            }
+        }
+        .accessibilityLabel(Text("Content hidden"))
+    }
+}
+
+struct MainView: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.horizontalSizeClass) private var size
+
+    var body: some View {
+        if size == .regular {
+            NavigationSplitView {
+                List(AppSection.allCases, selection: Binding<AppSection?>(get: { store.section }, set: { if let v = $0 { store.section = v } })) { s in
+                    Label(s.title, systemImage: s.icon).tag(s)
+                }
+                .navigationTitle("FluidBudgeting")
+                .toolbar { ToolbarItem(placement: .topBarTrailing) { LockButton() } }
+            } detail: {
+                NavigationStack { store.section.view }
+            }
+        } else {
+            TabView(selection: $store.section) {
+                ForEach(AppSection.tabs) { s in
+                    NavigationStack { s.view.toolbar { ToolbarItem(placement: .topBarTrailing) { LockButton() } } }
+                        .tabItem { Label(s.title, systemImage: s.icon) }
+                        .tag(s)
+                }
+            }
+        }
+    }
+}
+
+struct LockButton: View {
+    @EnvironmentObject var store: Store
+    var body: some View {
+        Button { store.lock() } label: { Image(systemName: "lock.fill") }
+            .accessibilityLabel(Text("Lock now"))
+    }
+}
+
+enum AppSection: String, CaseIterable, Identifiable, Hashable {
+    case overview, spending, transactions, budgets, accounts, investments, forecast, apps, settings
+    var id: String { rawValue }
+
+    /// The phone tab bar holds five; the rest live under More.
+    static let tabs: [AppSection] = [.overview, .spending, .transactions, .budgets, .more]
+
+    static var more: AppSection { .settings }
+
+    var title: String {
+        switch self {
+        case .overview: "Overview"
+        case .spending: "Spending"
+        case .transactions: "Transactions"
+        case .budgets: "Budgets"
+        case .accounts: "Accounts"
+        case .investments: "Investments"
+        case .forecast: "Forecast"
+        case .apps: "Bank apps"
+        case .settings: "More"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .overview: "square.grid.2x2"
+        case .spending: "chart.bar"
+        case .transactions: "list.bullet.rectangle"
+        case .budgets: "gauge.with.dots.needle.33percent"
+        case .accounts: "building.columns"
+        case .investments: "chart.line.uptrend.xyaxis"
+        case .forecast: "sparkles"
+        case .apps: "arrow.up.forward.app"
+        case .settings: "ellipsis.circle"
+        }
+    }
+
+    @ViewBuilder var view: some View {
+        switch self {
+        case .overview: OverviewView()
+        case .spending: SpendingView()
+        case .transactions: TransactionsView()
+        case .budgets: BudgetsView()
+        case .accounts: AccountsView()
+        case .investments: InvestmentsView()
+        case .forecast: ForecastView()
+        case .apps: LinkedAppsView()
+        case .settings: MoreView()
+        }
+    }
+}

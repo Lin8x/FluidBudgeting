@@ -1,0 +1,6 @@
+FluidBudgeting.xcodeproj/
+Frameworks/
+FluidBudgeting/Generated/*
+!FluidBudgeting/Generated/.gitkeep
+build/
+DerivedData/
