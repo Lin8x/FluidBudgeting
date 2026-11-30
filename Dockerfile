@@ -2,7 +2,7 @@
 # FluidBudgeting server + web app. Multi-stage, distroless, amd64 + arm64.
 
 # --- 1. Web app (architecture-independent, built once on the build machine) ---
-FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS node
+FROM --platform=$BUILDPLATFORM node:26-bookworm-slim AS node
 FROM --platform=$BUILDPLATFORM rust:1-bookworm AS web
 COPY --from=node /usr/local /usr/local
 ARG WASM_BINDGEN=0.2.130
