@@ -25,6 +25,8 @@ export const ui = $state({
   onboarding: false,
   /** Settings section to open next (deep links from suggestions). */
   settingsSection: "" as string,
+  /** Category filter to open Transactions with (from a click elsewhere). */
+  txnCategory: "" as string,
 });
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined;

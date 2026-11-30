@@ -195,6 +195,13 @@ fn period(kind: &str, today: &str) -> ((String, String), (String, String), Strin
             let ly = date::month_of(&date::add_months(&first, -12)).to_string();
             ((first, today.to_string()), (format!("{ly}-01"), same_day(&ly)), "vs the same days last year".into())
         }
+        // The last 30 or 90 days vs the 30 or 90 before.
+        "30d" | "3m" => {
+            let n = if kind == "30d" { 30 } else { 91 };
+            let t = date::parse(today).unwrap_or(0);
+            let label = if kind == "30d" { "last 30 days vs the 30 before" } else { "last 3 months vs the 3 before" };
+            ((date::format(t - n + 1), today.to_string()), (date::format(t - 2 * n + 1), date::format(t - n)), label.into())
+        }
         // Year to date vs the same span last year.
         _ => {
             let y: i32 = today[..4].parse().unwrap_or(2000);
@@ -233,6 +240,44 @@ pub fn compare(l: &Ledger, today: &str, kind: &str) -> Value {
         "income": change(a.income, b.income),
         "net": change(a.net, b.net),
         "categories": rows,
+    })
+}
+
+/// Running spending total, day by day, for a period and the one it's compared with. For
+/// "this month" the earlier series runs to the end of last month, so you can see where it ended.
+pub fn pace(l: &Ledger, today: &str, kind: &str) -> Value {
+    let ((af, at), (bf, bt), label) = period(kind, today);
+    let bt_full = if kind == "month" || kind == "month_yoy" {
+        let next = date::add_months(&bf, 1);
+        date::format(date::parse(&next).unwrap_or(0) - 1)
+    } else {
+        bt.clone()
+    };
+    let series = |from: &str, to: &str| -> Vec<Value> {
+        let daily = reports::daily_spend(l, from, to);
+        let (a, b) = (date::parse(from).unwrap_or(0), date::parse(to).unwrap_or(0));
+        let mut run = 0i64;
+        (a..=b)
+            .enumerate()
+            .map(|(i, d)| {
+                let ds = date::format(d);
+                let spent = daily.get(&ds).copied().unwrap_or(0);
+                run += spent;
+                json!({"i": i + 1, "date": ds, "spent": spent, "total": run})
+            })
+            .collect()
+    };
+    let now = series(&af, &at);
+    let then = series(&bf, &bt_full);
+    let at_point = then.get(now.len().saturating_sub(1)).and_then(|x| x["total"].as_i64()).unwrap_or(0);
+    json!({
+        "kind": kind,
+        "label": label,
+        "now": now,
+        "then": then,
+        "now_from": af, "now_to": at, "then_from": bf, "then_to": bt_full,
+        "complete": first_txn_date(l).is_some_and(|d| d <= bf),
+        "then_at_same_point": at_point,
     })
 }
 
@@ -296,6 +341,20 @@ mod tests {
     fn sample() -> (Ledger, String) {
         let now = 1_796_000_000_000;
         (crate::decoy::generate(3, now, 11, crate::decoy::Profile::Modest), date::from_unix_ms(now))
+    }
+
+    #[test]
+    fn pace_runs_day_by_day() {
+        let (l, today) = sample();
+        let p = pace(&l, &today, "month");
+        let now = p["now"].as_array().unwrap();
+        assert_eq!(now.len() as i64, today[8..10].parse::<i64>().unwrap());
+        let last = now.last().unwrap()["total"].as_i64().unwrap();
+        assert_eq!(last, reports::spending(&l, &format!("{}-01", &today[..7]), &today, 0).spent, "matches the spending report");
+        assert!(p["then"].as_array().unwrap().len() >= 28, "last month runs to its end");
+        let c = compare(&l, &today, "30d");
+        assert_eq!(c["now"]["to"], today);
+        assert!(compare(&l, &today, "3m")["spent"]["now"].as_i64().unwrap() > 0);
     }
 
     #[test]

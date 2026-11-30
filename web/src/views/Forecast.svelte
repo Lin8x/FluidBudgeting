@@ -4,6 +4,7 @@
   import { t } from "../lib/i18n";
   import { ui } from "../lib/state.svelte";
   import LineChart from "../components/LineChart.svelte";
+  import Expand from "../components/Expand.svelte";
 
   let years = $state(20);
   let f = $state<any>(null);
@@ -27,7 +28,7 @@
     <header><h3>{t("predictedNetWorth")}</h3><span class="faint">{t("bandNote")}</span></header>
     <div class="hero num">{money(f.points[f.points.length - 1].expected, { compact: true })}</div>
     <p class="muted">{t("inYears", { n: years })} · {t("range", { lo: money(f.points[f.points.length - 1].low, { compact: true }), hi: money(f.points[f.points.length - 1].high, { compact: true }) })}</p>
-    <LineChart points={pts} band label={t("predictedNetWorth")} height={220} />
+    <Expand title={t("predictedNetWorth")}>{#snippet children(big)}<LineChart points={pts} band label={t("predictedNetWorth")} height={big ? 440 : 220} />{/snippet}</Expand>
   </section>
   <div class="grid cols-2 below">
     <section class="card">

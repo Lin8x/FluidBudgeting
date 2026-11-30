@@ -7,7 +7,7 @@
   import { openExternal } from "../lib/platform";
   import Columns from "../components/Columns.svelte";
   import Icon from "../components/Icon.svelte";
-  import Delta from "../components/Delta.svelte";
+  import Expand from "../components/Expand.svelte";
 
   let d = $state<any>(null);
   $effect(() => {
@@ -16,7 +16,6 @@
   });
   const tone: Record<string, string> = { met: "good", done: "good", on_track: "good", comfortable: "good", okay: "good", close: "warn", warn: "warn", tight: "warn", behind: "bad", over: "bad", short: "bad" };
   const pct1 = (x: number | null | undefined) => (x == null ? "–" : `${x.toFixed(Math.abs(x) < 10 ? 1 : 0)}%`);
-  const movers = $derived(d?.compare ? [...d.compare.month.categories].filter((c: any) => c.change.diff !== 0).sort((a: any, b: any) => Math.abs(b.change.diff) - Math.abs(a.change.diff)).slice(0, 6) : []);
 
   function go(action: string) {
     if (action === "profile" || action === "settings") {
@@ -55,7 +54,7 @@
               <li><span class="grow">
                 <span class="row"><span class="title strong">{s.name}</span><span class="spacer"></span><span class="status {tone[s.status] ?? ''}">{t("std." + s.status)}</span></span>
                 <span class="bar thin"><i style:width="{Math.min(100, s.progress)}%" class="{tone[s.status] ?? ''}"></i></span>
-                <span class="sub">{s.detail}</span>
+                <span class="sub"><b>{s.rule}.</b> {s.detail}</span>
               </span></li>
             {/each}
           </ul>
@@ -162,34 +161,24 @@
   {/if}
 
   <h2 class="group">{t("ins.trends")}</h2>
-  <div class="grid cols-3">
-    <section class="card span2">
-      <h3>{t("chart.monthly")}</h3>
-      <Columns data={d.monthly} />
-    </section>
-    {#if d.compare && movers.length}
-      <section class="card">
-        <h3>{t("dash.movers")}</h3>
-        <p class="faint small">{d.compare.month.label}</p>
-        <ul class="list compact">
-          {#each movers as c}
-            <li><span class="dot" style:background={c.color}></span><span class="grow title">{c.name}</span><Delta change={c.change} goodWhenDown /></li>
-          {/each}
-        </ul>
-      </section>
-    {/if}
-  </div>
+  <section class="card">
+    <h3>{t("chart.monthly")}</h3>
+    <p class="faint small">{t("ins.monthlyHelp")}</p>
+    <Expand title={t("chart.monthly")}>
+      {#snippet children(big)}<Columns data={d.monthly} height={big ? 380 : 190} />{/snippet}
+    </Expand>
+  </section>
 
   <section class="card tiles-card">
     <div class="tiles">
-      <div><span class="label">{t("stats.savingsRate")}</span><span class="figure num">{pct1(d.stats.savings_rate)}</span></div>
-      <div><span class="label">{t("stats.daily")}</span><span class="figure num">{money(d.stats.daily_spend, { cents: false })}</span></div>
-      <div><span class="label">{t("stats.runway")}</span><span class="figure num">{d.stats.runway_months == null ? "–" : t("dash.months", { n: d.stats.runway_months })}</span></div>
-      <div><span class="label">{t("stats.fixed")}</span><span class="figure num">{pct1(d.stats.fixed_share)}</span></div>
-      <div><span class="label">{t("stats.stability")}</span><span class="figure num">{pct1(d.stats.income_stability)}</span></div>
-      <div><span class="label">{t("stats.fi")}</span><span class="figure num">{pct1(d.stats.fi_progress)}</span></div>
-      {#if d.stats.best_month}<div><span class="label">{t("stats.best")}</span><span class="figure num">{monthName(d.stats.best_month.month)}</span></div>{/if}
-      {#if d.stats.worst_month}<div><span class="label">{t("stats.worst")}</span><span class="figure num">{monthName(d.stats.worst_month.month)}</span></div>{/if}
+      <div><span class="label">{t("stats.savingsRate")}</span><span class="figure num">{pct1(d.stats.savings_rate)}</span><span class="hint">{t("hint.savingsRate")}</span></div>
+      <div><span class="label">{t("stats.daily")}</span><span class="figure num">{money(d.stats.daily_spend, { cents: false })}</span><span class="hint">{t("hint.daily")}</span></div>
+      <div><span class="label">{t("stats.runway")}</span><span class="figure num">{d.stats.runway_months == null ? "–" : t("dash.months", { n: d.stats.runway_months })}</span><span class="hint">{t("hint.runway")}</span></div>
+      <div><span class="label">{t("stats.fixed")}</span><span class="figure num">{pct1(d.stats.fixed_share)}</span><span class="hint">{t("hint.fixed")}</span></div>
+      <div><span class="label">{t("stats.stability")}</span><span class="figure num">{pct1(d.stats.income_stability)}</span><span class="hint">{t("hint.stability")}</span></div>
+      <div><span class="label">{t("stats.fi")}</span><span class="figure num">{pct1(d.stats.fi_progress)}</span><span class="hint">{t("hint.fi")}</span></div>
+      {#if d.stats.best_month}<div><span class="label">{t("stats.best")}</span><span class="figure num">{monthName(d.stats.best_month.month)}</span><span class="hint">{t("hint.best")}</span></div>{/if}
+      {#if d.stats.worst_month}<div><span class="label">{t("stats.worst")}</span><span class="figure num">{monthName(d.stats.worst_month.month)}</span><span class="hint">{t("hint.worst")}</span></div>{/if}
     </div>
   </section>
 
@@ -240,7 +229,6 @@
   .strong { font-weight: 600; }
   li.top { align-items: flex-start; }
   li.top .grow .sub { margin-top: 2px; line-height: 1.45; }
-  .compact > li { min-height: 34px; padding: 6px 2px; }
   .center { display: grid; justify-items: center; text-align: center; align-content: center; gap: 6px; }
   .ring { --c: var(--accent); width: 112px; height: 112px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--c) calc(var(--p) * 1%), var(--track) 0); }
   .ring.good { --c: var(--good); } .ring.warn { --c: var(--warn); } .ring.bad { --c: var(--bad); }
@@ -259,6 +247,7 @@
   .unit { font-size: 13px; font-weight: 500; color: var(--text-2); margin-left: 6px; }
   .verdict { font-size: 20px; font-weight: 650; margin: 8px 0 0; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px; margin-bottom: 12px; }
+  .hint { display: block; font-size: 12px; color: var(--text-3); margin-top: 2px; line-height: 1.35; }
   .tiles .label { display: block; font-size: 12px; color: var(--text-2); margin-bottom: 2px; }
   .tiles-card { margin-top: 16px; }
   .tiles-card .tiles { margin: 0; }

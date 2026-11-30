@@ -9,7 +9,8 @@
 
   let q = $state("");
   let account = $state("");
-  let category = $state("");
+  let category = $state(ui.txnCategory);
+  ui.txnCategory = "";
   let data = $state<{ total: number; items: any[] }>({ total: 0, items: [] });
   let cats = $state<any[]>([]);
   let accounts = $state<any[]>([]);

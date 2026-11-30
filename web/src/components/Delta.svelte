@@ -9,11 +9,13 @@
 
 <span class="delta num" class:good={good === true} class:bad={good === false}>
   <span aria-hidden="true">{change.diff > 0 ? "▲" : change.diff < 0 ? "▼" : "•"}</span>
-  {money(change.diff, { sign: true, compact })}{#if pctText} <span class="p">({pctText})</span>{/if}
+  {money(change.diff, { sign: true, compact })}{#if pctText}&nbsp;<span class="p">({pctText})</span>{/if}
 </span>
 
 <style>
   .delta { font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--text-2); }
   .delta span[aria-hidden] { font-size: 9px; }
   .p { font-weight: 500; }
+  .delta.good { color: var(--good); }
+  .delta.bad { color: var(--bad); }
 </style>

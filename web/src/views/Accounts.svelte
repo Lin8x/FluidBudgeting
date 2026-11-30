@@ -7,6 +7,7 @@
   import Sheet from "../components/Sheet.svelte";
   import Icon from "../components/Icon.svelte";
   import LineChart from "../components/LineChart.svelte";
+  import Expand from "../components/Expand.svelte";
 
   const KINDS = ["checking", "savings", "credit", "investment", "retirement", "crypto", "loan", "mortgage", "property", "vehicle", "cash", "other"];
   const GROUPS: [string, string[]][] = [["cash", ["checking", "savings", "cash"]], ["investments", ["investment", "retirement", "crypto"]], ["property", ["property", "vehicle", "other"]], ["debts", ["credit", "loan", "mortgage"]]];
@@ -68,7 +69,7 @@
       <div class="kpi"><span class="label">{t("property")}</span><span class="value num">{money(nw.property, { compact: true })}</span></div>
       <div class="kpi"><span class="label">{t("debts")}</span><span class="value num">{money(nw.liabilities, { compact: true })}</span></div>
     </div>
-    <LineChart points={history} label={t("chart.netWorth")} xfmt={(x) => day(x)} height={140} />
+    <Expand title={t("chart.netWorth")}>{#snippet children(big)}<LineChart points={history} label={t("chart.netWorth")} xfmt={(x) => day(x, big ? "long" : "short")} height={big ? 420 : 140} />{/snippet}</Expand>
   </section>
 
   <div class="grid cols-2">

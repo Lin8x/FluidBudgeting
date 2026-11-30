@@ -463,7 +463,7 @@ pub struct Suggestion {
     pub impact: i64,
 }
 
-pub fn health_score(stds: &[Standard], f: &Flow) -> i64 {
+pub fn health_score(stds: &[Standard], f: &Flow, card_interest: i64) -> i64 {
     if stds.is_empty() && f.income == 0 {
         return 0;
     }
@@ -480,7 +480,15 @@ pub fn health_score(stds: &[Standard], f: &Flow) -> i64 {
     if total == 0.0 {
         return 0;
     }
-    (got / total * 100.0).round() as i64
+    let mut score = got / total * 100.0;
+    // Habits the standards don't catch: paying card interest and spending more than you earn.
+    if card_interest > 0 {
+        score -= 5.0;
+    }
+    if f.income > 0 && f.saved < 0 {
+        score -= 15.0;
+    }
+    score.clamp(0.0, 100.0).round() as i64
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -755,7 +763,8 @@ pub fn dashboard(l: &Ledger, today: &str) -> Value {
     let month = date::month_of(today);
     let first = format!("{month}-01");
     let this = reports::spending(l, &first, today, 8);
-    let score = health_score(&stds, &f);
+    let card_interest: i64 = d.debts.iter().filter(|x| x.kind == "credit").map(|x| x.monthly_interest).sum();
+    let score = health_score(&stds, &f, card_interest);
     // Real (after-inflation) change in net worth over the last year.
     let snaps: Vec<Snapshot> = l.list(SNAPSHOT);
     let year_ago = date::add_months(today, -12);

@@ -172,6 +172,27 @@ fn in_range(d: &str, from: &str, to: &str) -> bool {
 }
 
 /// Spending between two dates (inclusive). Transfers are excluded; refunds reduce spending.
+/// Spending per day (same rules as `spending`: no income, transfers or hidden accounts).
+pub fn daily_spend(l: &Ledger, from: &str, to: &str) -> BTreeMap<String, i64> {
+    let rules = l.rules();
+    let cats: HashMap<String, Category> = l.list::<Category>(CATEGORY).into_iter().map(|c| (c.id.clone(), c)).collect();
+    let hidden: std::collections::HashSet<String> = l.accounts().into_iter().filter(|a| a.hidden).map(|a| a.id).collect();
+    let randoms = random_ids(l);
+    let with_random = include_random(l);
+    let mut out = BTreeMap::new();
+    for t in l.list::<Txn>(TXN) {
+        if !in_range(&t.date, from, to) || hidden.contains(&t.account) || (!with_random && randoms.contains(&t.id)) {
+            continue;
+        }
+        let c = cats.get(&l.category_of(&t, &rules));
+        if c.is_some_and(|c| c.excluded || c.income) {
+            continue;
+        }
+        *out.entry(t.date.clone()).or_insert(0) += -t.amount;
+    }
+    out
+}
+
 pub fn spending(l: &Ledger, from: &str, to: &str, top: usize) -> Spending {
     let rules = l.rules();
     let cats: HashMap<String, Category> = l.list::<Category>(CATEGORY).into_iter().map(|c| (c.id.clone(), c)).collect();
