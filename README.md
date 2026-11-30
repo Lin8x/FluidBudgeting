@@ -12,7 +12,7 @@ A free budgeting app with no ads, no tracking, and no company reading your bank 
 
 <br>
 
-<a href="#android"><img src="docs/images/button-android.svg" height="56" alt="Install for Android"></a> <a href="#get-it"><img src="docs/images/button-desktop.svg" height="56" alt="Desktop apps for Windows, macOS and Linux"></a> <a href="#iphone-and-ipad"><img src="docs/images/button-iphone.svg" height="56" alt="Get it for iPhone and iPad"></a> <a href="https://lin8x.github.io/FluidBudgeting/"><img src="docs/images/button-web.svg" height="56" alt="Open the web app"></a>
+<a href="#windows"><img src="docs/images/get-windows.svg" height="56" alt="Get it for Windows"></a> <a href="#mac"><img src="docs/images/get-mac.svg" height="56" alt="Get it for macOS"></a> <a href="#linux"><img src="docs/images/get-linux.svg" height="56" alt="Get it for Linux"></a><br><a href="#android"><img src="docs/images/get-android.svg" height="56" alt="Get it for Android"></a> <a href="#iphone-and-ipad"><img src="docs/images/get-iphone.svg" height="56" alt="Use it on iPhone or iPad"></a> <a href="#web-app"><img src="docs/images/get-web.svg" height="56" alt="Open the web app"></a> <a href="#self-hosting"><img src="docs/images/get-docker.svg" height="56" alt="Run it with Docker"></a>
 
 </div>
 
@@ -164,7 +164,7 @@ Every account has a button that opens your **bank's or broker's app**, or its we
 
 # Installation
 
-Free. No account. No ads. Pick your device to see the ways to install it.
+Free. No account. No ads. Pick your device to see the ways to install it. File names stay the same in every release, so these links always get the newest version.
 
 <p align="center">
   <a href="#android"><img src="docs/images/get-android.svg" height="60" alt="Get it for Android"></a>
@@ -173,6 +173,20 @@ Free. No account. No ads. Pick your device to see the ways to install it.
   <a href="#linux"><img src="docs/images/get-linux.svg" height="60" alt="Get it for Linux"></a>
   <a href="#iphone-and-ipad"><img src="docs/images/get-iphone.svg" height="60" alt="Use it on iPhone or iPad"></a>
   <a href="#web-app"><img src="docs/images/get-web.svg" height="60" alt="Open the web app"></a>
+  <a href="#self-hosting"><img src="docs/images/get-docker.svg" height="60" alt="Run it with Docker"></a>
+</p>
+
+Or with a package manager or app store:
+
+<p align="center">
+  <a href="#homebrew"><img src="docs/images/get-homebrew.svg" height="60" alt="Install with Homebrew"></a>
+  <a href="#scoop"><img src="docs/images/get-scoop.svg" height="60" alt="Install with Scoop"></a>
+  <a href="#windows-stores"><img src="docs/images/store-winget.svg" height="60" alt="Coming soon to winget"></a>
+  <a href="#windows-stores"><img src="docs/images/store-chocolatey.svg" height="60" alt="Coming soon to Chocolatey"></a>
+  <a href="#linux-app-stores"><img src="docs/images/store-flathub.svg" height="60" alt="Coming soon to Flathub"></a>
+  <a href="#linux-app-stores"><img src="docs/images/store-snap.svg" height="60" alt="Coming soon to the Snap Store"></a>
+  <a href="#linux-app-stores"><img src="docs/images/store-aur.svg" height="60" alt="Coming soon to the AUR (Arch Linux)"></a>
+  <a href="#android-fdroid"><img src="docs/images/store-fdroid.svg" height="60" alt="Coming soon to F-Droid"></a>
 </p>
 
 ## Android
@@ -181,12 +195,13 @@ For Android 8 or newer. Pick one:
 
 <p align="center">
   <a href="https://github.com/Lin8x/FluidBudgeting/releases/latest/download/FluidBudgeting.apk"><img src="docs/images/get-github.svg" height="60" alt="Download the APK from GitHub"></a>
-  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.lin8x.fluidbudgeting%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FLin8x%2FFluidBudgeting%22%2C%22author%22%3A%22Lin8x%22%2C%22name%22%3A%22FluidBudgeting%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22%5EFluidBudgeting%5C%5C%5C%5C.apk%24%5C%22%7D%22%7D"><img src="docs/images/badge-obtainium.png" height="60" alt="Get it on Obtainium"></a>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.lin8x.fluidbudgeting%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FLin8x%2FFluidBudgeting%22%2C%22author%22%3A%22Lin8x%22%2C%22name%22%3A%22FluidBudgeting%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22%5EFluidBudgeting%5C%5C%5C%5C.apk%24%5C%22%7D%22%7D"><img src="docs/images/get-obtainium.svg" height="60" alt="Get it with Obtainium"></a>
+  <a href="#android-fdroid"><img src="docs/images/store-fdroid.svg" height="60" alt="Coming soon to F-Droid"></a>
 </p>
 
 - **From GitHub:** download `FluidBudgeting.apk` on your phone, open it, and tap **Install**. If your phone asks, allow installs from your browser. FluidBudgeting checks for updates itself in **Settings → About and updates**.
-- **With Obtainium:** Obtainium installs FluidBudgeting from GitHub and keeps it up to date for you. With Obtainium on your phone, tap **Get it on Obtainium**. That button opens a page on Obtainium's own website, which has ads and analytics. To skip it, open Obtainium, tap **Add app**, paste `https://github.com/Lin8x/FluidBudgeting`, and set **Filter APKs by regular expression** to `^FluidBudgeting\.apk$`.
-- **F-Droid and Google Play:** coming soon.
+- <a id="android-obtainium"></a>**With Obtainium:** Obtainium installs FluidBudgeting from GitHub and keeps it up to date for you. With Obtainium on your phone, tap **Get it with Obtainium**. That button opens a page on Obtainium's own website, which has ads and analytics. To skip it, open Obtainium, tap **Add app**, paste `https://github.com/Lin8x/FluidBudgeting`, and set **Filter APKs by regular expression** to `^FluidBudgeting\.apk$`.
+- <a id="android-fdroid"></a>**F-Droid and Google Play:** coming soon. The F-Droid metadata is ready and waiting to be accepted.
 
 ## Windows
 
@@ -194,14 +209,21 @@ For Windows 10 or 11. Pick one:
 
 <p align="center">
   <a href="https://github.com/Lin8x/FluidBudgeting/releases/latest/download/FluidBudgeting-windows-x64-setup.exe"><img src="docs/images/get-github.svg" height="60" alt="Download the .exe from GitHub"></a>
+  <a href="https://github.com/Lin8x/FluidBudgeting/releases/latest/download/FluidBudgeting-windows-x64.msi"><img src="docs/images/get-msi.svg" height="60" alt="Download the .msi installer"></a>
   <a href="#windows-command"><img src="docs/images/get-command.svg" height="60" alt="Install with one command"></a>
+  <a href="#scoop"><img src="docs/images/get-scoop.svg" height="60" alt="Install with Scoop"></a>
+</p>
+
+<p align="center">
+  <a href="#windows-stores"><img src="docs/images/store-winget.svg" height="60" alt="Coming soon to winget"></a>
+  <a href="#windows-stores"><img src="docs/images/store-chocolatey.svg" height="60" alt="Coming soon to Chocolatey"></a>
 </p>
 
 - **From GitHub:** download `FluidBudgeting-windows-x64-setup.exe` and open it. It installs for you only, with no administrator needed.
 - **Installer (.msi):** [`FluidBudgeting-windows-x64.msi`](https://github.com/Lin8x/FluidBudgeting/releases/latest/download/FluidBudgeting-windows-x64.msi), for IT departments and managed computers.
 - **Portable:** [`FluidBudgeting-windows-x64-portable.zip`](https://github.com/Lin8x/FluidBudgeting/releases/latest/download/FluidBudgeting-windows-x64-portable.zip). Unzip it anywhere, even a USB drive, and open **FluidBudgeting.exe**. Nothing is installed, and it updates itself in place.
-- **With Scoop:** `scoop bucket add fluidbudgeting https://github.com/Lin8x/FluidBudgeting`, then `scoop install fluidbudgeting`. Update with `scoop update fluidbudgeting`; remove with `scoop uninstall fluidbudgeting`.
-- **winget and Chocolatey:** coming soon (`winget install Lin8x.FluidBudgeting`, `choco install fluidbudgeting`).
+- <a id="scoop"></a>**With Scoop:** `scoop bucket add fluidbudgeting https://github.com/Lin8x/FluidBudgeting`, then `scoop install fluidbudgeting`. Update with `scoop update fluidbudgeting`; remove with `scoop uninstall fluidbudgeting`.
+- <a id="windows-stores"></a>**winget and Chocolatey:** coming soon (`winget install Lin8x.FluidBudgeting`, `choco install fluidbudgeting`).
 - <a id="windows-command"></a>**With one command:** open PowerShell and paste this. It checks the download's signature first, puts FluidBudgeting in your Start menu, and needs no administrator. Run it again to update.
 
   ```powershell
