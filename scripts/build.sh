@@ -45,6 +45,7 @@ desktop() {
       cp "$b"/dmg/*.dmg dist/FluidBudgeting-macos-universal.dmg
       for s in "$b"/macos/*.app.tar.gz; do [ -f "$s" ] && cp "$s" dist/FluidBudgeting-macos-universal.app.tar.gz; done  # updater bundle (release builds only)
       for s in "$b"/macos/*.app.tar.gz.sig; do [ -f "$s" ] && cp "$s" dist/FluidBudgeting-macos-universal.app.tar.gz.sig; done
+      true  # the optional copies above must not fail the build
       ;;
     MINGW*|MSYS*|CYGWIN*)
       cp "$b"/nsis/*-setup.exe dist/FluidBudgeting-windows-x64-setup.exe
