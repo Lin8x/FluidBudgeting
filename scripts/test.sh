@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Unit and integration tests. Pass --e2e to also run the browser test (needs Chrome).
 source "$(dirname "$0")/lib.sh"
+need_web
 say "Rust tests"
 cargo test -p fluidbudgeting-core -p fluidbudgeting-server -p fluidbudgeting-ffi
 if pkg-config --exists webkit2gtk-4.1 2>/dev/null || [ "$(uname -s)" != Linux ]; then

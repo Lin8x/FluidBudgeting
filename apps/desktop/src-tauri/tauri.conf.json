@@ -6,8 +6,8 @@
   "build": {
     "frontendDist": "../../../web/dist",
     "devUrl": "http://localhost:5173",
-    "beforeDevCommand": { "script": "npm run dev", "cwd": "../../../web" },
-    "beforeBuildCommand": { "script": "npm run build", "cwd": "../../../web" }
+    "beforeDevCommand": { "script": "pnpm run dev", "cwd": "../../../web" },
+    "beforeBuildCommand": { "script": "pnpm run build", "cwd": "../../../web" }
   },
   "app": {
     "windows": [

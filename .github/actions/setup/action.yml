@@ -37,7 +37,7 @@ runs:
     - if: inputs.web == 'true'
       shell: bash
       run: |
-        v="$(sed -n '/name = "wasm-bindgen"$/{n;s/version = "\(.*\)"/\1/p;q}' Cargo.lock)"
+        v="$(awk -F'"' 'f && /^version/ {print $2; exit} {f = ($0 == "name = \"wasm-bindgen\"")}' Cargo.lock)"
         command -v wasm-bindgen >/dev/null && wasm-bindgen --version | grep -q "$v" || cargo install --locked wasm-bindgen-cli --version "$v"
         pnpm --dir web install --frozen-lockfile
     - if: inputs.android == 'true'

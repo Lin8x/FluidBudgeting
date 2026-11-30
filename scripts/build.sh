@@ -2,11 +2,13 @@
 # Build release artifacts into dist/ with their final (stable) names.
 #   scripts/build.sh [web|desktop|android|ios|server|docker|all]
 source "$(dirname "$0")/lib.sh"
+need cargo
 mkdir -p dist
 os="$(uname -s)"; arch="$(uname -m)"; [ "$arch" = arm64 ] && arch=aarch64
 
 web() {
   say "Web app (PWA)"
+  need_web
   pnpm --dir web run build
   (cd web/dist && rm -f "$ROOT/dist/FluidBudgeting-web.zip" && zip -qr "$ROOT/dist/FluidBudgeting-web.zip" .)
 }

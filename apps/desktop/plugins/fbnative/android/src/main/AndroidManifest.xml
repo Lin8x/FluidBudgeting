@@ -3,7 +3,7 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <application>
         <provider
-            android:name="androidx.core.content.FileProvider"
+            android:name="io.github.lin8x.fluidbudgeting.fbnative.UpdateFileProvider"
             android:authorities="${applicationId}.fbupdates"
             android:exported="false"
             android:grantUriPermissions="true">

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Everything CI checks before tests. Fails on the first problem.
 source "$(dirname "$0")/lib.sh"
+need_web
 say "rustfmt"
 cargo fmt --all --check
 say "clippy"

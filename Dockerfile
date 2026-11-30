@@ -21,7 +21,8 @@ WORKDIR /src
 COPY . .
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/src/target \
     cargo build --release --locked -p fluidbudgeting-server \
- && cp target/release/fluidbudgeting-server /fluidbudgeting-server
+ && cp target/release/fluidbudgeting-server /fluidbudgeting-server \
+ && mkdir -p /data-empty
 
 # --- 3. rclone for backup destinations (static binary) ---
 FROM rclone/rclone:1 AS rclone
@@ -35,6 +36,8 @@ LABEL org.opencontainers.image.title="FluidBudgeting" \
 COPY --from=server /fluidbudgeting-server /usr/local/bin/fluidbudgeting-server
 COPY --from=rclone /usr/local/bin/rclone /usr/local/bin/rclone
 COPY --from=web /src/web/dist /app/web
+# distroless has no shell: create the data dir owned by nonroot so the volume is writable.
+COPY --from=server --chown=65532:65532 /data-empty /data
 ENV FB_DATA_DIR=/data FB_WEB_DIR=/app/web FB_PORT=8080
 VOLUME ["/data"]
 EXPOSE 8080

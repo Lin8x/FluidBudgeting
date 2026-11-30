@@ -5,8 +5,26 @@ source "$(dirname "$0")/lib.sh"
 android=0; ios=0; hooks=1
 for a in "$@"; do case "$a" in --android) android=1 ;; --ios) ios=1 ;; --no-hooks) hooks=0 ;; *) die "unknown option $a" ;; esac; done
 
-have rustup || die "Install Rust from https://rustup.rs"
-have node || die "Install Node.js 22+ from https://nodejs.org"
+have rustup || die "Install Rust from https://rustup.rs (curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh), open a new terminal, then run this again."
+have node || die "Install Node.js 20+ from https://nodejs.org or with nvm/fnm (Ubuntu's apt package is often too old), then run this again."
+node_major="$(node -p 'process.versions.node.split(".")[0]')"
+[ "$node_major" -ge 20 ] || die "Node.js $node_major is too old; install 20 or newer (https://nodejs.org), then run this again."
+
+pnpm_version="$(sed -n 's/.*"packageManager": *"pnpm@\([^"]*\)".*/\1/p' web/package.json)"
+if ! have pnpm; then
+  say "pnpm $pnpm_version"
+  if have corepack && corepack enable pnpm 2>/dev/null; then
+    :
+  else
+    # No corepack (Node 25+) or no permission for a global install: use pnpm's per-user installer.
+    have curl || die "curl is needed to install pnpm (sudo apt install curl)"
+    curl -fsSL https://get.pnpm.io/install.sh | env PNPM_VERSION="$pnpm_version" SHELL="${SHELL:-/bin/bash}" sh -
+    export PNPM_HOME="${PNPM_HOME:-$HOME/.local/share/pnpm}"
+    export PATH="$PNPM_HOME:$PATH"
+    warn "pnpm was installed to $PNPM_HOME. Open a new terminal (or run: source ~/.bashrc) so it is on your PATH."
+  fi
+  have pnpm || die "pnpm install failed. Try: npm install -g pnpm@$pnpm_version"
+fi
 say "Rust toolchain and targets"
 rustup component add rustfmt clippy >/dev/null
 rustup target add wasm32-unknown-unknown >/dev/null
