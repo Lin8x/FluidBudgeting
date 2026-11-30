@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
-members = ["crates/core", "crates/wasm", "crates/ffi", "server", "apps/desktop/src-tauri", "apps/desktop/plugins/fbnative"]
-default-members = ["crates/core", "server"]
+members = ["crates/core", "crates/wasm", "crates/ffi", "crates/cli", "server", "apps/desktop/src-tauri", "apps/desktop/plugins/fbnative"]
+default-members = ["crates/core", "crates/cli", "server"]
 
 [workspace.package]
 version = "0.1.0"

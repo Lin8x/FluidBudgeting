@@ -1,0 +1,16 @@
+[package]
+name = "fluidbudgeting-cli"
+description = "Command-line access to a FluidBudgeting vault (reports, exports, scripting)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "fluidbudgeting-cli"
+path = "src/main.rs"
+
+[dependencies]
+fluidbudgeting-core.workspace = true
+serde_json.workspace = true
+rpassword = "7"
