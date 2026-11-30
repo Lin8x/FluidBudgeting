@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="570" viewBox="0 0 720 570" role="img" aria-label="One private budget on every device. A laptop and a phone show the same made-up budget: net worth $84,210, up $1,320 this month, with groceries at $412 of $600. It runs on Windows, Mac, Linux, Android, iPhone, iPad and any browser, synced end to end encrypted or kept on one device.">
+  <defs>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000" flood-opacity=".14"/></filter>
+    <style>text { font-family: -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }</style>
+  </defs>
+  <rect width="720" height="570" rx="32" fill="#f5f6fa"/>
+  <text x="360" y="64" fill="#141820" font-size="38" font-weight="800" text-anchor="middle">One private budget, every device</text>
+  <text x="360" y="104" fill="#5b6070" font-size="22" text-anchor="middle">Updates itself. Encrypted. Hidden until you unlock it.</text>
+  <g transform="translate(40 140)" filter="url(#shadow)">
+    <rect x="0" y="0" width="440" height="276" rx="18" fill="#1b1f27"/>
+    <rect x="12" y="12" width="416" height="252" rx="10" fill="#fff"/>
+    <circle cx="30" cy="28" r="5" fill="#ff5f57"/><circle cx="46" cy="28" r="5" fill="#febc2e"/><circle cx="62" cy="28" r="5" fill="#28c840"/>
+    <rect x="12" y="44" width="96" height="220" fill="#f1f3f8"/>
+    <g fill="#5b6070" font-size="12"><text x="26" y="70" font-weight="700" fill="#0a4fbf">Overview</text><text x="26" y="94">Spending</text><text x="26" y="118">Budgets</text><text x="26" y="142">Accounts</text><text x="26" y="166">Investments</text><text x="26" y="190">Forecast</text></g>
+    <text x="126" y="72" fill="#5b6070" font-size="13">Net worth</text>
+    <text x="126" y="104" fill="#141820" font-size="30" font-weight="800">$84,210</text>
+    <text x="268" y="104" fill="#1f9b4a" font-size="14" font-weight="700">▲ $1,320 this month</text>
+    <path d="M126 200 L170 192 L214 196 L258 176 L302 170 L346 154 L390 146 L412 132" fill="none" stroke="#2f8cff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M126 200 L170 192 L214 196 L258 176 L302 170 L346 154 L390 146 L412 132 L412 220 L126 220Z" fill="#2f8cff" fill-opacity=".1"/>
+    <line x1="126" y1="220" x2="412" y2="220" stroke="#dfe3ec" stroke-width="2"/>
+    <text x="126" y="246" fill="#5b6070" font-size="12">Groceries $412 of $600</text>
+    <rect x="270" y="238" width="142" height="8" rx="4" fill="#e7eaf2"/><rect x="270" y="238" width="97" height="8" rx="4" fill="#16c79a"/>
+    <rect x="-20" y="276" width="480" height="14" rx="7" fill="#2a2f3a"/>
+  </g>
+  <g transform="translate(520 150)" filter="url(#shadow)">
+    <rect x="0" y="0" width="150" height="290" rx="26" fill="#1b1f27"/>
+    <rect x="8" y="8" width="134" height="274" rx="20" fill="#fff"/>
+    <text x="75" y="52" fill="#5b6070" font-size="12" text-anchor="middle">Net worth</text>
+    <text x="75" y="80" fill="#141820" font-size="22" font-weight="800" text-anchor="middle">$84,210</text>
+    <g font-size="11" fill="#141820"><text x="20" y="124">Rent</text><text x="130" y="124" text-anchor="end">$1,650</text><text x="20" y="150">Groceries</text><text x="130" y="150" text-anchor="end">$412</text><text x="20" y="176">Dining</text><text x="130" y="176" text-anchor="end">$186</text><text x="20" y="202">Transport</text><text x="130" y="202" text-anchor="end">$94</text></g>
+    <rect x="30" y="232" width="90" height="30" rx="15" fill="#eef4ff"/>
+    <text x="75" y="252" fill="#0a4fbf" font-size="12" font-weight="700" text-anchor="middle">🔒 Lock</text>
+  </g>
+  <g transform="translate(360 480)" text-anchor="middle" font-size="16" fill="#5b6070">
+    <text x="0" y="0">Windows · Mac · Linux · Android · iPhone · iPad · any browser</text>
+    <text x="0" y="28" fill="#0a8f7a" font-weight="700">Synced end to end encrypted, or kept on one device. Your choice.</text>
+  </g>
+  <text x="360" y="540" fill="#9aa0ad" font-size="13" text-anchor="middle">Made-up numbers</text>
+</svg>

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="590" viewBox="0 0 720 590" role="img" aria-label="See where you're headed. A chart of net worth over the next 30 years with three labeled lines: optimistic, expected and conservative, all starting from $84K today with $1,000 a month added. Made-up numbers.">
+  <defs>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000" flood-opacity=".14"/></filter>
+    <style>text { font-family: -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }</style>
+  </defs>
+  <rect width="720" height="590" rx="32" fill="#f5f6fa"/>
+  <text x="360" y="64" fill="#141820" font-size="38" font-weight="800" text-anchor="middle">See where you're headed</text>
+  <text x="360" y="104" fill="#5b6070" font-size="22" text-anchor="middle">Three lines for the next 30 years, worked out from your accounts.</text>
+  <rect x="40" y="130" width="640" height="400" rx="22" fill="#fff" filter="url(#shadow)"/>
+  <g stroke="#eef1f7" stroke-width="2"><line x1="90" y1="402" x2="640" y2="402"/><line x1="90" y1="335" x2="640" y2="335"/><line x1="90" y1="268" x2="640" y2="268"/><line x1="90" y1="200" x2="640" y2="200"/></g>
+  <line x1="90" y1="470" x2="640" y2="470" stroke="#c9cfdc" stroke-width="2"/>
+  <g fill="#5b6070" font-size="13" text-anchor="middle"><text x="90" y="494">Today</text><text x="365" y="494">15 years</text><text x="640" y="494">30 years</text></g>
+  <path d="M90 460 L127 455 L163 449 L200 443 L237 435 L273 426 L310 416 L347 404 L383 390 L420 374 L457 355 L493 333 L530 307 L567 276 L603 241 L640 200" fill="none" stroke="#16c79a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M90 460 L127 455 L163 451 L200 445 L237 439 L273 432 L310 424 L347 416 L383 406 L420 395 L457 383 L493 369 L530 354 L567 336 L603 317 L640 295" fill="none" stroke="#2f8cff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M90 460 L127 456 L163 452 L200 448 L237 443 L273 438 L310 433 L347 427 L383 421 L420 415 L457 408 L493 401 L530 393 L567 384 L603 375 L640 365" fill="none" stroke="#8a90a0" stroke-width="3" stroke-dasharray="8 6" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="630" y="188" fill="#0a8f7a" font-size="15" font-weight="800" text-anchor="end">Optimistic $2.2M</text>
+  <text x="630" y="283" fill="#0a4fbf" font-size="15" font-weight="800" text-anchor="end">Expected $1.4M</text>
+  <text x="630" y="353" fill="#5b6070" font-size="15" font-weight="800" text-anchor="end">Conservative $0.9M</text>
+  <circle cx="90" cy="460" r="5" fill="#141820"/>
+  <text x="90" y="432" fill="#141820" font-size="14" font-weight="700">$84K today</text>
+  <text x="360" y="566" fill="#9aa0ad" font-size="13" text-anchor="middle">Made-up numbers: $84K today, $1,000 a month added</text>
+</svg>

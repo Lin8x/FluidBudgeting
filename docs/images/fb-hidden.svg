@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="660" viewBox="0 0 720 660" role="img" aria-label="Hidden until you unlock it. Three phones. Locked: only a lock and a passphrase box, no names or numbers. With your passphrase: your real budget, net worth $84,210. With the decoy passphrase: believable fake numbers, net worth $3,940. From the outside nobody can tell a decoy exists. Made-up numbers.">
+  <defs>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000" flood-opacity=".14"/></filter>
+    <style>text { font-family: -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }</style>
+  </defs>
+  <rect width="720" height="660" rx="32" fill="#f5f6fa"/>
+  <text x="360" y="64" fill="#141820" font-size="38" font-weight="800" text-anchor="middle">Hidden until you unlock it</text>
+  <text x="360" y="104" fill="#5b6070" font-size="22" text-anchor="middle">And a second passphrase opens a decoy.</text>
+  <g transform="translate(30 150)" filter="url(#shadow)">
+    <rect x="0" y="0" width="200" height="330" rx="28" fill="#1b1f27"/>
+    <rect x="9" y="9" width="182" height="312" rx="21" fill="#fff"/>
+    <circle cx="100" cy="120" r="34" fill="#eef1f7"/>
+    <path d="M86 118v-8a14 14 0 0 1 28 0v8" fill="none" stroke="#5b6070" stroke-width="5" stroke-linecap="round"/>
+    <rect x="80" y="116" width="40" height="30" rx="6" fill="#5b6070"/>
+    <text x="100" y="196" fill="#141820" font-size="15" font-weight="700" text-anchor="middle">FluidBudgeting</text>
+    <rect x="30" y="214" width="140" height="34" rx="10" fill="#eef1f7"/>
+    <text x="100" y="237" fill="#9aa0ad" font-size="16" text-anchor="middle">••••••••</text>
+    <text x="100" y="282" fill="#9aa0ad" font-size="12" text-anchor="middle">No names. No numbers.</text>
+  </g>
+  <text x="130" y="520" fill="#5b6070" font-size="20" font-weight="800" text-anchor="middle">Locked</text>
+  <text x="130" y="548" fill="#5b6070" font-size="16" text-anchor="middle">What anyone else sees</text>
+  <g transform="translate(260 150)" filter="url(#shadow)">
+    <rect x="0" y="0" width="200" height="330" rx="28" fill="#1b1f27"/>
+    <rect x="9" y="9" width="182" height="312" rx="21" fill="#fff"/>
+    <text x="100" y="58" fill="#5b6070" font-size="12" text-anchor="middle">Net worth</text>
+    <text x="100" y="90" fill="#141820" font-size="28" font-weight="800" text-anchor="middle">$84,210</text>
+    <text x="28" y="136" fill="#141820" font-size="13">Checking</text><text x="172" y="136" fill="#141820" font-size="13" text-anchor="end">$6,420</text>
+    <line x1="28" y1="148" x2="172" y2="148" stroke="#eef1f7" stroke-width="2"/>
+    <text x="28" y="174" fill="#141820" font-size="13">Brokerage</text><text x="172" y="174" fill="#141820" font-size="13" text-anchor="end">$41,980</text>
+    <line x1="28" y1="186" x2="172" y2="186" stroke="#eef1f7" stroke-width="2"/>
+    <text x="28" y="212" fill="#141820" font-size="13">401(k)</text><text x="172" y="212" fill="#141820" font-size="13" text-anchor="end">$52,310</text>
+    <line x1="28" y1="224" x2="172" y2="224" stroke="#eef1f7" stroke-width="2"/>
+    <text x="28" y="250" fill="#141820" font-size="13">Card</text><text x="172" y="250" fill="#141820" font-size="13" text-anchor="end">−$1,240</text>
+    <line x1="28" y1="262" x2="172" y2="262" stroke="#eef1f7" stroke-width="2"/>
+    <rect x="28" y="282" width="144" height="8" rx="4" fill="#2f8cff" fill-opacity=".85"/>
+  </g>
+  <text x="360" y="520" fill="#0a4fbf" font-size="20" font-weight="800" text-anchor="middle">Your passphrase</text>
+  <text x="360" y="548" fill="#5b6070" font-size="16" text-anchor="middle">Your real budget</text>
+  <g transform="translate(490 150)" filter="url(#shadow)">
+    <rect x="0" y="0" width="200" height="330" rx="28" fill="#1b1f27"/>
+    <rect x="9" y="9" width="182" height="312" rx="21" fill="#fff"/>
+    <text x="100" y="58" fill="#5b6070" font-size="12" text-anchor="middle">Net worth</text>
+    <text x="100" y="90" fill="#141820" font-size="28" font-weight="800" text-anchor="middle">$3,940</text>
+    <text x="28" y="136" fill="#141820" font-size="13">Checking</text><text x="172" y="136" fill="#141820" font-size="13" text-anchor="end">$1,215</text>
+    <line x1="28" y1="148" x2="172" y2="148" stroke="#eef1f7" stroke-width="2"/>
+    <text x="28" y="174" fill="#141820" font-size="13">Savings</text><text x="172" y="174" fill="#141820" font-size="13" text-anchor="end">$2,900</text>
+    <line x1="28" y1="186" x2="172" y2="186" stroke="#eef1f7" stroke-width="2"/>
+    <text x="28" y="212" fill="#141820" font-size="13">Card</text><text x="172" y="212" fill="#141820" font-size="13" text-anchor="end">−$175</text>
+    <line x1="28" y1="224" x2="172" y2="224" stroke="#eef1f7" stroke-width="2"/>
+    <text x="28" y="250" fill="#141820" font-size="13">Car loan</text><text x="172" y="250" fill="#141820" font-size="13" text-anchor="end">$0</text>
+    <line x1="28" y1="262" x2="172" y2="262" stroke="#eef1f7" stroke-width="2"/>
+    <rect x="28" y="282" width="144" height="8" rx="4" fill="#ff9f43" fill-opacity=".85"/>
+  </g>
+  <text x="590" y="520" fill="#b26a00" font-size="20" font-weight="800" text-anchor="middle">Decoy passphrase</text>
+  <text x="590" y="548" fill="#5b6070" font-size="16" text-anchor="middle">Believable fake numbers</text>
+  <text x="360" y="600" fill="#141820" font-size="18" font-weight="700" text-anchor="middle">From the outside, nobody can tell a decoy exists.</text>
+  <text x="360" y="630" fill="#9aa0ad" font-size="13" text-anchor="middle">Made-up numbers</text>
+</svg>

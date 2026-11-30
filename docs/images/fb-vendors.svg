@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="516" viewBox="0 0 720 516" role="img" aria-label="Fix a vendor once. Corner Bean Coffee, 23 payments, moves from Shopping to Dining. All past payments change to Dining, and new ones from your bank land in Dining on their own. You can still override a single payment. Made-up vendor and amounts.">
+  <defs>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000" flood-opacity=".14"/></filter>
+    <style>text { font-family: -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }</style>
+  </defs>
+  <rect width="720" height="516" rx="32" fill="#f5f6fa"/>
+  <text x="360" y="64" fill="#141820" font-size="38" font-weight="800" text-anchor="middle">Fix a vendor once</text>
+  <text x="360" y="104" fill="#5b6070" font-size="22" text-anchor="middle">Every past and future payment follows.</text>
+  <g transform="translate(60 140)" filter="url(#shadow)">
+    <rect width="600" height="120" rx="22" fill="#fff"/>
+    <rect x="20" y="24" width="72" height="72" rx="18" fill="#fff4e6"/><text x="56" y="72" font-size="34" text-anchor="middle">☕</text>
+    <text x="112" y="56" fill="#141820" font-size="22" font-weight="800">Corner Bean Coffee</text>
+    <text x="112" y="86" fill="#5b6070" font-size="16">23 payments · $142 this year</text>
+    <rect x="370" y="40" width="96" height="36" rx="18" fill="#eef1f7"/><text x="418" y="64" fill="#9aa0ad" font-size="15" text-anchor="middle" text-decoration="line-through">Shopping</text>
+    <text x="478" y="65" fill="#5b6070" font-size="20">→</text>
+    <rect x="500" y="40" width="76" height="36" rx="18" fill="#fde7d3"/><text x="538" y="64" fill="#b26a00" font-size="15" font-weight="700" text-anchor="middle">Dining</text>
+  </g>
+  <g transform="translate(60 290)">
+    <rect width="290" height="150" rx="22" fill="#fff" filter="url(#shadow)"/>
+    <text x="24" y="40" fill="#0a4fbf" font-size="15" font-weight="800" letter-spacing="1">PAST PAYMENTS</text>
+    <g font-size="15" fill="#141820"><text x="24" y="74">Mar 3</text><text x="266" y="74" text-anchor="end">Dining ✓</text><text x="24" y="102">Feb 26</text><text x="266" y="102" text-anchor="end">Dining ✓</text><text x="24" y="130">+ 21 more</text><text x="266" y="130" text-anchor="end">Dining ✓</text></g>
+  </g>
+  <g transform="translate(370 290)">
+    <rect width="290" height="150" rx="22" fill="#fff" filter="url(#shadow)"/>
+    <text x="24" y="40" fill="#0a8f7a" font-size="15" font-weight="800" letter-spacing="1">FUTURE PAYMENTS</text>
+    <text x="24" y="80" fill="#141820" font-size="16">New ones from your bank</text>
+    <text x="24" y="106" fill="#141820" font-size="16">land in <tspan font-weight="800" fill="#b26a00">Dining</tspan> on their own.</text>
+    <text x="24" y="134" fill="#5b6070" font-size="13">Override one payment any time.</text>
+  </g>
+  <text x="360" y="486" fill="#9aa0ad" font-size="13" text-anchor="middle">Made-up vendor and amounts</text>
+</svg>

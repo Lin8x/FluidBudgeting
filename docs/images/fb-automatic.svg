@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="630" viewBox="0 0 720 630" role="img" aria-label="It keeps itself up to date. Five sources flow into FluidBudgeting on their own: banks and cards every 4 hours, investment prices every hour, home and car values at your growth rate, categories learned from your fixes, and encrypted backups on your schedule. Bank sync is read-only.">
+  <defs>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000" flood-opacity=".14"/></filter>
+    <style>text { font-family: -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; } .flow { animation: flow 1.6s linear infinite; } @keyframes flow { to { stroke-dashoffset: -20; } } @media (prefers-reduced-motion: reduce) { .flow { animation: none; } }</style>
+  </defs>
+  <rect width="720" height="630" rx="32" fill="#f5f6fa"/>
+  <text x="360" y="64" fill="#141820" font-size="38" font-weight="800" text-anchor="middle">It keeps itself up to date</text>
+  <text x="360" y="104" fill="#5b6070" font-size="22" text-anchor="middle">Connect once. Everything after that is automatic.</text>
+  <g transform="translate(36 140)" filter="url(#shadow)">
+    <rect width="380" height="72" rx="18" fill="#fff"/>
+    <rect x="12" y="12" width="48" height="48" rx="14" fill="#eef4ff"/><text x="36" y="45" font-size="24" text-anchor="middle">🏦</text>
+    <text x="76" y="32" fill="#0a4fbf" font-size="18" font-weight="800">Banks and cards</text>
+    <text x="76" y="56" fill="#5b6070" font-size="14">Transactions and balances, every 4 hours</text>
+  </g>
+  <path d="M424 176 C 470 176, 470 338, 506 338" fill="none" stroke="#c9cfdc" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round" class="flow"/>
+  <g transform="translate(36 228)" filter="url(#shadow)">
+    <rect width="380" height="72" rx="18" fill="#fff"/>
+    <rect x="12" y="12" width="48" height="48" rx="14" fill="#e9faf4"/><text x="36" y="45" font-size="24" text-anchor="middle">📈</text>
+    <text x="76" y="32" fill="#0a8f7a" font-size="18" font-weight="800">Investments</text>
+    <text x="76" y="56" fill="#5b6070" font-size="14">Live prices, every hour</text>
+  </g>
+  <path d="M424 264 C 470 264, 470 338, 506 338" fill="none" stroke="#c9cfdc" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round" class="flow"/>
+  <g transform="translate(36 316)" filter="url(#shadow)">
+    <rect width="380" height="72" rx="18" fill="#fff"/>
+    <rect x="12" y="12" width="48" height="48" rx="14" fill="#fff4e6"/><text x="36" y="45" font-size="24" text-anchor="middle">🏠</text>
+    <text x="76" y="32" fill="#b26a00" font-size="18" font-weight="800">Home and car</text>
+    <text x="76" y="56" fill="#5b6070" font-size="14">Grows or depreciates at your rate</text>
+  </g>
+  <path d="M424 352 C 470 352, 470 338, 506 338" fill="none" stroke="#c9cfdc" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round" class="flow"/>
+  <g transform="translate(36 404)" filter="url(#shadow)">
+    <rect width="380" height="72" rx="18" fill="#fff"/>
+    <rect x="12" y="12" width="48" height="48" rx="14" fill="#f4efff"/><text x="36" y="45" font-size="24" text-anchor="middle">🏷️</text>
+    <text x="76" y="32" fill="#6b3fd6" font-size="18" font-weight="800">Categories</text>
+    <text x="76" y="56" fill="#5b6070" font-size="14">Learned from your fixes</text>
+  </g>
+  <path d="M424 440 C 470 440, 470 338, 506 338" fill="none" stroke="#c9cfdc" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round" class="flow"/>
+  <g transform="translate(36 492)" filter="url(#shadow)">
+    <rect width="380" height="72" rx="18" fill="#fff"/>
+    <rect x="12" y="12" width="48" height="48" rx="14" fill="#eef1f7"/><text x="36" y="45" font-size="24" text-anchor="middle">💾</text>
+    <text x="76" y="32" fill="#3d4350" font-size="18" font-weight="800">Backups</text>
+    <text x="76" y="56" fill="#5b6070" font-size="14">On your schedule, encrypted</text>
+  </g>
+  <path d="M424 528 C 470 528, 470 338, 506 338" fill="none" stroke="#c9cfdc" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round" class="flow"/>
+  <g transform="translate(510 258)" filter="url(#shadow)">
+    <rect width="176" height="160" rx="30" fill="#fff"/>
+    <image href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzJmOGNmZiIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMwYTRmYmYiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9IncxIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzZmZjBkMCIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMwMGI4OTQiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9IncyIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2ZmZmZmZiIgc3RvcC1vcGFjaXR5PSIuOTUiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZDdlOGZmIiBzdG9wLW9wYWNpdHk9Ii45Ii8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8cmVjdCB4PSIxNiIgeT0iMTYiIHdpZHRoPSI0ODAiIGhlaWdodD0iNDgwIiByeD0iMTA4IiBmaWxsPSJ1cmwoI2JnKSIvPgogIDwhLS0gdGhyZWUgcmlzaW5nIGJhcnMgLS0+CiAgPHJlY3QgeD0iMTI0IiB5PSIyNTAiIHdpZHRoPSI2MCIgaGVpZ2h0PSIxNTAiIHJ4PSIxOCIgZmlsbD0idXJsKCN3MikiLz4KICA8cmVjdCB4PSIyMjYiIHk9IjE5MCIgd2lkdGg9IjYwIiBoZWlnaHQ9IjIxMCIgcng9IjE4IiBmaWxsPSJ1cmwoI3cyKSIvPgogIDxyZWN0IHg9IjMyOCIgeT0iMTI4IiB3aWR0aD0iNjAiIGhlaWdodD0iMjcyIiByeD0iMTgiIGZpbGw9InVybCgjdzIpIi8+CiAgPCEtLSBhIGZsdWlkIHdhdmUgZmxvd2luZyB0aHJvdWdoIHRoZW0gLS0+CiAgPHBhdGggZD0iTTYwIDMzMCBDIDE0MCAyNzAsIDIwMCAzODAsIDI4MCAzMjAgUyA0MTAgMjUwLCA0NTIgMjgwIEwgNDUyIDQyMCBRIDQ1MiA0NTIgNDIwIDQ1MiBMIDkyIDQ1MiBRIDYwIDQ1MiA2MCA0MjAgWiIgZmlsbD0idXJsKCN3MSkiIG9wYWNpdHk9Ii45NSIvPgogIDxwYXRoIGQ9Ik02MCAzMzAgQyAxNDAgMjcwLCAyMDAgMzgwLCAyODAgMzIwIFMgNDEwIDI1MCwgNDUyIDI4MCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utb3BhY2l0eT0iLjciIHN0cm9rZS13aWR0aD0iMTAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8L3N2Zz4K" x="48" y="18" width="80" height="80"/>
+    <text x="88" y="124" fill="#141820" font-size="17" font-weight="800" text-anchor="middle">FluidBudgeting</text>
+    <text x="88" y="146" fill="#1f9b4a" font-size="13" font-weight="700" text-anchor="middle">✓ Up to date</text>
+  </g>
+  <text x="360" y="602" fill="#5b6070" font-size="16" text-anchor="middle">Bank sync is read-only. It can see your money, never move it.</text>
+</svg>
