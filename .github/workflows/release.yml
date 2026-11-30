@@ -220,7 +220,7 @@ jobs:
         run: |
           git clone -q "https://x-access-token:$TOKEN@github.com/Lin8x/homebrew-tap.git" tap
           mkdir -p tap/Casks && cp manifests/homebrew/fluidbudgeting.rb tap/Casks/
-          cd tap && git add -A && git -c user.name=Lin8x -c user.email=lin8x.github@gmail.com commit -qm "fluidbudgeting ${TAG#v}" && git push -q
+          cd tap && git add -A && git -c user.name=Lin8x -c user.email=40849996+Lin8x@users.noreply.github.com commit -qm "fluidbudgeting ${TAG#v}" && git push -q
       - name: AUR
         env: { AUR_SSH_KEY: "${{ secrets.AUR_SSH_KEY }}" }
         if: env.AUR_SSH_KEY != '' && !contains(env.TAG, '-')
@@ -232,7 +232,7 @@ jobs:
           cp manifests/aur/fluidbudgeting-bin/PKGBUILD aur/
           docker run --rm -v "$PWD/aur:/pkg" archlinux:base bash -c \
             "useradd -m b && chown -R b /pkg && cd /pkg && su b -c 'makepkg --printsrcinfo > .SRCINFO'"
-          cd aur && git add PKGBUILD .SRCINFO && git -c user.name=Lin8x -c user.email=lin8x.github@gmail.com commit -qm "${TAG#v}" && git push -q
+          cd aur && git add PKGBUILD .SRCINFO && git -c user.name=Lin8x -c user.email=40849996+Lin8x@users.noreply.github.com commit -qm "${TAG#v}" && git push -q
       - name: winget
         env: { WINGET_TOKEN: "${{ secrets.WINGET_TOKEN }}" }
         if: env.WINGET_TOKEN != '' && !contains(env.TAG, '-')

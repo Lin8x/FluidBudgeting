@@ -1,0 +1,26 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Please don't include real account names, amounts or screenshots of your real data. Security issues: see SECURITY.md instead."
+  - type: textarea
+    id: what
+    attributes: { label: What happened?, description: And what did you expect? }
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes: { label: Steps to reproduce, placeholder: "1. Open Spending\n2. ..." }
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options: [Windows, macOS, Linux, Android, iPhone or iPad, Web app, Server (Docker), CLI]
+    validations: { required: true }
+  - type: input
+    id: install
+    attributes: { label: How you installed it, placeholder: "e.g. Homebrew, AppImage, AltStore, Docker" }
+  - type: textarea
+    id: diag
+    attributes: { label: Diagnostics, description: "Settings > About > Copy diagnostics (counts and versions only)", render: json }
