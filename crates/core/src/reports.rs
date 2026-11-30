@@ -30,6 +30,9 @@ pub fn net_worth(l: &Ledger, today: &str) -> NetWorth {
     let holdings = l.holdings_by_account();
     let mut nw = NetWorth::default();
     for a in l.accounts().into_iter().filter(|a| !a.archived) {
+        if a.hidden {
+            continue; // "Hide from totals"
+        }
         let v = (l.account_value(&a, today, &holdings) as f64 * l.rate(&a.currency)).round() as i64;
         if a.is_liability() || v < 0 {
             nw.liabilities += -v.abs();

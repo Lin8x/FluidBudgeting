@@ -1,0 +1,16 @@
+[package]
+name = "fluidbudgeting-wasm"
+description = "WebAssembly bindings for the FluidBudgeting core (web app / PWA)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+fluidbudgeting-core.workspace = true
+wasm-bindgen = "0.2"
+serde.workspace = true
+serde_json.workspace = true

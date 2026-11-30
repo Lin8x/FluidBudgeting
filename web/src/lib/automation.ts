@@ -1,0 +1,149 @@
+// Everything that runs on its own: bank sync (SimpleFIN), investment prices, device
+// sync, net worth snapshots and budget alerts.
+import { call } from "./core";
+import { http, notify } from "./platform";
+import { refresh, toast, ui } from "./state.svelte";
+import { t } from "./i18n";
+import { runDue } from "./backup";
+
+const HOUR = 3_600_000;
+
+function relay(): string | undefined {
+  return ui.settings.sync_server || undefined;
+}
+
+export async function connectSimplefin(setupToken: string): Promise<void> {
+  const { url } = await call<{ url: string }>("simplefin_claim_url", { token: setupToken });
+  const r = await http({ url, method: "POST", headers: { "content-length": "0" }, body: "" }, relay());
+  if (r.status !== 200) throw new Error(r.status === 403 ? t("sf.tokenUsed") : `SimpleFIN error ${r.status}`);
+  await call("simplefin_connect", { access_url: r.body.trim() });
+  await syncBanks();
+}
+
+export async function syncBanks(): Promise<{ new_transactions: number } | undefined> {
+  if (!ui.settings.simplefin_connected) return;
+  const req = await call<{ url: string; auth: string }>("simplefin_request");
+  const r = await http({ url: req.url, headers: { authorization: req.auth } }, relay());
+  if (r.status === 403) throw new Error(t("sf.revoked"));
+  if (r.status !== 200) throw new Error(`SimpleFIN error ${r.status}`);
+  const res = await call("simplefin_apply", { body: r.body });
+  await call("set_setting", { key: "bank_synced_at", value: Date.now() });
+  return res;
+}
+
+export async function refreshPrices(): Promise<number> {
+  const reqs = await call<{ url: string; provider: string }[]>("price_requests");
+  let n = 0;
+  for (const q of reqs) {
+    try {
+      const r = await http({ url: q.url }, relay());
+      if (r.status === 200) n += (await call<{ updated: number }>("price_apply", { provider: q.provider, body: r.body })).updated;
+    } catch {
+      /* one provider down shouldn't stop the other */
+    }
+  }
+  await call("set_setting", { key: "prices_at", value: Date.now() });
+  return n;
+}
+
+// ---------- device sync (end-to-end encrypted) ----------
+
+// The device token lives inside the encrypted vault, like everything else.
+function deviceToken(): string {
+  return ui.settings.sync_token ?? "";
+}
+
+async function api(path: string, init: RequestInit = {}): Promise<any> {
+  const base = (ui.settings.sync_server as string).replace(/\/$/, "");
+  const r = await fetch(base + path, {
+    ...init,
+    headers: { "content-type": "application/json", authorization: `Bearer ${deviceToken()}`, ...(init.headers ?? {}) },
+  });
+  if (r.status === 401) throw new Error(t("sync.revoked"));
+  if (!r.ok) throw new Error(`Sync server error ${r.status}`);
+  return r.json();
+}
+
+export async function registerDevice(server: string, name: string, invite?: string): Promise<void> {
+  const r = await fetch(server.replace(/\/$/, "") + "/v1/devices", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name, invite: invite ?? "" }),
+  });
+  if (!r.ok) throw new Error((await r.text()) || `Server error ${r.status}`);
+  const { token } = await r.json();
+  await call("set_setting", { key: "sync_token", value: token });
+  ui.settings = await call("settings");
+}
+
+export async function syncDevices(): Promise<void> {
+  if (!ui.settings.sync_server || !deviceToken()) return;
+  const push = await call<{ batches: { id: string; data: string }[]; ops?: string[] }>("sync_push");
+  if (push.batches.length) {
+    await api("/v1/sync/push", { method: "POST", body: JSON.stringify({ batches: push.batches }) });
+    await call("sync_ack", { ops: push.ops });
+  }
+  for (let i = 0; i < 50; i++) {
+    const { cursor } = await call<{ cursor: number }>("sync_cursor");
+    const pull = await api(`/v1/sync/pull?after=${cursor}`);
+    if (!pull.batches.length) break;
+    await call("sync_pull_apply", { batches: pull.batches, cursor: pull.cursor });
+    if (!pull.more) break;
+  }
+  await call("set_setting", { key: "devices_synced_at", value: Date.now() });
+}
+
+// ---------- the automatic loop ----------
+
+let timer: ReturnType<typeof setInterval> | undefined;
+let running = false;
+
+export async function runAuto(force = false): Promise<void> {
+  if (running || ui.locked) return;
+  running = true;
+  try {
+    ui.settings = await call("settings");
+    const s = ui.settings;
+    const now = Date.now();
+    if (navigator.onLine) {
+      if (force || now - (s.devices_synced_at ?? 0) > 5 * 60_000) await syncDevices().catch((e) => toast(e.message, "error"));
+      if (s.simplefin_connected && (force || now - (s.bank_synced_at ?? 0) > 4 * HOUR)) await syncBanks().catch((e) => toast(e.message, "error"));
+      if (s.auto_prices !== false && (force || now - (s.prices_at ?? 0) > HOUR)) await refreshPrices().catch(() => {});
+    }
+    await call("snapshot");
+    await budgetAlerts();
+    if (navigator.onLine) await runDue((tg, e) => notify(t("backup.failedTitle"), `${tg.name}: ${e}`)).catch(() => {});
+    ui.settings = await call("settings");
+    ui.lastAuto = Date.now();
+    refresh();
+  } finally {
+    running = false;
+  }
+}
+
+async function budgetAlerts(): Promise<void> {
+  if (ui.settings.budget_alerts === false) return;
+  const budgets = await call<any[]>("budgets");
+  const month = new Date().toISOString().slice(0, 7);
+  const sent: string[] = ui.settings.alerts_sent?.[month] ?? [];
+  const fresh = budgets.filter((b) => b.over && !sent.includes(b.id));
+  for (const b of fresh) await notify(t("alert.overTitle"), t("alert.overBody", { name: b.name }));
+  if (fresh.length) await call("set_setting", { key: "alerts_sent", value: { [month]: [...sent, ...fresh.map((b) => b.id)] } });
+}
+
+export function startAuto(): void {
+  stopAuto();
+  runAuto();
+  timer = setInterval(() => runAuto(), 15 * 60_000);
+  window.addEventListener("online", onOnline);
+}
+
+export function stopAuto(): void {
+  clearInterval(timer);
+  window.removeEventListener("online", onOnline);
+}
+
+function onOnline() {
+  ui.online = true;
+  runAuto(true);
+}

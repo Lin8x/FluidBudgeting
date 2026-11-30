@@ -1,0 +1,476 @@
+<script lang="ts">
+  import { call, erase } from "../lib/core";
+  import { t } from "../lib/i18n";
+  import { ui, refresh, toast, setTheme, setHide } from "../lib/state.svelte";
+  import { biometricAvailable, biometricEnroll, download, pickFile, isTauri, kind } from "../lib/platform";
+  import { connectSimplefin, syncBanks, refreshPrices, registerDevice, syncDevices, runAuto } from "../lib/automation";
+  import { check, install, prefs, savePrefs, type UpdateInfo } from "../lib/updates";
+  import { PRESETS, testConnection, nextDue, type Target } from "../lib/backup";
+  import { RELEASE_KEY_FINGERPRINT, APK_CERT_SHA256, OFFICIAL_WEB_ORIGINS } from "../lib/release";
+  import { ago } from "../lib/format";
+  import Icon from "../components/Icon.svelte";
+  import Sheet from "../components/Sheet.svelte";
+  import qrcode from "qrcode-generator";
+
+  let { onlock }: { onlock: () => void } = $props();
+
+  const SECTIONS = ["general", "security", "connections", "sync", "backup", "data", "updates", "diagnostics"] as const;
+  let section = $state<(typeof SECTIONS)[number]>("connections");
+  let s = $derived(ui.settings);
+  let busy = $state("");
+
+  async function set(key: string, value: unknown) {
+    await call("set_setting", { key, value });
+    ui.settings = await call("settings");
+    if (key === "currency") ui.currency = String(value);
+    refresh();
+  }
+  async function run(label: string, f: () => Promise<unknown>, ok?: string) {
+    busy = label;
+    try {
+      await f();
+      if (ok) toast(ok);
+    } catch (e: any) {
+      toast(e?.message ?? String(e), "error");
+    } finally {
+      busy = "";
+      ui.settings = await call("settings");
+      refresh();
+    }
+  }
+
+  // ---- security ----
+  let pw = $state({ old: "", new: "", new2: "" });
+  let decoyPass = $state("");
+  let decoyOn = $state(false);
+  let bioOn = $state(!!localStorage.getItem("fb.bio"));
+  let bioAvail = $state(false);
+  $effect(() => {
+    biometricAvailable().then((b) => (bioAvail = b));
+    call("decoy_status").then((d) => (decoyOn = d.enabled));
+  });
+  async function changePass(e: Event) {
+    e.preventDefault();
+    if (pw.new !== pw.new2) return toast(t("lock.mismatch"), "error");
+    await run("pw", () => call("change_passphrase", { old: pw.old, new: pw.new }), t("passChanged"));
+    pw = { old: "", new: "", new2: "" };
+    localStorage.removeItem("fb.bio");
+    bioOn = false;
+  }
+  async function setDecoy(e: Event) {
+    e.preventDefault();
+    await run("decoy", () => call("set_decoy", { pass: decoyPass }), t("decoySet"));
+    decoyPass = "";
+    decoyOn = (await call("decoy_status")).enabled;
+  }
+  async function toggleBio(on: boolean) {
+    if (!on) {
+      localStorage.removeItem("fb.bio");
+      bioOn = false;
+      return;
+    }
+    await run("bio", async () => {
+      const { token } = await call("unlock_token");
+      localStorage.setItem("fb.bio", await biometricEnroll(token));
+      bioOn = true;
+    }, t("bioOn"));
+  }
+  let confirmErase = $state(false);
+
+  // ---- connections ----
+  let sfToken = $state("");
+
+  // ---- sync ----
+  let server = $state("");
+  let deviceName = $state(navigator.platform || "This device");
+  let invite = $state("");
+  let linkCode = $state("");
+  let joinCode = $state("");
+  let devices = $state<any[]>([]);
+  async function startSync(e: Event) {
+    e.preventDefault();
+    await run("sync", async () => {
+      await registerDevice(server, deviceName, invite);
+      await call("sync_setup", { server });
+      await syncDevices();
+    }, t("syncOn"));
+  }
+  async function joinSync(e: Event) {
+    e.preventDefault();
+    await run("sync", async () => {
+      const srv = decodeURIComponent((joinCode.match(/server=([^&]+)/) ?? [])[1] ?? "");
+      await registerDevice(srv, deviceName, invite);
+      await call("sync_setup", { code: joinCode.trim() });
+      await syncDevices();
+    }, t("syncOn"));
+  }
+  async function showCode() {
+    const { code } = await call("sync_link_code");
+    linkCode = code;
+  }
+  const qr = $derived.by(() => {
+    if (!linkCode) return "";
+    const q = qrcode(0, "M");
+    q.addData(linkCode);
+    q.make();
+    return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+  });
+  async function loadDevices() {
+    if (!s.sync_server) return;
+    const r = await fetch(s.sync_server.replace(/\/$/, "") + "/v1/devices", { headers: { authorization: `Bearer ${s.sync_token}` } });
+    if (r.ok) devices = await r.json();
+  }
+  async function revoke(id: string) {
+    await fetch(s.sync_server.replace(/\/$/, "") + "/v1/devices/" + id, { method: "DELETE", headers: { authorization: `Bearer ${s.sync_token}` } });
+    loadDevices();
+  }
+  $effect(() => {
+    if (section === "sync" && s.sync_server) loadDevices();
+  });
+
+  // ---- backup ----
+  let editingTarget = $state<Target | null>(null);
+  let backupPass = $state("");
+  const targets = $derived<Target[]>(s.backup_targets ?? []);
+  function newTarget(preset: string) {
+    const p = PRESETS[preset];
+    editingTarget = { id: crypto.randomUUID(), name: t("preset." + preset), preset, url: "", ...p, schedule: { every: "days", n: 1, hour: 3, minute: 0 }, retention: { daily: 7, weekly: 4, monthly: 12 }, wifi_only: true, enabled: true } as Target;
+  }
+  async function saveTarget(e: Event) {
+    e.preventDefault();
+    const list = targets.filter((x) => x.id !== editingTarget!.id);
+    await set("backup_targets", [...list, $state.snapshot(editingTarget)]);
+    editingTarget = null;
+  }
+  async function deleteTarget(id: string) {
+    await set("backup_targets", targets.filter((x) => x.id !== id));
+    editingTarget = null;
+  }
+  async function backupNow() {
+    await run("backup", async () => {
+      const { data } = await call("backup_create", { passphrase: s.backup_pass || null });
+      download(`fluidbudgeting-${new Date().toISOString().slice(0, 10)}.fbbackup`, Uint8Array.from(atob(data), (c) => c.charCodeAt(0)));
+    });
+  }
+  let restoreFile = $state<{ data: string; check: any } | null>(null);
+  let restorePass = $state("");
+  async function pickRestore() {
+    const f = await pickFile(".fbbackup");
+    if (!f) return;
+    const buf = new Uint8Array(await f.arrayBuffer());
+    let bin = "";
+    for (const b of buf) bin += String.fromCharCode(b);
+    const data = btoa(bin);
+    restoreFile = { data, check: await call("backup_verify", { data, passphrase: null }) };
+  }
+  async function verifyRestore() {
+    restoreFile!.check = await call("backup_verify", { data: restoreFile!.data, passphrase: restorePass || null });
+  }
+  async function doRestore() {
+    await run("restore", () => call("backup_restore", { data: restoreFile!.data, passphrase: restorePass || null }), t("restored"));
+    restoreFile = null;
+  }
+
+  // ---- data ----
+  async function exportJson() {
+    const d = await call("export_json");
+    download(`fluidbudgeting-export-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(d, null, 2), "application/json");
+  }
+  async function exportCsv() {
+    const { csv } = await call("export_csv");
+    download(`fluidbudgeting-transactions-${new Date().toISOString().slice(0, 10)}.csv`, csv, "text/csv");
+  }
+  let conflicts = $state<any[]>([]);
+  $effect(() => {
+    ui.rev;
+    call("conflicts").then((c) => (conflicts = c));
+  });
+  async function resolve(id: string, other: boolean) {
+    await call("resolve", { id, take_other: other });
+    refresh();
+  }
+
+  // ---- updates ----
+  let up = $state(prefs());
+  let info = $state<UpdateInfo | null>(null);
+  let progress = $state(0);
+  async function checkNow() {
+    await run("check", async () => {
+      info = await check();
+      up = prefs();
+      if (!info.available) toast(t("upToDate"));
+    });
+  }
+  async function updateNow() {
+    await run("install", () => install((p) => (progress = p)));
+  }
+  function savePref<K extends keyof typeof up>(k: K, v: (typeof up)[K]) {
+    up[k] = v;
+    savePrefs({ [k]: v });
+  }
+  const officialWeb = OFFICIAL_WEB_ORIGINS.includes(location.origin);
+  let selfCheck = $state<{ status: string; detail?: string } | null>(null);
+  $effect(() => {
+    if (section !== "updates") return;
+    if (isTauri) import("@tauri-apps/api/core").then(({ invoke }) => invoke<any>("self_verify").then((r) => (selfCheck = r)).catch(() => (selfCheck = { status: "unknown" })));
+    else selfCheck = { status: officialWeb ? "official" : "unknown", detail: location.origin };
+  });
+
+  // ---- diagnostics ----
+  async function copyDiagnostics() {
+    const d = await call("diagnostics");
+    const text = JSON.stringify({ ...d, platform: kind, ua: navigator.userAgent, online: navigator.onLine, update: prefs(), lang: navigator.language }, null, 2);
+    await navigator.clipboard.writeText(text);
+    toast(t("copied"));
+  }
+</script>
+
+<header class="vh"><h1>{t("nav.settings")}</h1></header>
+
+<div class="layout">
+  <nav class="sub" aria-label={t("nav.settings")}>
+    {#each SECTIONS as id}
+      <button aria-current={section === id ? "page" : undefined} onclick={() => (section = id)}>{t("set." + id)}</button>
+    {/each}
+  </nav>
+
+  <div class="pane">
+    {#if section === "general"}
+      <section class="card stack">
+        <div class="line"><span>{t("theme")}</span><div class="seg">{#each ["system", "light", "dark"] as th}<button aria-pressed={ui.theme === th} onclick={() => setTheme(th as any)}>{t("theme." + th)}</button>{/each}</div></div>
+        <div class="line"><span>{t("currency")}</span><select value={s.currency} onchange={(e) => set("currency", (e.currentTarget as HTMLSelectElement).value)}>{#each ["USD", "EUR", "GBP", "CAD", "AUD", "JPY", "CHF", "INR", "MXN", "BRL", "SEK", "NOK", "DKK", "PLN", "NZD", "SGD", "HKD", "ZAR"] as c}<option>{c}</option>{/each}</select></div>
+        <label class="line"><span>{t("hideAmounts")}<small>{t("hideAmountsHelp")}</small></span><input class="switch" type="checkbox" checked={ui.hideAmounts} onchange={(e) => setHide((e.currentTarget as HTMLInputElement).checked)} /></label>
+        <label class="line"><span>{t("budgetAlerts")}</span><input class="switch" type="checkbox" checked={s.budget_alerts !== false} onchange={(e) => set("budget_alerts", (e.currentTarget as HTMLInputElement).checked)} /></label>
+        <div class="line"><span>{t("language")}</span><span class="muted">English</span></div>
+        <p class="faint small">{t("shortcuts")}</p>
+      </section>
+
+    {:else if section === "security"}
+      <section class="card stack">
+        <h2>{t("sec.lock")}</h2>
+        <div class="line"><span>{t("autoLock")}</span><select value={String(s.auto_lock_min ?? 5)} onchange={(e) => set("auto_lock_min", Number((e.currentTarget as HTMLSelectElement).value))}>{#each [1, 2, 5, 15, 30, 0] as m}<option value={String(m)}>{m ? t("minutes", { n: m }) : t("never")}</option>{/each}</select></div>
+        <label class="line"><span>{t("privacyScreen")}<small>{t("privacyScreenHelp")}</small></span><input class="switch" type="checkbox" checked={s.privacy_screen !== false} onchange={(e) => set("privacy_screen", (e.currentTarget as HTMLInputElement).checked)} /></label>
+        {#if bioAvail}<label class="line"><span>{t("bioUnlock")}<small>{t("bioHelp")}</small></span><input class="switch" type="checkbox" checked={bioOn} onchange={(e) => toggleBio((e.currentTarget as HTMLInputElement).checked)} /></label>{/if}
+        <div class="line"><span>{t("wipeAfter")}<small>{t("wipeHelp")}</small></span><select onchange={(e) => call("set_wipe_after", { n: Number((e.currentTarget as HTMLSelectElement).value) })}><option value="0">{t("never")}</option><option value="10">10</option><option value="20">20</option></select></div>
+        <button class="btn" onclick={onlock}><Icon name="lock" />{t("lockNow")}</button>
+      </section>
+      <section class="card stack">
+        <h2><Icon name="mask" /> {t("decoy")}</h2>
+        <p class="muted">{t("decoyHelp")}</p>
+        <form class="row wrap" onsubmit={setDecoy}>
+          <input type="password" autocomplete="new-password" placeholder={t("decoyPass")} bind:value={decoyPass} aria-label={t("decoyPass")} />
+          <button class="btn primary" disabled={decoyPass.length < 4 || busy === "decoy"}>{decoyOn ? t("decoyChange") : t("decoyTurnOn")}</button>
+          {#if decoyOn}<button type="button" class="btn" onclick={() => run("decoy", () => call("clear_decoy"), t("decoyOff")).then(() => (decoyOn = false))}>{t("decoyTurnOff")}</button>{/if}
+        </form>
+        <p class="faint small">{t("decoyNote")}</p>
+      </section>
+      <section class="card">
+        <h2>{t("changePass")}</h2>
+        <form class="stack" onsubmit={changePass}>
+          <input type="password" autocomplete="current-password" placeholder={t("currentPass")} bind:value={pw.old} aria-label={t("currentPass")} />
+          <input type="password" autocomplete="new-password" placeholder={t("newPass")} bind:value={pw.new} aria-label={t("newPass")} />
+          <input type="password" autocomplete="new-password" placeholder={t("lock.confirm")} bind:value={pw.new2} aria-label={t("lock.confirm")} />
+          <div><button class="btn primary" disabled={!pw.old || pw.new.length < 6}>{t("changePass")}</button></div>
+        </form>
+      </section>
+      <section class="card stack">
+        <h2 class="bad">{t("erase")}</h2>
+        <p class="muted">{t("eraseHelp")}</p>
+        {#if confirmErase}<div class="row"><button class="btn danger" onclick={async () => { await erase(); location.reload(); }}>{t("eraseConfirm")}</button><button class="btn" onclick={() => (confirmErase = false)}>{t("cancel")}</button></div>
+        {:else}<div><button class="btn danger" onclick={() => (confirmErase = true)}>{t("erase")}</button></div>{/if}
+      </section>
+
+    {:else if section === "connections"}
+      <section class="card stack">
+        <h2><Icon name="bank" /> {t("sf.title")}</h2>
+        <p class="muted">{t("sf.help")}</p>
+        {#if s.simplefin_connected}
+          <div class="line"><span>{t("sf.connected")}<small>{s.bank_synced_at ? t("lastSync", { when: ago(s.bank_synced_at) }) : ""}</small></span>
+            <div class="row"><button class="btn" disabled={!!busy} onclick={() => run("sf", () => syncBanks(), t("synced"))}><Icon name="sync" />{t("syncNow")}</button>
+            <button class="btn danger" onclick={() => run("sf", () => call("simplefin_disconnect"))}>{t("disconnect")}</button></div></div>
+        {:else}
+          <ol class="steps"><li>{@html t("sf.step1")}</li><li>{t("sf.step2")}</li><li>{t("sf.step3")}</li></ol>
+          <form class="row" onsubmit={(e) => { e.preventDefault(); run("sf", () => connectSimplefin(sfToken), t("sf.done")); }}>
+            <input type="password" class="grow" placeholder={t("sf.token")} bind:value={sfToken} aria-label={t("sf.token")} autocomplete="off" />
+            <button class="btn primary" disabled={!sfToken || busy === "sf"}>{busy === "sf" ? t("connecting") : t("connect")}</button>
+          </form>
+          {#if kind === "web" && !s.sync_server}<p class="warn small">{t("sf.webNote")}</p>{/if}
+        {/if}
+        <p class="faint small">{t("sf.privacy")}</p>
+      </section>
+      <section class="card stack">
+        <h2><Icon name="investments" /> {t("prices.title")}</h2>
+        <label class="line"><span>{t("prices.auto")}<small>{t("prices.help")}</small></span><input class="switch" type="checkbox" checked={s.auto_prices !== false} onchange={(e) => set("auto_prices", (e.currentTarget as HTMLInputElement).checked)} /></label>
+        <div class="row"><button class="btn" onclick={() => run("p", () => refreshPrices(), t("synced"))}><Icon name="sync" />{t("refreshPrices")}</button>{#if s.prices_at}<span class="faint">{t("pricesAgo", { when: ago(s.prices_at) })}</span>{/if}</div>
+      </section>
+
+    {:else if section === "sync"}
+      <section class="card stack">
+        <h2><Icon name="cloud" /> {t("sync.title")}</h2>
+        <p class="muted">{t("sync.help")}</p>
+        {#if s.sync_server}
+          <div class="line"><span>{s.sync_server}<small>{s.devices_synced_at ? t("lastSync", { when: ago(s.devices_synced_at) }) : ""}</small></span><button class="btn" onclick={() => run("s", () => runAuto(true), t("synced"))}><Icon name="sync" />{t("syncNow")}</button></div>
+          <div><button class="btn" onclick={showCode}><Icon name="key" />{t("sync.addDevice")}</button></div>
+          {#if linkCode}<div class="qr" aria-label={t("sync.qr")}>{@html qr}</div><p class="faint small">{t("sync.codeNote")}</p><input type="text" readonly value={linkCode} aria-label={t("sync.code")} onfocus={(e) => (e.currentTarget as HTMLInputElement).select()} />{/if}
+          <h3>{t("sync.devices")}</h3>
+          <ul class="list">{#each devices as d}<li><span class="grow"><div class="title">{d.name}</div><div class="sub">{d.last_seen ? t("lastSeen", { when: ago(d.last_seen) }) : ""}</div></span>{#if !d.current}<button class="btn danger" onclick={() => revoke(d.id)}>{t("revoke")}</button>{:else}<span class="chip">{t("thisDevice")}</span>{/if}</li>{/each}</ul>
+        {:else}
+          <form class="stack" onsubmit={startSync}>
+            <h3>{t("sync.new")}</h3>
+            <input type="url" placeholder="https://budget.example.com" bind:value={server} required aria-label={t("sync.server")} />
+            <div class="row"><input type="text" placeholder={t("sync.deviceName")} bind:value={deviceName} aria-label={t("sync.deviceName")} /><input type="password" placeholder={t("sync.invite")} bind:value={invite} aria-label={t("sync.invite")} /></div>
+            <div><button class="btn primary" disabled={busy === "sync"}>{t("sync.start")}</button></div>
+          </form>
+          <form class="stack" onsubmit={joinSync}>
+            <h3>{t("sync.join")}</h3>
+            <input type="text" placeholder="fluidbudgeting:sync?…" bind:value={joinCode} required aria-label={t("sync.code")} />
+            <div><button class="btn" disabled={busy === "sync"}>{t("sync.joinBtn")}</button></div>
+          </form>
+        {/if}
+      </section>
+
+    {:else if section === "backup"}
+      <section class="card stack">
+        <h2>{t("backup.title")}</h2>
+        <div class="row wrap"><button class="btn primary" onclick={backupNow}><Icon name="download" />{t("backup.now")}</button><button class="btn" onclick={pickRestore}><Icon name="import" />{t("backup.restore")}</button></div>
+        <form class="row wrap" onsubmit={(e) => { e.preventDefault(); set("backup_pass", backupPass).then(() => { backupPass = ""; toast(t("saved")); }); }}>
+          <input type="password" autocomplete="new-password" placeholder={s.backup_pass ? t("backup.passSet") : t("backup.pass")} bind:value={backupPass} aria-label={t("backup.pass")} />
+          <button class="btn" disabled={backupPass.length < 8}>{t("save")}</button>
+        </form>
+        <p class="faint small">{t("backup.encNote")}</p>
+      </section>
+      <section class="card stack">
+        <header><h2>{t("backup.dest")}</h2></header>
+        <ul class="list">
+          {#each targets as tg (tg.id)}
+            <li><span class="grow"><div class="title">{tg.name}</div><div class="sub">{tg.last_ok ? t("backup.last", { when: ago(tg.last_ok) }) : t("backup.never")} · {t("backup.next", { when: new Date(nextDue(tg)).toLocaleString() })}{#if tg.failures}<span class="bad"> · {tg.last_error}</span>{/if}</div></span>
+              <button class="btn" onclick={() => (editingTarget = $state.snapshot(tg) as Target)}>{t("edit")}</button></li>
+          {/each}
+        </ul>
+        <div class="row wrap presets">{#each Object.keys(PRESETS) as p}<button class="btn" onclick={() => newTarget(p)}><Icon name="plus" size={12} />{t("preset." + p)}</button>{/each}</div>
+        <p class="faint small">{t(kind === "web" ? "backup.webNote" : kind === "android" ? "backup.androidNote" : "backup.desktopNote")}</p>
+      </section>
+
+    {:else if section === "data"}
+      <section class="card stack">
+        <h2>{t("data.export")}</h2>
+        <div class="row wrap"><button class="btn" onclick={exportCsv}><Icon name="export" />CSV</button><button class="btn" onclick={exportJson}><Icon name="export" />JSON</button></div>
+        <p class="faint small">{t("data.importNote")}</p>
+        <div><button class="btn" onclick={() => (ui.view = "transactions")}><Icon name="import" />{t("importFile")}</button></div>
+      </section>
+      <section class="card stack">
+        <h2>{t("conflictsTitle")}</h2>
+        {#if conflicts.length}
+          <ul class="list">{#each conflicts as c (c.id)}<li><span class="grow"><div class="title">{c.kind} · {c.field ?? t("deletedElsewhere")}</div><div class="sub">{t("kept")}: {JSON.stringify(c.kept)} · {t("other")}: {JSON.stringify(c.other).slice(0, 80)}</div></span>
+            <button class="btn" onclick={() => resolve(c.id, false)}>{t("keepCurrent")}</button><button class="btn" onclick={() => resolve(c.id, true)}>{c.field ? t("useOther") : t("restore")}</button></li>{/each}</ul>
+        {:else}<p class="muted">{t("noConflicts")}</p>{/if}
+      </section>
+
+    {:else if section === "updates"}
+      <section class="card stack">
+        <h2>{t("about")}</h2>
+        <div class="line"><span>FluidBudgeting</span><span class="num">{__APP_VERSION__}</span></div>
+        <div class="line"><span>{t("upd.lastCheck")}</span><span class="muted">{up.last_check_ms ? ago(up.last_check_ms) : t("never")}</span></div>
+        <div class="row wrap"><button class="btn" onclick={checkNow} disabled={busy === "check"}><Icon name="sync" />{t("upd.check")}</button>
+          {#if info?.available || ui.updateReady}<button class="btn primary" onclick={updateNow} disabled={busy === "install"}><Icon name="download" />{busy === "install" && progress ? `${progress}%` : t("upd.now")}</button>{/if}</div>
+        {#if info?.available}
+          <div class="notes"><strong>{t("upd.version", { v: info.version ?? "" })}</strong>{#if info.verification}<span class="chip {info.verification === 'verified' ? 'good' : info.verification === 'failed' ? 'bad' : ''}">{t("verify." + info.verification)}</span>{/if}
+            {#if info.command}<p class="small">{t("upd.via")} <code>{info.command}</code></p>{/if}<pre>{info.notes}</pre></div>
+        {/if}
+        {#if info?.error}<p class="bad">{info.error}</p>{/if}
+        <div class="line"><span>{t("upd.auto")}</span><select value={up.interval} onchange={(e) => savePref("interval", (e.currentTarget as HTMLSelectElement).value as any)}><option value="daily">{t("daily")}</option><option value="weekly">{t("weekly")}</option><option value="manual">{t("manualOnly")}</option></select></div>
+        <div class="line"><span>{t("upd.mode")}</span><select value={up.mode} onchange={(e) => savePref("mode", (e.currentTarget as HTMLSelectElement).value as any)}><option value="notify">{t("upd.notify")}</option><option value="download">{t("upd.download")}</option></select></div>
+        <div class="line"><span>{t("upd.channel")}<small>{t("upd.betaHelp")}</small></span><div class="seg"><button aria-pressed={up.channel === "stable"} onclick={() => savePref("channel", "stable")}>{t("stable")}</button><button aria-pressed={up.channel === "beta"} onclick={() => savePref("channel", "beta")}>{t("beta")}</button></div></div>
+      </section>
+      <section class="card stack">
+        <h2><Icon name="shield" /> {t("verify.title")}</h2>
+        {#if selfCheck}
+          <p class={selfCheck.status === "official" ? "good" : selfCheck.status === "mismatch" ? "bad" : "muted"}>
+            <Icon name={selfCheck.status === "official" ? "check" : "warn"} /> {t("verify.self." + selfCheck.status)}</p>
+          {#if selfCheck.detail}<p class="faint small">{selfCheck.detail}</p>{/if}
+        {/if}
+        <div class="line"><span>{t("verify.gpg")}</span><code class="fp">{RELEASE_KEY_FINGERPRINT}</code></div>
+        {#if kind === "android"}<div class="line"><span>{t("verify.apk")}</span><code class="fp">{APK_CERT_SHA256}</code></div>{/if}
+        <p class="faint small">{t("verify.help")}</p>
+      </section>
+
+    {:else if section === "diagnostics"}
+      <section class="card stack">
+        <h2>{t("set.diagnostics")}</h2>
+        <p class="muted">{t("diag.help")}</p>
+        <div><button class="btn" onclick={copyDiagnostics}>{t("diag.copy")}</button></div>
+        <p class="faint small">{t("diag.telemetry")}</p>
+      </section>
+    {/if}
+  </div>
+</div>
+
+<Sheet bind:open={() => !!editingTarget, (v) => { if (!v) editingTarget = null; }} title={editingTarget?.name ?? ""}>
+  {#if editingTarget}
+    {@const tg = editingTarget}
+    <form class="stack" onsubmit={saveTarget}>
+      <label class="field"><span>{t("name")}</span><input type="text" bind:value={tg.name} required /></label>
+      {#if tg.type === "s3"}
+        <label class="field"><span>{t("bk.endpoint")}</span><input type="text" bind:value={tg.url} required /></label>
+        <div class="grid cols-2"><label class="field"><span>{t("bk.bucket")}</span><input type="text" bind:value={tg.bucket} required /></label><label class="field"><span>{t("bk.region")}</span><input type="text" bind:value={tg.region} /></label></div>
+        <div class="grid cols-2"><label class="field"><span>{t("bk.accessKey")}</span><input type="text" bind:value={tg.access_key} autocomplete="off" /></label><label class="field"><span>{t("bk.secret")}</span><input type="password" bind:value={tg.secret} autocomplete="off" /></label></div>
+      {:else if tg.type === "server"}
+        <label class="field"><span>{t("bk.remote")}</span><input type="text" bind:value={tg.remote} required /></label>
+        <p class="faint small">{t("bk.serverNote")}</p>
+      {:else}
+        <label class="field"><span>URL</span><input type="url" bind:value={tg.url} required /></label>
+        <div class="grid cols-2"><label class="field"><span>{t("bk.user")}</span><input type="text" bind:value={tg.username} autocomplete="off" /></label><label class="field"><span>{t("bk.password")}</span><input type="password" bind:value={tg.password} autocomplete="off" /></label></div>
+        {#if tg.type === "http"}<label class="field"><span>{t("bk.method")}</span><select bind:value={tg.method}><option>PUT</option><option>POST</option></select></label>{/if}
+      {/if}
+      <label class="field"><span>{t("bk.folder")}</span><input type="text" bind:value={tg.path} placeholder="fluidbudgeting" /></label>
+      <div class="grid cols-2">
+        <label class="field"><span>{t("bk.every")}</span><select bind:value={tg.schedule.every}>{#each ["minutes", "hours", "days", "weeks", "months", "cron"] as e}<option value={e}>{t("bk.e." + e)}</option>{/each}</select></label>
+        {#if tg.schedule.every === "cron"}<label class="field"><span>Cron</span><input type="text" bind:value={tg.schedule.expr} placeholder="0 3 * * *" /></label>
+        {:else}<label class="field"><span>N</span><input type="number" min="1" bind:value={tg.schedule.n} /></label>{/if}
+      </div>
+      {#if ["days", "weeks", "months"].includes(tg.schedule.every)}<div class="grid cols-2"><label class="field"><span>{t("bk.hour")}</span><input type="number" min="0" max="23" bind:value={tg.schedule.hour} /></label><label class="field"><span>{t("bk.minute")}</span><input type="number" min="0" max="59" bind:value={tg.schedule.minute} /></label></div>{/if}
+      <div class="grid cols-2"><label class="field"><span>{t("bk.keepLast")}</span><input type="number" min="0" bind:value={tg.retention.keep_last} /></label><label class="field"><span>{t("bk.daily")}</span><input type="number" min="0" bind:value={tg.retention.daily} /></label></div>
+      <div class="grid cols-2"><label class="field"><span>{t("bk.weekly")}</span><input type="number" min="0" bind:value={tg.retention.weekly} /></label><label class="field"><span>{t("bk.monthly")}</span><input type="number" min="0" bind:value={tg.retention.monthly} /></label></div>
+      {#if kind === "android"}<label class="row"><input class="switch" type="checkbox" bind:checked={tg.wifi_only} /> {t("bk.wifi")}</label><label class="row"><input class="switch" type="checkbox" bind:checked={tg.charging_only} /> {t("bk.charging")}</label>{/if}
+      <label class="row"><input class="switch" type="checkbox" bind:checked={tg.enabled} /> {t("enabled")}</label>
+      <footer><button type="button" class="btn danger" onclick={() => deleteTarget(tg.id)}>{t("delete")}</button><span class="spacer"></span>
+        <button type="button" class="btn" onclick={() => run("test", () => testConnection($state.snapshot(tg) as Target), t("bk.testOk"))}>{t("bk.test")}</button><button class="btn primary">{t("save")}</button></footer>
+    </form>
+  {/if}
+</Sheet>
+
+<Sheet bind:open={() => !!restoreFile, (v) => { if (!v) restoreFile = null; }} title={t("backup.restore")}>
+  {#if restoreFile}
+    {@const c = restoreFile.check}
+    {#if c.encrypted && !c.ok}<div class="row"><input type="password" placeholder={t("backup.pass")} bind:value={restorePass} aria-label={t("backup.pass")} /><button class="btn" onclick={verifyRestore}>{t("check")}</button></div>{/if}
+    {#if c.ok}
+      <p class="good"><Icon name="check" /> {t("backup.valid")}</p>
+      <p class="muted">{t("backup.dry", { accounts: c.accounts, txns: c.transactions, date: c.created, v: c.app_version })}</p>
+      <p class="warn small">{t("backup.replaceWarn")}</p>
+      <footer><button class="btn" onclick={() => (restoreFile = null)}>{t("cancel")}</button><button class="btn primary" onclick={doRestore}>{t("backup.restoreNow")}</button></footer>
+    {:else if c.error}<p class="bad">{c.error}</p>{/if}
+  {/if}
+</Sheet>
+
+<style>
+  .layout { display: grid; grid-template-columns: 190px 1fr; gap: 18px; align-items: start; }
+  .sub { display: grid; gap: 2px; position: sticky; top: 0; }
+  .sub button { text-align: left; border: 0; background: none; padding: 6px 10px; border-radius: 7px; font-weight: 500; color: var(--text); }
+  .sub button:hover { background: var(--line); }
+  .sub button[aria-current="page"] { background: var(--accent); color: var(--on-accent); }
+  .pane { display: grid; gap: 14px; max-width: 760px; min-width: 0; }
+  .line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; padding: 2px 0; border-bottom: 0.5px solid var(--line); }
+  .line:last-of-type { border-bottom: 0; }
+  .line > span:first-child { display: grid; }
+  .line small { font-size: 11.5px; color: var(--text-2); font-weight: 400; }
+  h2 { display: flex; align-items: center; gap: 8px; }
+  .small { font-size: 11.5px; }
+  p { margin: 0; }
+  .steps { margin: 0; padding-left: 18px; color: var(--text-2); display: grid; gap: 4px; }
+  .grow { flex: 1; }
+  .qr { width: 200px; background: #fff; padding: 6px; border-radius: 10px; }
+  .notes pre { white-space: pre-wrap; font: 12px/1.5 var(--font); color: var(--text-2); max-height: 220px; overflow: auto; }
+  .fp { font: 11.5px var(--mono); word-break: break-all; text-align: right; }
+  .presets .btn { height: 26px; font-size: 12px; }
+  @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } .sub { position: static; display: flex; overflow-x: auto; } .sub button { white-space: nowrap; } }
+</style>

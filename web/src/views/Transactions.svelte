@@ -1,0 +1,163 @@
+<script lang="ts">
+  import { call } from "../lib/core";
+  import { money, day, today } from "../lib/format";
+  import { t } from "../lib/i18n";
+  import { ui, refresh, toast } from "../lib/state.svelte";
+  import { pickFile } from "../lib/platform";
+  import Sheet from "../components/Sheet.svelte";
+  import Icon from "../components/Icon.svelte";
+
+  let q = $state("");
+  let account = $state("");
+  let category = $state("");
+  let data = $state<{ total: number; items: any[] }>({ total: 0, items: [] });
+  let cats = $state<any[]>([]);
+  let accounts = $state<any[]>([]);
+  let limit = $state(150);
+  let editing = $state<any>(null);
+  let scope = $state<"one" | "vendor">("vendor");
+  let adding = $state(false);
+  let importing = $state(false);
+  let draft = $state({ date: today(), payee: "", amount: "", account: "", memo: "" });
+  let imp = $state({ account: "", day_first: false, negate: false, text: "", name: "" });
+  let search: HTMLInputElement;
+
+  $effect(() => {
+    ui.rev;
+    call("txns", { q, account, category, limit }).then((r) => (data = r));
+  });
+  $effect(() => {
+    ui.rev;
+    call("list", { kind: "category" }).then((c) => (cats = c.sort((a: any, b: any) => a.name.localeCompare(b.name))));
+    call("list", { kind: "account" }).then((a) => (accounts = a));
+  });
+
+  const catName = (id: string) => cats.find((c) => c.id === id)?.name ?? id;
+  const accName = (id: string) => accounts.find((a) => a.id === id)?.name ?? "";
+
+  async function saveCategory(cat: string) {
+    if (scope === "vendor") await call("move_vendor", { vendor: editing.vendor, category: cat });
+    else await call("set_txn_category", { id: editing.id, category: cat });
+    toast(scope === "vendor" ? t("movedVendor", { vendor: editing.vendor_name, category: catName(cat) }) : t("saved"));
+    editing = null;
+    refresh();
+  }
+
+  async function add(e: Event) {
+    e.preventDefault();
+    const amount = Math.round(parseFloat(draft.amount.replace(/[^0-9.-]/g, "")) * 100);
+    if (!draft.payee || !amount || !draft.account) return toast(t("fillAll"), "error");
+    await call("put", { kind: "txn", value: { date: draft.date, payee: draft.payee, amount: -Math.abs(amount) * (draft.amount.trim().startsWith("+") ? -1 : 1), account: draft.account, memo: draft.memo, external_id: "manual:" + crypto.randomUUID() } });
+    adding = false;
+    draft = { date: today(), payee: "", amount: "", account: draft.account, memo: "" };
+    refresh();
+  }
+
+  async function choose() {
+    const f = await pickFile(".csv,.ofx,.qfx,.qif,.txt");
+    if (!f) return;
+    imp.text = await f.text();
+    imp.name = f.name;
+    imp.account ||= accounts[0]?.id ?? "";
+    importing = true;
+  }
+
+  async function runImport(e: Event) {
+    e.preventDefault();
+    let acc = imp.account;
+    if (!acc) acc = (await call<{ id: string }>("put", { kind: "account", value: { name: imp.name.replace(/\.\w+$/, ""), kind: "checking", currency: ui.currency } })).id;
+    const r = await call<{ added: number; total: number }>("import", { account: acc, text: imp.text, options: { day_first: imp.day_first, negate: imp.negate } });
+    toast(t("imported", { added: r.added, total: r.total }));
+    importing = false;
+    refresh();
+  }
+
+  async function remove(id: string) {
+    await call("delete", { kind: "txn", id });
+    editing = null;
+    refresh();
+  }
+</script>
+
+<svelte:window onkeydown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "f") { e.preventDefault(); search?.focus(); } }} />
+
+<header class="vh">
+  <h1>{t("nav.transactions")}</h1>
+  <input type="search" placeholder={t("search")} bind:value={q} bind:this={search} aria-label={t("search")} />
+  <select bind:value={account} aria-label={t("account")}><option value="">{t("allAccounts")}</option>{#each accounts as a}<option value={a.id}>{a.name}</option>{/each}</select>
+  <select bind:value={category} aria-label={t("category")}><option value="">{t("allCategories")}</option>{#each cats as c}<option value={c.id}>{c.name}</option>{/each}</select>
+  <button class="btn" onclick={choose}><Icon name="import" />{t("import")}</button>
+  <button class="btn primary" onclick={() => { draft.account ||= accounts[0]?.id ?? ""; adding = true; }}><Icon name="plus" />{t("add")}</button>
+</header>
+
+<section class="card flush">
+  {#if data.items.length}
+    <table class="data">
+      <thead><tr><th>{t("date")}</th><th>{t("vendor")}</th><th>{t("category")}</th><th>{t("account")}</th><th class="r">{t("amount")}</th></tr></thead>
+      <tbody>
+        {#each data.items as x (x.id)}
+          <tr onclick={() => { editing = x; scope = "vendor"; }} class="click" tabindex="0" onkeydown={(e) => e.key === "Enter" && (editing = x)}>
+            <td class="nowrap">{day(x.date)}</td>
+            <td><div>{x.vendor_name || x.payee}</div>{#if x.pending}<span class="chip">{t("pending")}</span>{/if}<div class="faint small">{x.payee}</div></td>
+            <td><span class="chip">{catName(x.category_final)}</span></td>
+            <td class="muted">{accName(x.account)}</td>
+            <td class="r num {x.amount > 0 ? 'good' : ''}">{money(x.amount, { cents: true, sign: true })}</td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+    {#if data.total > data.items.length}<div class="more"><button class="btn" onclick={() => (limit += 200)}>{t("showMore", { n: data.total - data.items.length })}</button></div>{/if}
+  {:else}
+    <div class="empty"><p>{t("noTxns")}</p><button class="btn primary" onclick={choose}>{t("importFile")}</button></div>
+  {/if}
+</section>
+
+<Sheet bind:open={() => !!editing, (v) => { if (!v) editing = null; }} title={editing?.vendor_name || ""}>
+  {#if editing}
+    <p class="muted">{editing.payee} · {day(editing.date, "long")} · <strong class="num">{money(editing.amount, { cents: true })}</strong></p>
+    <div class="seg" role="group" aria-label={t("applyTo")}>
+      <button aria-pressed={scope === "vendor"} onclick={() => (scope = "vendor")}>{t("allFromVendor")}</button>
+      <button aria-pressed={scope === "one"} onclick={() => (scope = "one")}>{t("justThisOne")}</button>
+    </div>
+    <div class="catgrid">
+      {#each cats as c}
+        <button class="btn" class:primary={c.id === editing.category_final} onclick={() => saveCategory(c.id)}><span class="dot" style:background={c.color}></span>{c.name}</button>
+      {/each}
+    </div>
+    <footer><button class="btn danger" onclick={() => remove(editing.id)}><Icon name="trash" />{t("delete")}</button><span class="spacer"></span><button class="btn" onclick={() => (editing = null)}>{t("done")}</button></footer>
+  {/if}
+</Sheet>
+
+<Sheet bind:open={adding} title={t("addTxn")}>
+  <form onsubmit={add} class="stack">
+    <label class="field"><span>{t("vendor")}</span><input type="text" bind:value={draft.payee} required /></label>
+    <div class="grid cols-2">
+      <label class="field"><span>{t("amountHint")}</span><input type="text" inputmode="decimal" bind:value={draft.amount} required /></label>
+      <label class="field"><span>{t("date")}</span><input type="date" bind:value={draft.date} required /></label>
+    </div>
+    <label class="field"><span>{t("account")}</span><select bind:value={draft.account} required>{#each accounts as a}<option value={a.id}>{a.name}</option>{/each}</select></label>
+    <label class="field"><span>{t("memo")}</span><input type="text" bind:value={draft.memo} /></label>
+    <footer><button type="button" class="btn" onclick={() => (adding = false)}>{t("cancel")}</button><button class="btn primary">{t("add")}</button></footer>
+  </form>
+</Sheet>
+
+<Sheet bind:open={importing} title={t("importTitle", { name: imp.name })}>
+  <form onsubmit={runImport} class="stack">
+    <label class="field"><span>{t("intoAccount")}</span>
+      <select bind:value={imp.account}><option value="">{t("newAccount")}</option>{#each accounts as a}<option value={a.id}>{a.name}</option>{/each}</select></label>
+    <label class="row"><input type="checkbox" bind:checked={imp.day_first} /> {t("dayFirst")}</label>
+    <label class="row"><input type="checkbox" bind:checked={imp.negate} /> {t("negate")}</label>
+    <p class="faint small">{t("importNote")}</p>
+    <footer><button type="button" class="btn" onclick={() => (importing = false)}>{t("cancel")}</button><button class="btn primary">{t("import")}</button></footer>
+  </form>
+</Sheet>
+
+<style>
+  .flush { padding: 4px 8px; overflow-x: auto; }
+  .click { cursor: default; }
+  .nowrap { white-space: nowrap; }
+  .small { font-size: 11.5px; }
+  .more { text-align: center; padding: 10px; }
+  .catgrid { display: flex; flex-wrap: wrap; gap: 6px; }
+  input[type="search"] { width: 200px; }
+</style>
