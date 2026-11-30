@@ -43,6 +43,8 @@ pub struct Account {
     pub apr: f64,
     /// Minimum monthly payment in minor units (positive).
     pub min_payment: i64,
+    /// Credit cards and loans: day of the month the payment is due (1-31, 0 = unknown).
+    pub due_day: u32,
 }
 
 impl Account {

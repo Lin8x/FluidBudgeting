@@ -82,6 +82,10 @@ pub fn generate(node: u64, now_ms: u64, seed: u64, profile: Profile) -> Ledger {
             balance: -s(r.range(40_000, 260_000)),
             institution: bank.clone(),
             link: bank.clone(),
+            credit_limit: s(750_000),
+            apr: 23.99,
+            min_payment: s(3_500),
+            due_day: 9,
             ..Default::default()
         },
         Account {
@@ -209,6 +213,11 @@ pub fn generate(node: u64, now_ms: u64, seed: u64, profile: Profile) -> Ledger {
         }
         d += 1;
     }
+    // A few recent events so Home has a story to tell: a one-off repair, money moved to
+    // an account that isn't tracked here, and charges that haven't posted yet.
+    push(&card, end - 6, -s(68_450), "MIDAS TIRE & AUTO REPAIR 1182");
+    push(&checking, end - 4, -s(150_000), "ONLINE TRANSFER TO CREDIT UNION XXXX4410");
+    push(&card, end, -s(6_499), "PROTONMAIL PREMIUM");
     let mut by_acc: std::collections::BTreeMap<String, Vec<crate::import::Imported>> = Default::default();
     for (i, (acc, dt, amt, p)) in rows.into_iter().enumerate() {
         by_acc.entry(acc).or_default().push(crate::import::Imported {
@@ -221,6 +230,11 @@ pub fn generate(node: u64, now_ms: u64, seed: u64, profile: Profile) -> Ledger {
     }
     for (acc, rows) in by_acc {
         l.import(now_ms, &acc, &rows);
+    }
+    let recent = date::format(end - 1);
+    for mut t in l.list::<Txn>(TXN).into_iter().filter(|t| t.account == card && t.date >= recent) {
+        t.pending = true;
+        l.put(now_ms, TXN, &t.id.clone(), &t);
     }
     for (cat, amt) in [("groceries", 60_000), ("dining", 35_000), ("coffee", 8_000), ("shopping", 25_000), ("entertainment", 10_000), ("transport", 15_000)] {
         let b = Budget { id: new_id(), category: cat.into(), amount: s(amt), rollover: false, start: String::new() };

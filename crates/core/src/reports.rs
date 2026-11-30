@@ -194,6 +194,11 @@ pub fn daily_spend(l: &Ledger, from: &str, to: &str) -> BTreeMap<String, i64> {
 }
 
 pub fn spending(l: &Ledger, from: &str, to: &str, top: usize) -> Spending {
+    spending_where(l, from, to, top, &|_| true)
+}
+
+/// `spending`, counting only the transactions `keep` accepts (e.g. posted or pending only).
+pub fn spending_where(l: &Ledger, from: &str, to: &str, top: usize, keep: &dyn Fn(&Txn) -> bool) -> Spending {
     let rules = l.rules();
     let cats: HashMap<String, Category> = l.list::<Category>(CATEGORY).into_iter().map(|c| (c.id.clone(), c)).collect();
     let mut s = Spending { from: from.into(), to: to.into(), ..Default::default() };
@@ -204,7 +209,7 @@ pub fn spending(l: &Ledger, from: &str, to: &str, top: usize) -> Spending {
     let randoms = random_ids(l);
     s.random_included = include_random(l);
     for t in l.list::<Txn>(TXN) {
-        if !in_range(&t.date, from, to) || hidden.contains(&t.account) {
+        if !in_range(&t.date, from, to) || hidden.contains(&t.account) || !keep(&t) {
             continue;
         }
         let is_random = randoms.contains(&t.id);

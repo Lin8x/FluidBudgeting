@@ -30,7 +30,7 @@
   const value = (id: string) => nw?.accounts.find((a: any) => a.id === id);
 
   function edit(a?: any) {
-    draft = a ? { ...a, balance: (a.balance / 100).toFixed(2), contribution: ((a.contribution ?? 0) / 100).toFixed(0), credit_limit: a.credit_limit ? (a.credit_limit / 100).toFixed(0) : "", min_payment: a.min_payment ? (a.min_payment / 100).toFixed(0) : "", apr: a.apr || "" } : { name: "", kind: "checking", currency: ui.currency, balance: "", growth_rate: 0, contribution: "0", credit_limit: "", min_payment: "", apr: "", link: "", balance_date: new Date().toISOString().slice(0, 10) };
+    draft = a ? { ...a, balance: (a.balance / 100).toFixed(2), contribution: ((a.contribution ?? 0) / 100).toFixed(0), credit_limit: a.credit_limit ? (a.credit_limit / 100).toFixed(0) : "", min_payment: a.min_payment ? (a.min_payment / 100).toFixed(0) : "", apr: a.apr || "", due_day: a.due_day || "" } : { name: "", kind: "checking", currency: ui.currency, balance: "", growth_rate: 0, contribution: "0", credit_limit: "", min_payment: "", apr: "", due_day: "", link: "", balance_date: new Date().toISOString().slice(0, 10) };
     open = true;
   }
   async function save(e: Event) {
@@ -38,7 +38,7 @@
     const liability = ["credit", "loan", "mortgage"].includes(draft.kind);
     let bal = Math.round(parseFloat(draft.balance || "0") * 100);
     if (liability && bal > 0) bal = -bal;
-    await call("put", { kind: "account", value: { ...draft, balance: bal, contribution: Math.round(parseFloat(draft.contribution || "0") * 100), growth_rate: Number(draft.growth_rate) || 0, credit_limit: Math.round(parseFloat(draft.credit_limit || "0") * 100) || 0, min_payment: Math.round(parseFloat(draft.min_payment || "0") * 100) || 0, apr: Number(draft.apr) || 0, balance_date: draft.source === "simplefin" ? draft.balance_date : new Date().toISOString().slice(0, 10) } });
+    await call("put", { kind: "account", value: { ...draft, balance: bal, contribution: Math.round(parseFloat(draft.contribution || "0") * 100), growth_rate: Number(draft.growth_rate) || 0, credit_limit: Math.round(parseFloat(draft.credit_limit || "0") * 100) || 0, min_payment: Math.round(parseFloat(draft.min_payment || "0") * 100) || 0, apr: Number(draft.apr) || 0, due_day: Math.min(31, Math.max(0, parseInt(draft.due_day || "0", 10) || 0)), balance_date: draft.source === "simplefin" ? draft.balance_date : new Date().toISOString().slice(0, 10) } });
     open = false;
     refresh();
   }
@@ -110,6 +110,7 @@
         {#if draft.kind === "credit"}<label class="field"><span>{t("acct.limit")}</span><input type="text" inputmode="decimal" bind:value={draft.credit_limit} /></label>{/if}
         <label class="field"><span>{t("acct.apr")}</span><input type="number" step="0.01" min="0" max="80" bind:value={draft.apr} placeholder={draft.kind === "credit" ? "22" : draft.kind === "loan" ? "9" : "6.5"} /></label>
         <label class="field"><span>{t("acct.min")}</span><input type="text" inputmode="decimal" bind:value={draft.min_payment} placeholder={t("acct.auto")} /></label>
+        <label class="field"><span>{t("acct.dueDay")}</span><input type="text" inputmode="numeric" bind:value={draft.due_day} /></label>
       </div>
       <p class="faint small">{t("acct.debtHelp")}</p>
     {/if}

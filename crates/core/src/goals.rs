@@ -169,7 +169,7 @@ fn change(now: i64, then: i64) -> Value {
     json!({"now": now, "then": then, "diff": diff, "pct": pct})
 }
 
-fn period(kind: &str, today: &str) -> ((String, String), (String, String), String) {
+pub(crate) fn period(kind: &str, today: &str) -> ((String, String), (String, String), String) {
     let month = date::month_of(today).to_string();
     let day: i64 = today[8..10].parse().unwrap_or(1);
     let first = format!("{month}-01");

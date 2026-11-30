@@ -66,6 +66,7 @@ struct AccountEditor: View {
     @State private var creditLimit: Double = 0
     @State private var apr: Double = 0
     @State private var minPayment: Double = 0
+    @State private var dueDay: Int = 0
 
     static let kinds = ["checking", "savings", "credit", "investment", "retirement", "crypto", "loan", "mortgage", "property", "vehicle", "cash", "other"]
 
@@ -89,6 +90,7 @@ struct AccountEditor: View {
                         }
                         TextField("APR (%)", value: $apr, format: .number).keyboardType(.decimalPad)
                         TextField("Minimum payment", value: $minPayment, format: .currency(code: Fmt.currency)).keyboardType(.decimalPad)
+                        Stepper(dueDay == 0 ? "Payment due day: not set" : "Payment due day: \(dueDay)", value: $dueDay, in: 0...31)
                     } header: { Text("Debt") } footer: { Text("Used for the payoff plan and interest. Leave at zero to use typical rates.") }
                 }
                 SwiftUI.Section("Forecast") {
@@ -130,6 +132,7 @@ struct AccountEditor: View {
         creditLimit = Double(a.credit_limit.int) / 100
         apr = a.apr.double
         minPayment = Double(a.min_payment.int) / 100
+        dueDay = Int(a.due_day.int)
     }
 
     private func save() {
@@ -143,6 +146,7 @@ struct AccountEditor: View {
         v["credit_limit"] = Int64((creditLimit * 100).rounded())
         v["apr"] = apr
         v["min_payment"] = Int64((minPayment * 100).rounded())
+        v["due_day"] = dueDay
         if !synced {
             let liability = ["credit", "loan", "mortgage"].contains(kind)
             let minor = Int64((balance * 100).rounded())

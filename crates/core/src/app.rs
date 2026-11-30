@@ -271,6 +271,8 @@ impl App {
                 "goals" => Some(json!(crate::goals::all(l, &today))),
                 "compare" => Some(crate::goals::compare(l, &today, v.get("period").and_then(|x| x.as_str()).unwrap_or("month"))),
                 "stats" => Some(crate::goals::stats(l, &today)),
+                "brief" => Some(crate::brief::brief(l, &today, v.get("period").and_then(|x| x.as_str()).unwrap_or("month"))),
+                "ask" => Some(crate::ask::ask(l, &today, s(v, "q"))),
                 "pace" => Some(crate::goals::pace(l, &today, v.get("period").and_then(|x| x.as_str()).unwrap_or("month"))),
                 "features" => {
                     Some(json!(crate::FEATURES.iter().map(|(k, label)| json!({"id": k, "label": label, "on": crate::feature(l, k)})).collect::<Vec<_>>()))
