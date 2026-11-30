@@ -7,6 +7,12 @@ say() { printf '\033[1m==> %s\033[0m\n' "$*"; }
 warn() { printf '\033[33mwarning:\033[0m %s\n' "$*" >&2; }
 die() { printf '\033[31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
+# Find tools installed per user (setup.sh, rustup, pnpm, cargo install) even before a new shell picks them up.
+export PNPM_HOME="${PNPM_HOME:-$HOME/.local/share/pnpm}"
+for d in "$HOME/.cargo/bin" "$PNPM_HOME" "$HOME/.local/bin" "$HOME/.volta/bin" "$HOME/.bun/bin"; do
+  case ":$PATH:" in *":$d:"*) ;; *) [ -d "$d" ] && PATH="$d:$PATH" ;; esac
+done
+export PATH
 export VERSION
 VERSION="$(sed -n '/^\[workspace.package\]/,/^\[/ s/^version *= *"\(.*\)"/\1/p' Cargo.toml)"
 export WASM_BINDGEN_VERSION

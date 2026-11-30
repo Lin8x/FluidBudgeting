@@ -13,15 +13,15 @@ node_major="$(node -p 'process.versions.node.split(".")[0]')"
 pnpm_version="$(sed -n 's/.*"packageManager": *"pnpm@\([^"]*\)".*/\1/p' web/package.json)"
 if ! have pnpm; then
   say "pnpm $pnpm_version"
-  if have corepack && corepack enable pnpm 2>/dev/null; then
+  # corepack links next to node; with a system Node (/usr/bin) that needs root, so skip it there.
+  if have corepack && [ -w "$(dirname "$(command -v node)")" ] && corepack enable pnpm 2>/dev/null; then
     :
   else
     # No corepack (Node 25+) or no permission for a global install: use pnpm's per-user installer.
     have curl || die "curl is needed to install pnpm (sudo apt install curl)"
     curl -fsSL https://get.pnpm.io/install.sh | env PNPM_VERSION="$pnpm_version" SHELL="${SHELL:-/bin/bash}" sh -
-    export PNPM_HOME="${PNPM_HOME:-$HOME/.local/share/pnpm}"
     export PATH="$PNPM_HOME:$PATH"
-    warn "pnpm was installed to $PNPM_HOME. Open a new terminal (or run: source ~/.bashrc) so it is on your PATH."
+    say "pnpm installed to $PNPM_HOME (the scripts find it there; new terminals have it on PATH)"
   fi
   have pnpm || die "pnpm install failed. Try: npm install -g pnpm@$pnpm_version"
 fi
