@@ -102,7 +102,8 @@ impl App {
         if pass.chars().count() < 6 {
             return Err("Use at least 6 characters".into());
         }
-        let ledger = if sample { crate::decoy::generate(self.node, now_ms, now_ms, crate::decoy::Profile::Modest) } else { Ledger::with_defaults(self.node, now_ms) };
+        let ledger =
+            if sample { crate::decoy::generate(self.node, now_ms, now_ms, crate::decoy::Profile::Modest) } else { Ledger::with_defaults(self.node, now_ms) };
         let data = serde_json::to_vec(&ledger).map_err(|e| e.to_string())?;
         let (v, u) = Vault::create(pass, &data, self.params);
         self.vault = Some(v);
@@ -242,7 +243,8 @@ impl App {
                     .store
                     .list_json(s(v, "kind"))
                     .into_iter()
-                    .filter(|x| s(v, "kind") != SETTING || !matches!(x["id"].as_str(), Some(id) if id.starts_with('_') || id == "sync_key" || id == "simplefin_access"))
+                    .filter(|x| s(v, "kind") != SETTING
+                        || !matches!(x["id"].as_str(), Some(id) if id.starts_with('_') || id == "sync_key" || id == "simplefin_access"))
                     .collect::<Vec<_>>())),
                 "overview" => Some(overview(l, &today)),
                 "net_worth" => Some(json!(reports::net_worth(l, &today))),
@@ -331,7 +333,7 @@ impl App {
                 if kind == TXN {
                     // Keep the vendor key in step with the payee.
                     if let Some(p) = val.get("payee").and_then(|p| p.as_str()) {
-                        if val.get("vendor").map_or(true, |x| x.as_str() == Some("")) {
+                        if val.get("vendor").is_none_or(|x| x.as_str() == Some("")) {
                             val["vendor"] = json!(crate::categorize::vendor_key(p));
                         }
                     }
@@ -465,7 +467,8 @@ impl App {
                 };
                 match crate::backup::open(&b, v.get("passphrase").and_then(|p| p.as_str())) {
                     Ok(a) => {
-                        let keep: Vec<(String, Value)> = ["_decoy", "_decoy_seed", "decoy_enabled"].iter().filter_map(|k| l.setting(k).map(|x| (k.to_string(), x))).collect();
+                        let keep: Vec<(String, Value)> =
+                            ["_decoy", "_decoy_seed", "decoy_enabled"].iter().filter_map(|k| l.setting(k).map(|x| (k.to_string(), x))).collect();
                         let mut fresh = crate::backup::restore_archive(&a, l.store.node);
                         for (k, x) in keep {
                             fresh.set_setting(now, &k, x);
@@ -557,7 +560,7 @@ fn settings(l: &Ledger) -> Value {
             m.insert(id.clone(), f.value.clone());
         }
     }
-    m.insert("simplefin_connected".into(), json!(l.setting("simplefin_access").map_or(false, |v| !v.is_null())));
+    m.insert("simplefin_connected".into(), json!(l.setting("simplefin_access").is_some_and(|v| !v.is_null())));
     m.insert("currency".into(), json!(l.base_currency()));
     Value::Object(m)
 }

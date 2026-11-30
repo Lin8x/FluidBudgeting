@@ -13,20 +13,46 @@ use crate::model::{Category, Link};
 pub fn vendor_key(payee: &str) -> String {
     let mut s = payee.to_lowercase();
     for p in [
-        "pos debit ", "pos purchase ", "debit card purchase ", "purchase authorized on ", "recurring payment ",
-        "checkcard ", "check card ", "visa direct ", "ach debit ", "ach credit ", "online payment ", "card purchase ",
-        "sq *", "sq*", "tst* ", "tst*", "sp * ", "sp *", "sp*", "pp*", "paypal *", "paypal*", "dd *", "dd*", "pos ",
-        "py *", "in *", "apl*", "ppl*", "bt*", "wpy*", "fs *", "ck*",
+        "pos debit ",
+        "pos purchase ",
+        "debit card purchase ",
+        "purchase authorized on ",
+        "recurring payment ",
+        "checkcard ",
+        "check card ",
+        "visa direct ",
+        "ach debit ",
+        "ach credit ",
+        "online payment ",
+        "card purchase ",
+        "sq *",
+        "sq*",
+        "tst* ",
+        "tst*",
+        "sp * ",
+        "sp *",
+        "sp*",
+        "pp*",
+        "paypal *",
+        "paypal*",
+        "dd *",
+        "dd*",
+        "pos ",
+        "py *",
+        "in *",
+        "apl*",
+        "ppl*",
+        "bt*",
+        "wpy*",
+        "fs *",
+        "ck*",
     ] {
         if let Some(rest) = s.strip_prefix(p) {
             s = rest.to_string();
         }
     }
     // Remove reference numbers, store numbers, dates, URLs, and trailing state codes.
-    let words: Vec<&str> = s
-        .split(|c: char| c.is_whitespace() || c == '*' || c == '#' || c == ',')
-        .filter(|w| !w.is_empty())
-        .collect();
+    let words: Vec<&str> = s.split(|c: char| c.is_whitespace() || c == '*' || c == '#' || c == ',').filter(|w| !w.is_empty()).collect();
     let mut out: Vec<String> = Vec::new();
     for w in words {
         let digits = w.chars().filter(|c| c.is_ascii_digit()).count();
@@ -45,7 +71,7 @@ pub fn vendor_key(payee: &str) -> String {
         }
     }
     // Drop a trailing two-letter US state / country code.
-    if out.len() > 1 && out.last().map_or(false, |w| w.len() == 2 && STATES.contains(&w.as_str())) {
+    if out.len() > 1 && out.last().is_some_and(|w| w.len() == 2 && STATES.contains(&w.as_str())) {
         out.pop();
     }
     let key = out.join(" ");
@@ -55,7 +81,11 @@ pub fn vendor_key(payee: &str) -> String {
             return brand.to_string();
         }
     }
-    if key.is_empty() { payee.trim().to_lowercase() } else { key }
+    if key.is_empty() {
+        payee.trim().to_lowercase()
+    } else {
+        key
+    }
 }
 
 /// Category from the built-in dictionary, if the vendor is known.
@@ -66,10 +96,7 @@ pub fn builtin_category(vendor: &str) -> Option<&'static str> {
 /// Whole-word containment, so "irs" doesn't match "first" and "tax" doesn't match "taxi".
 fn has_words(hay: &str, needle: &str) -> bool {
     let needle = needle.trim();
-    hay == needle
-        || hay.starts_with(&format!("{needle} "))
-        || hay.ends_with(&format!(" {needle}"))
-        || hay.contains(&format!(" {needle} "))
+    hay == needle || hay.starts_with(&format!("{needle} ")) || hay.ends_with(&format!(" {needle}")) || hay.contains(&format!(" {needle} "))
 }
 
 /// Title-case a vendor key for display.
@@ -88,9 +115,9 @@ pub fn display_name(vendor: &str) -> String {
 }
 
 const STATES: &[&str] = &[
-    "al", "ak", "az", "ar", "ca", "co", "ct", "de", "fl", "ga", "hi", "id", "il", "in", "ia", "ks", "ky", "la", "me", "md",
-    "ma", "mi", "mn", "ms", "mo", "mt", "ne", "nv", "nh", "nj", "nm", "ny", "nc", "nd", "oh", "ok", "or", "pa", "ri", "sc",
-    "sd", "tn", "tx", "ut", "vt", "va", "wa", "wv", "wi", "wy", "dc", "us", "uk", "gb",
+    "al", "ak", "az", "ar", "ca", "co", "ct", "de", "fl", "ga", "hi", "id", "il", "in", "ia", "ks", "ky", "la", "me", "md", "ma", "mi", "mn", "ms", "mo", "mt",
+    "ne", "nv", "nh", "nj", "nm", "ny", "nc", "nd", "oh", "ok", "or", "pa", "ri", "sc", "sd", "tn", "tx", "ut", "vt", "va", "wa", "wv", "wi", "wy", "dc", "us",
+    "uk", "gb",
 ];
 
 /// (substring to match, canonical vendor key, category id)

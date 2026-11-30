@@ -102,10 +102,10 @@ pub fn spending(l: &Ledger, from: &str, to: &str, top: usize) -> Spending {
         }
         let cid = l.category_of(&t, &rules);
         let c = cats.get(&cid);
-        if c.map_or(false, |c| c.excluded) {
+        if c.is_some_and(|c| c.excluded) {
             continue;
         }
-        if c.map_or(false, |c| c.income) {
+        if c.is_some_and(|c| c.income) {
             s.income += t.amount;
             continue;
         }
@@ -139,7 +139,7 @@ pub fn spending(l: &Ledger, from: &str, to: &str, top: usize) -> Spending {
     s.by_vendor = by_vendor.into_values().filter(|b| b.amount > 0).collect();
     s.by_vendor.sort_by(|a, b| b.amount.cmp(&a.amount));
     s.by_vendor.truncate(top.max(10));
-    outflows.sort_by(|a, b| a.txn.amount.cmp(&b.txn.amount));
+    outflows.sort_by_key(|a| a.txn.amount);
     outflows.truncate(top);
     s.biggest = outflows;
     s
@@ -192,7 +192,13 @@ pub fn budgets(l: &Ledger, month: &str, today: &str) -> Vec<BudgetStatus> {
     let spent: HashMap<&str, i64> = s.by_category.iter().map(|b| (b.id.as_str(), b.amount)).collect();
     let cats: HashMap<String, Category> = l.list::<Category>(CATEGORY).into_iter().map(|c| (c.id.clone(), c)).collect();
     let dim = (date::parse(&last).unwrap() - date::parse(&first).unwrap() + 1) as f64;
-    let elapsed = if today >= last.as_str() { dim } else if today < first.as_str() { 0.0 } else { (date::parse(today).unwrap() - date::parse(&first).unwrap() + 1) as f64 };
+    let elapsed = if today >= last.as_str() {
+        dim
+    } else if today < first.as_str() {
+        0.0
+    } else {
+        (date::parse(today).unwrap() - date::parse(&first).unwrap() + 1) as f64
+    };
     let mut out: Vec<BudgetStatus> = l
         .list::<Budget>(BUDGET)
         .into_iter()
@@ -452,7 +458,12 @@ mod tests {
     #[test]
     fn forecast_grows_investments() {
         let mut l = Ledger::new(1);
-        l.put(1, ACCOUNT, "inv", &Account { id: "inv".into(), kind: "investment".into(), balance: 1_000_000, growth_rate: 7.0, contribution: 50_000, ..Default::default() });
+        l.put(
+            1,
+            ACCOUNT,
+            "inv",
+            &Account { id: "inv".into(), kind: "investment".into(), balance: 1_000_000, growth_rate: 7.0, contribution: 50_000, ..Default::default() },
+        );
         let f = forecast(&l, "2026-11-30", 10);
         let p10 = &f.points[10];
         assert!(p10.low < p10.expected && p10.expected < p10.high);

@@ -196,7 +196,11 @@ pub fn apply(l: &mut Ledger, now_ms: u64, body: &str) -> Result<SyncResult, Stri
                 let qty: f64 = sh.shares.parse().unwrap_or(0.0);
                 let mv = crate::import::parse_amount(&sh.market_value).unwrap_or(0);
                 let price = if qty != 0.0 { mv as f64 / 100.0 / qty } else { 0.0 };
-                let hid = current.iter().find(|h| (!sh.symbol.is_empty() && h.symbol == sh.symbol) || (sh.symbol.is_empty() && h.name == sh.description)).map(|h| h.id.clone()).unwrap_or_else(new_id);
+                let hid = current
+                    .iter()
+                    .find(|h| (!sh.symbol.is_empty() && h.symbol == sh.symbol) || (sh.symbol.is_empty() && h.name == sh.description))
+                    .map(|h| h.id.clone())
+                    .unwrap_or_else(new_id);
                 let h = Holding {
                     id: hid.clone(),
                     account: id.clone(),

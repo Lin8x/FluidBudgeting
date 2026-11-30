@@ -130,11 +130,7 @@ pub fn backup_prune(names: Vec<String>, retention_json: String) -> Vec<String> {
 /// Whether the daily (or weekly) update check is due, with per-install jitter.
 #[uniffi::export]
 pub fn update_due(interval: String, last_check_ms: u64, install_id: u64, now_ms: u64) -> bool {
-    let p = schedule::UpdatePrefs {
-        interval: serde_json::from_value(serde_json::json!(interval)).unwrap_or_default(),
-        last_check_ms,
-        ..Default::default()
-    };
+    let p = schedule::UpdatePrefs { interval: serde_json::from_value(serde_json::json!(interval)).unwrap_or_default(), last_check_ms, ..Default::default() };
     schedule::update_due(&p, install_id, now_ms)
 }
 

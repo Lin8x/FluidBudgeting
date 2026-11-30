@@ -96,7 +96,7 @@ pub fn parse_date(s: &str, day_first: bool) -> Option<String> {
     if s.len() >= 8 && s[..8].chars().all(|c| c.is_ascii_digit()) {
         return Some(format!("{}-{}-{}", &s[0..4], &s[4..6], &s[6..8]));
     }
-    let parts: Vec<&str> = s.split(|c| c == '/' || c == '-' || c == '.' || c == ' ' || c == '\'').filter(|p| !p.is_empty()).collect();
+    let parts: Vec<&str> = s.split(['/', '-', '.', ' ', '\'']).filter(|p| !p.is_empty()).collect();
     if parts.len() < 3 {
         return None;
     }
@@ -155,12 +155,10 @@ pub fn csv_rows(text: &str) -> Vec<Vec<String>> {
 pub fn parse_csv(text: &str, opts: &ImportOptions) -> Result<Vec<Imported>, String> {
     let rows = csv_rows(text);
     // Some banks put a few lines of preamble before the header.
-    let hi = rows
-        .iter()
-        .position(|r| r.iter().any(|c| c.to_lowercase().contains("date")))
-        .ok_or("Couldn't find a header row with a date column")?;
+    let hi = rows.iter().position(|r| r.iter().any(|c| c.to_lowercase().contains("date"))).ok_or("Couldn't find a header row with a date column")?;
     let header: Vec<String> = rows[hi].iter().map(|h| h.trim().to_lowercase()).collect();
-    let find = |names: &[&str]| header.iter().position(|h| names.iter().any(|n| h == n)).or_else(|| header.iter().position(|h| names.iter().any(|n| h.contains(n))));
+    let find =
+        |names: &[&str]| header.iter().position(|h| names.iter().any(|n| h == n)).or_else(|| header.iter().position(|h| names.iter().any(|n| h.contains(n))));
     let date = find(&["date", "posted date", "transaction date", "posting date", "booking date"]).ok_or("No date column")?;
     let amount = find(&["amount", "amount (usd)", "transaction amount", "value"]);
     let debit = find(&["debit", "withdrawal", "withdrawals", "money out", "paid out"]);
@@ -255,7 +253,8 @@ mod tests {
 
     #[test]
     fn csv_with_debit_credit_and_preamble() {
-        let csv = "Account: ****1234\n\nTransaction Date,Description,Debit,Credit\n11/02/2026,\"STARBUCKS, #12\",4.50,\n11/03/2026,PAYROLL ACME,,\"2,500.00\"\n";
+        let csv =
+            "Account: ****1234\n\nTransaction Date,Description,Debit,Credit\n11/02/2026,\"STARBUCKS, #12\",4.50,\n11/03/2026,PAYROLL ACME,,\"2,500.00\"\n";
         let r = parse_any(csv, &ImportOptions::default()).unwrap();
         assert_eq!(r.len(), 2);
         assert_eq!(r[0].amount, -450);

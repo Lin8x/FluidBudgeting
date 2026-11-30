@@ -1,0 +1,8 @@
+#!/bin/sh
+# Conventional Commits (https://www.conventionalcommits.org): git-cliff builds the changelog from them.
+msg="$(head -n1 "$1")"
+echo "$msg" | grep -qE '^(Merge|Revert|fixup!|squash!)' && exit 0
+echo "$msg" | grep -qE '^(feat|fix|perf|refactor|docs|test|build|ci|chore|style|revert|security)(\([a-z0-9,/-]+\))?!?: .+' && exit 0
+echo "Commit message should look like 'feat(web): add budget alerts' or 'fix: ...'" >&2
+echo "Types: feat fix perf refactor docs test build ci chore style revert security" >&2
+exit 1

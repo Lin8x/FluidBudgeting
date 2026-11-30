@@ -22,12 +22,13 @@ Builds:
     sudo:
       - apt-get update
       - apt-get install -y nodejs npm
+      - npm install -g pnpm@10
     init: cd ../../../../../.. && scripts/setup.sh --android --no-hooks
     output: build/outputs/apk/universal/release/app-universal-release-unsigned.apk
     srclibs:
       - rustup@1.28.2
-    prebuild: cd ../../../../../.. && npm --prefix web ci
-    build: cd ../../../../../.. && npm --prefix web run build && npx --prefix web tauri android build --apk
+    prebuild: cd ../../../../../.. && pnpm --dir web install --frozen-lockfile
+    build: cd ../../../../../.. && pnpm --dir web run build && npx --prefix web tauri android build --apk
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9.]+$

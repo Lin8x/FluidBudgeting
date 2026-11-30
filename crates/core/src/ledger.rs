@@ -75,7 +75,12 @@ impl Ledger {
         m.remove("id");
         // Store only non-default fields for new entities to keep sync small.
         if self.store.get(kind, id).is_none() {
-            m.retain(|_, v| !matches!(v, Value::Null | Value::Bool(false)) && v != &Value::String(String::new()) && v != &serde_json::json!(0) && v != &serde_json::json!(0.0));
+            m.retain(|_, v| {
+                !matches!(v, Value::Null | Value::Bool(false))
+                    && v != &Value::String(String::new())
+                    && v != &serde_json::json!(0)
+                    && v != &serde_json::json!(0.0)
+            });
             if m.is_empty() {
                 m.insert("_".into(), Value::Bool(true));
             }
@@ -120,7 +125,11 @@ impl Ledger {
             // Money in from a shop is a refund, still that shop's category.
             return c.into();
         }
-        if t.amount > 0 { "income".into() } else { "other".into() }
+        if t.amount > 0 {
+            "income".into()
+        } else {
+            "other".into()
+        }
     }
 
     /// Move a vendor to a category. Every transaction from that vendor follows, past and
@@ -132,8 +141,7 @@ impl Ledger {
 
     /// Import rows into an account, skipping ones already present. Returns how many were new.
     pub fn import(&mut self, now_ms: u64, account: &str, rows: &[Imported]) -> usize {
-        let existing: std::collections::HashSet<String> =
-            self.list::<Txn>(TXN).into_iter().filter(|t| t.account == account).map(|t| t.external_id).collect();
+        let existing: std::collections::HashSet<String> = self.list::<Txn>(TXN).into_iter().filter(|t| t.account == account).map(|t| t.external_id).collect();
         let mut n = 0;
         for r in rows {
             if existing.contains(&r.external_id) {
@@ -193,11 +201,7 @@ impl Ledger {
         if currency.is_empty() || currency == base {
             return 1.0;
         }
-        self.store
-            .get(RATE, currency)
-            .and_then(|e| e.fields.get("value"))
-            .and_then(|v| v.value.as_f64())
-            .unwrap_or(1.0)
+        self.store.get(RATE, currency).and_then(|e| e.fields.get("value")).and_then(|v| v.value.as_f64()).unwrap_or(1.0)
     }
 
     pub fn base_currency(&self) -> String {

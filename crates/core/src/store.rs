@@ -17,8 +17,16 @@ use std::collections::BTreeMap;
 #[serde(tag = "t", rename_all = "snake_case")]
 pub enum Action {
     /// Set one field. `base` is the HLC of the value the author saw when editing.
-    Set { field: String, value: Value, #[serde(default)] base: Option<Hlc> },
-    Delete { #[serde(default)] base: Option<Hlc> },
+    Set {
+        field: String,
+        value: Value,
+        #[serde(default)]
+        base: Option<Hlc>,
+    },
+    Delete {
+        #[serde(default)]
+        base: Option<Hlc>,
+    },
     Restore,
 }
 
@@ -99,7 +107,7 @@ pub struct Store {
 
 /// Concurrent if the later edit was made without having seen the earlier one.
 fn concurrent(earlier: Hlc, later_base: Option<Hlc>) -> bool {
-    later_base.map_or(true, |b| b < earlier)
+    later_base.is_none_or(|b| b < earlier)
 }
 
 impl Store {
@@ -188,21 +196,28 @@ impl Store {
             Action::Set { field, value, base } => {
                 // Edit racing a delete: keep the edit and surface it.
                 if let Some(d) = ent.deleted {
-                    if !ent.is_live() && ent.deleted_base.map_or(true, |b| b < op.hlc) {
+                    if !ent.is_live() && ent.deleted_base.is_none_or(|b| b < op.hlc) {
                         let cid = format!("{}:{}:del:{}.{}.{:x}", op.kind, op.entity, d.ms, d.c, d.n);
-                        self.conflicts.insert(cid.clone(), Conflict {
-                            id: cid,
-                            kind: op.kind.clone(),
-                            entity: op.entity.clone(),
-                            field: None,
-                            kept: Value::String("deleted".into()),
-                            other: ent.to_json(&op.entity).as_object().map(|m| {
-                                let mut m = m.clone();
-                                m.insert(field.clone(), value.clone());
-                                Value::Object(m)
-                            }).unwrap_or(Value::Null),
-                            other_hlc: op.hlc,
-                        });
+                        self.conflicts.insert(
+                            cid.clone(),
+                            Conflict {
+                                id: cid,
+                                kind: op.kind.clone(),
+                                entity: op.entity.clone(),
+                                field: None,
+                                kept: Value::String("deleted".into()),
+                                other: ent
+                                    .to_json(&op.entity)
+                                    .as_object()
+                                    .map(|m| {
+                                        let mut m = m.clone();
+                                        m.insert(field.clone(), value.clone());
+                                        Value::Object(m)
+                                    })
+                                    .unwrap_or(Value::Null),
+                                other_hlc: op.hlc,
+                            },
+                        );
                     }
                 }
                 let incoming = FieldVal { value: value.clone(), hlc: op.hlc, base: *base };
@@ -230,29 +245,32 @@ impl Store {
                 }
             }
             Action::Delete { base } => {
-                if ent.deleted.map_or(true, |d| op.hlc > d) {
+                if ent.deleted.is_none_or(|d| op.hlc > d) {
                     ent.deleted = Some(op.hlc);
                     ent.deleted_base = *base;
                     // Edits this delete never saw are kept as a conflict.
-                    let unseen = ent.fields.values().filter(|f| base.map_or(true, |b| b < f.hlc)).max_by_key(|f| f.hlc);
-                    if let (Some(f), true) = (unseen, ent.restored.map_or(true, |r| r < op.hlc)) {
+                    let unseen = ent.fields.values().filter(|f| base.is_none_or(|b| b < f.hlc)).max_by_key(|f| f.hlc);
+                    if let (Some(f), true) = (unseen, ent.restored.is_none_or(|r| r < op.hlc)) {
                         let d = op.hlc;
                         let cid = format!("{}:{}:del:{}.{}.{:x}", op.kind, op.entity, d.ms, d.c, d.n);
                         let other_hlc = f.hlc;
-                        self.conflicts.insert(cid.clone(), Conflict {
-                            id: cid,
-                            kind: op.kind.clone(),
-                            entity: op.entity.clone(),
-                            field: None,
-                            kept: Value::String("deleted".into()),
-                            other: ent.to_json(&op.entity),
-                            other_hlc,
-                        });
+                        self.conflicts.insert(
+                            cid.clone(),
+                            Conflict {
+                                id: cid,
+                                kind: op.kind.clone(),
+                                entity: op.entity.clone(),
+                                field: None,
+                                kept: Value::String("deleted".into()),
+                                other: ent.to_json(&op.entity),
+                                other_hlc,
+                            },
+                        );
                     }
                 }
             }
             Action::Restore => {
-                if ent.restored.map_or(true, |r| op.hlc > r) {
+                if ent.restored.is_none_or(|r| op.hlc > r) {
                     ent.restored = Some(op.hlc);
                 }
             }
@@ -295,7 +313,13 @@ impl Store {
                     });
                 }
                 if let Some(d) = e.deleted {
-                    ops.push(Op { id: format!("s-{kind}-{id}-del"), hlc: d, kind: kind.clone(), entity: id.clone(), action: Action::Delete { base: e.deleted_base } });
+                    ops.push(Op {
+                        id: format!("s-{kind}-{id}-del"),
+                        hlc: d,
+                        kind: kind.clone(),
+                        entity: id.clone(),
+                        action: Action::Delete { base: e.deleted_base },
+                    });
                 }
                 if let Some(r) = e.restored {
                     ops.push(Op { id: format!("s-{kind}-{id}-res"), hlc: r, kind: kind.clone(), entity: id.clone(), action: Action::Restore });
@@ -308,7 +332,7 @@ impl Store {
     /// Drop tombstoned entities older than `before_ms` once every device has synced past them.
     pub fn purge_tombstones(&mut self, before_ms: u64) {
         for m in self.entities.values_mut() {
-            m.retain(|_, e| e.is_live() || e.deleted.map_or(true, |d| d.ms >= before_ms));
+            m.retain(|_, e| e.is_live() || e.deleted.is_none_or(|d| d.ms >= before_ms));
         }
     }
 }

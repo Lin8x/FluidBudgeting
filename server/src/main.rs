@@ -148,7 +148,10 @@ fn device(s: &S, h: &HeaderMap) -> Result<String, (StatusCode, String)> {
         return Err(bad(StatusCode::UNAUTHORIZED, "Missing device token"));
     }
     let db = s.db.lock().unwrap();
-    let id: Option<String> = db.query_row("SELECT id FROM devices WHERE token_hash = ?1", params![hash(t)], |r| r.get(0)).optional().map_err(|e| bad(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()))?;
+    let id: Option<String> = db
+        .query_row("SELECT id FROM devices WHERE token_hash = ?1", params![hash(t)], |r| r.get(0))
+        .optional()
+        .map_err(|e| bad(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()))?;
     let id = id.ok_or_else(|| bad(StatusCode::UNAUTHORIZED, "Unknown or revoked device"))?;
     let _ = db.execute("UPDATE devices SET last_seen = ?1 WHERE id = ?2", params![now_ms(), id]);
     Ok(id)
@@ -209,7 +212,8 @@ async fn register(State(s): State<S>, ConnectInfo(addr): ConnectInfo<SocketAddr>
     let t = token();
     let id = token()[..16].to_string();
     let name: String = b.name.chars().take(60).collect();
-    db.execute("INSERT INTO devices (id, name, token_hash, created, last_seen) VALUES (?1, ?2, ?3, ?4, ?4)", params![id, name, hash(&t), now_ms()]).map_err(db_err)?;
+    db.execute("INSERT INTO devices (id, name, token_hash, created, last_seen) VALUES (?1, ?2, ?3, ?4, ?4)", params![id, name, hash(&t), now_ms()])
+        .map_err(db_err)?;
     tracing::info!(device = %id, "device registered");
     Ok(Json(json!({"id": id, "token": t})).into_response())
 }
@@ -219,7 +223,9 @@ async fn list_devices(State(s): State<S>, h: HeaderMap) -> ApiResult {
     let db = s.db.lock().unwrap();
     let mut st = db.prepare("SELECT id, name, created, last_seen FROM devices ORDER BY created").map_err(db_err)?;
     let rows: Vec<Value> = st
-        .query_map([], |r| Ok(json!({"id": r.get::<_, String>(0)?, "name": r.get::<_, String>(1)?, "created": r.get::<_, i64>(2)?, "last_seen": r.get::<_, i64>(3)?})))
+        .query_map([], |r| {
+            Ok(json!({"id": r.get::<_, String>(0)?, "name": r.get::<_, String>(1)?, "created": r.get::<_, i64>(2)?, "last_seen": r.get::<_, i64>(3)?}))
+        })
         .map_err(db_err)?
         .flatten()
         .map(|mut v| {
@@ -263,7 +269,9 @@ async fn push(State(s): State<S>, h: HeaderMap, Json(p): Json<Push>) -> ApiResul
         if b.id.len() > 200 || b.data.len() > 16 * 1024 * 1024 {
             return Err(bad(StatusCode::PAYLOAD_TOO_LARGE, "Batch too large"));
         }
-        n += tx.execute("INSERT OR IGNORE INTO batches (id, device, data, received) VALUES (?1, ?2, ?3, ?4)", params![b.id, dev, b.data, now_ms()]).map_err(db_err)?;
+        n += tx
+            .execute("INSERT OR IGNORE INTO batches (id, device, data, received) VALUES (?1, ?2, ?3, ?4)", params![b.id, dev, b.data, now_ms()])
+            .map_err(db_err)?;
     }
     tx.commit().map_err(db_err)?;
     let cursor: i64 = db.query_row("SELECT COALESCE(MAX(seq), 0) FROM batches", [], |r| r.get(0)).map_err(db_err)?;
@@ -282,13 +290,17 @@ async fn pull(State(s): State<S>, h: HeaderMap, Query(q): Query<PullQ>) -> ApiRe
     rate_limit(&s, &format!("pull:{dev}"), 5.0, 60.0)?;
     let db = s.db.lock().unwrap();
     let mut st = db.prepare("SELECT seq, id, data FROM batches WHERE seq > ?1 AND device != ?2 ORDER BY seq LIMIT 201").map_err(db_err)?;
-    let mut rows: Vec<(i64, String, String)> = st.query_map(params![q.after, dev], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).map_err(db_err)?.flatten().collect();
+    let mut rows: Vec<(i64, String, String)> =
+        st.query_map(params![q.after, dev], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).map_err(db_err)?.flatten().collect();
     let more = rows.len() > 200;
     rows.truncate(200);
     let max: i64 = db.query_row("SELECT COALESCE(MAX(seq), 0) FROM batches", [], |r| r.get(0)).map_err(db_err)?;
     let cursor = if more { rows.last().map(|r| r.0).unwrap_or(q.after) } else { max.max(q.after) };
     s.metrics.lock().unwrap().pulled += rows.len() as u64;
-    Ok(Json(json!({"cursor": cursor, "more": more, "batches": rows.iter().map(|(seq, id, data)| json!({"seq": seq, "id": id, "data": data})).collect::<Vec<_>>()})).into_response())
+    Ok(Json(
+        json!({"cursor": cursor, "more": more, "batches": rows.iter().map(|(seq, id, data)| json!({"seq": seq, "id": id, "data": data})).collect::<Vec<_>>()}),
+    )
+    .into_response())
 }
 
 // ---------- relay for browsers ----------
@@ -318,7 +330,12 @@ async fn relay(State(s): State<S>, h: HeaderMap, Json(r): Json<RelayReq>) -> Api
         return Err(bad(StatusCode::FORBIDDEN, "That host isn't on the relay allow-list"));
     }
     let method = reqwest::Method::from_bytes(r.method.as_deref().unwrap_or("GET").as_bytes()).map_err(|_| bad(StatusCode::BAD_REQUEST, "bad method"))?;
-    let client = reqwest::Client::builder().https_only(true).timeout(Duration::from_secs(60)).user_agent(concat!("FluidBudgeting-server/", env!("CARGO_PKG_VERSION"))).build().unwrap();
+    let client = reqwest::Client::builder()
+        .https_only(true)
+        .timeout(Duration::from_secs(60))
+        .user_agent(concat!("FluidBudgeting-server/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .unwrap();
     let mut req = client.request(method, &r.url);
     for (k, v) in r.headers.unwrap_or_default() {
         if ["authorization", "content-type", "content-length", "accept"].contains(&k.to_lowercase().as_str()) {
@@ -356,7 +373,11 @@ async fn backup_put(State(s): State<S>, h: HeaderMap, Path((remote, path)): Path
         return Err(bad(StatusCode::BAD_REQUEST, "Bad path"));
     }
     let mut c = rclone(&s)?;
-    let mut child = c.args(["rcat", &format!("{remote}:{path}")]).stdin(std::process::Stdio::piped()).spawn().map_err(|e| bad(StatusCode::INTERNAL_SERVER_ERROR, &format!("rclone: {e}")))?;
+    let mut child = c
+        .args(["rcat", &format!("{remote}:{path}")])
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+        .map_err(|e| bad(StatusCode::INTERNAL_SERVER_ERROR, &format!("rclone: {e}")))?;
     {
         use tokio::io::AsyncWriteExt;
         let mut stdin = child.stdin.take().unwrap();
@@ -380,7 +401,8 @@ async fn backup_list(State(s): State<S>, h: HeaderMap, Path(remote): Path<String
     if !safe(&remote) || (!q.prefix.is_empty() && !safe(&q.prefix)) {
         return Err(bad(StatusCode::BAD_REQUEST, "Bad path"));
     }
-    let out = rclone(&s)?.args(["lsf", &format!("{remote}:{}", q.prefix)]).output().await.map_err(|e| bad(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()))?;
+    let out =
+        rclone(&s)?.args(["lsf", &format!("{remote}:{}", q.prefix)]).output().await.map_err(|e| bad(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()))?;
     let names: Vec<String> = String::from_utf8_lossy(&out.stdout).lines().filter(|l| l.ends_with(".fbbackup")).map(String::from).collect();
     Ok(Json(names).into_response())
 }
@@ -443,7 +465,11 @@ async fn server_backup(s: &S) -> Result<String, String> {
         .await
         .map_err(|e| e.to_string())?;
     let _ = std::fs::remove_file(&tmp);
-    if st.success() { Ok(name) } else { Err("rclone copy failed".into()) }
+    if st.success() {
+        Ok(name)
+    } else {
+        Err("rclone copy failed".into())
+    }
 }
 
 // ---------- server updates ----------
@@ -492,9 +518,18 @@ fn router(s: S) -> Router {
     api.fallback_service(static_files)
         .layer(tower_http::limit::RequestBodyLimitLayer::new(64 * 1024 * 1024))
         .layer(tower_http::compression::CompressionLayer::new())
-        .layer(tower_http::set_header::SetResponseHeaderLayer::overriding(axum::http::header::X_CONTENT_TYPE_OPTIONS, axum::http::HeaderValue::from_static("nosniff")))
-        .layer(tower_http::set_header::SetResponseHeaderLayer::overriding(axum::http::header::REFERRER_POLICY, axum::http::HeaderValue::from_static("no-referrer")))
-        .layer(tower_http::set_header::SetResponseHeaderLayer::if_not_present(axum::http::header::X_FRAME_OPTIONS, axum::http::HeaderValue::from_static("DENY")))
+        .layer(tower_http::set_header::SetResponseHeaderLayer::overriding(
+            axum::http::header::X_CONTENT_TYPE_OPTIONS,
+            axum::http::HeaderValue::from_static("nosniff"),
+        ))
+        .layer(tower_http::set_header::SetResponseHeaderLayer::overriding(
+            axum::http::header::REFERRER_POLICY,
+            axum::http::HeaderValue::from_static("no-referrer"),
+        ))
+        .layer(tower_http::set_header::SetResponseHeaderLayer::if_not_present(
+            axum::http::header::X_FRAME_OPTIONS,
+            axum::http::HeaderValue::from_static("DENY"),
+        ))
         .layer(axum::middleware::from_fn(cors))
 }
 

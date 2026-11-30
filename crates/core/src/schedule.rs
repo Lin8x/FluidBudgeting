@@ -52,7 +52,7 @@ pub fn next_update_check(p: &UpdatePrefs, install_id: u64) -> Option<u64> {
 }
 
 pub fn update_due(p: &UpdatePrefs, install_id: u64, now_ms: u64) -> bool {
-    next_update_check(p, install_id).map_or(false, |t| now_ms >= t)
+    next_update_check(p, install_id).is_some_and(|t| now_ms >= t)
 }
 
 /// Compare dotted versions (`1.2.10` > `1.2.9`; `1.3.0-beta.1` < `1.3.0`).
@@ -81,15 +81,35 @@ pub fn newer(candidate: &str, current: &str) -> bool {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "every", rename_all = "lowercase")]
 pub enum BackupSchedule {
-    Minutes { n: u64 },
-    Hours { n: u64 },
+    Minutes {
+        n: u64,
+    },
+    Hours {
+        n: u64,
+    },
     /// Every N days at `hour:minute` (UTC offset applied by the caller).
-    Days { n: u64, hour: u32, minute: u32 },
+    Days {
+        n: u64,
+        hour: u32,
+        minute: u32,
+    },
     /// Weekly on `weekday` (0 = Monday).
-    Weeks { n: u64, weekday: u32, hour: u32, minute: u32 },
-    Months { n: u32, day: u32, hour: u32, minute: u32 },
+    Weeks {
+        n: u64,
+        weekday: u32,
+        hour: u32,
+        minute: u32,
+    },
+    Months {
+        n: u32,
+        day: u32,
+        hour: u32,
+        minute: u32,
+    },
     /// Five-field cron: minute hour day-of-month month day-of-week (0 = Sunday).
-    Cron { expr: String },
+    Cron {
+        expr: String,
+    },
 }
 
 fn at(day: i64, h: u32, m: u32) -> u64 {
@@ -188,7 +208,8 @@ pub fn cron_next(expr: &str, after_ms: u64) -> Option<u64> {
     if f.len() != 5 {
         return None;
     }
-    let (mi, ho, dm, mo, dw) = (cron_field(f[0], 0, 59)?, cron_field(f[1], 0, 23)?, cron_field(f[2], 1, 31)?, cron_field(f[3], 1, 12)?, cron_field(f[4], 0, 7)?);
+    let (mi, ho, dm, mo, dw) =
+        (cron_field(f[0], 0, 59)?, cron_field(f[1], 0, 23)?, cron_field(f[2], 1, 31)?, cron_field(f[3], 1, 12)?, cron_field(f[4], 0, 7)?);
     let dom_any = f[2] == "*";
     let dow_any = f[4] == "*";
     let mut day = (after_ms / DAY) as i64;

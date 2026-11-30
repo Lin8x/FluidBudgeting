@@ -9,9 +9,21 @@ use crate::model::*;
 use serde_json::Value;
 
 pub const CRYPTO: &[(&str, &str)] = &[
-    ("BTC", "bitcoin"), ("ETH", "ethereum"), ("SOL", "solana"), ("ADA", "cardano"), ("XRP", "ripple"),
-    ("DOGE", "dogecoin"), ("LTC", "litecoin"), ("DOT", "polkadot"), ("AVAX", "avalanche-2"), ("LINK", "chainlink"),
-    ("USDC", "usd-coin"), ("USDT", "tether"), ("MATIC", "matic-network"), ("XLM", "stellar"), ("ATOM", "cosmos"),
+    ("BTC", "bitcoin"),
+    ("ETH", "ethereum"),
+    ("SOL", "solana"),
+    ("ADA", "cardano"),
+    ("XRP", "ripple"),
+    ("DOGE", "dogecoin"),
+    ("LTC", "litecoin"),
+    ("DOT", "polkadot"),
+    ("AVAX", "avalanche-2"),
+    ("LINK", "chainlink"),
+    ("USDC", "usd-coin"),
+    ("USDT", "tether"),
+    ("MATIC", "matic-network"),
+    ("XLM", "stellar"),
+    ("ATOM", "cosmos"),
 ];
 
 #[derive(Debug, PartialEq, serde::Serialize)]
@@ -42,13 +54,17 @@ pub fn symbols(l: &Ledger) -> Vec<(String, String)> {
 pub fn requests(l: &Ledger) -> Vec<QuoteRequest> {
     let syms = symbols(l);
     let mut out = Vec::new();
-    let crypto: Vec<&str> = syms.iter().filter(|(s, c)| c == "crypto" || (crypto_id(s).is_some() && c != "stock" && c != "etf")).filter_map(|(s, _)| crypto_id(s)).collect();
+    let crypto: Vec<&str> =
+        syms.iter().filter(|(s, c)| c == "crypto" || (crypto_id(s).is_some() && c != "stock" && c != "etf")).filter_map(|(s, _)| crypto_id(s)).collect();
     if !crypto.is_empty() {
-        out.push(QuoteRequest { url: format!("https://api.coingecko.com/api/v3/simple/price?ids={}&vs_currencies=usd", crypto.join(",")), provider: "coingecko".into() });
+        out.push(QuoteRequest {
+            url: format!("https://api.coingecko.com/api/v3/simple/price?ids={}&vs_currencies=usd", crypto.join(",")),
+            provider: "coingecko".into(),
+        });
     }
     let stocks: Vec<String> = syms
         .iter()
-        .filter(|(s, c)| c != "crypto" && crypto_id(s).map_or(true, |_| c == "stock" || c == "etf"))
+        .filter(|(s, c)| c != "crypto" && crypto_id(s).is_none_or(|_| c == "stock" || c == "etf"))
         .map(|(s, _)| if s.contains('.') { s.to_lowercase() } else { format!("{}.us", s.to_lowercase()) })
         .collect();
     for chunk in stocks.chunks(40) {
@@ -62,10 +78,7 @@ pub fn parse(provider: &str, body: &str) -> Vec<(String, f64, String)> {
     match provider {
         "coingecko" => {
             let v: Value = serde_json::from_str(body).unwrap_or(Value::Null);
-            CRYPTO
-                .iter()
-                .filter_map(|(sym, id)| Some((sym.to_string(), v.get(id)?.get("usd")?.as_f64()?, String::new())))
-                .collect()
+            CRYPTO.iter().filter_map(|(sym, id)| Some((sym.to_string(), v.get(id)?.get("usd")?.as_f64()?, String::new()))).collect()
         }
         _ => crate::import::csv_rows(body)
             .into_iter()
@@ -105,7 +118,12 @@ mod tests {
     fn builds_and_parses() {
         let mut l = Ledger::new(1);
         for (s, c) in [("VTI", "etf"), ("BTC", "crypto"), ("AAPL", "stock")] {
-            l.put(1, HOLDING, s, &Holding { id: s.into(), account: "a".into(), symbol: s.into(), quantity: 2.0, price: 1.0, class: c.into(), ..Default::default() });
+            l.put(
+                1,
+                HOLDING,
+                s,
+                &Holding { id: s.into(), account: "a".into(), symbol: s.into(), quantity: 2.0, price: 1.0, class: c.into(), ..Default::default() },
+            );
         }
         let r = requests(&l);
         assert_eq!(r.len(), 2);

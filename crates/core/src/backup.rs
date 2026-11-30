@@ -106,7 +106,16 @@ pub fn verify(b: &[u8], passphrase: Option<&str>) -> Check {
                 error: None,
             }
         }
-        Err(e) => Check { ok: false, encrypted: is_encrypted(b), format: 0, created: String::new(), app_version: String::new(), accounts: 0, transactions: 0, error: Some(e) },
+        Err(e) => Check {
+            ok: false,
+            encrypted: is_encrypted(b),
+            format: 0,
+            created: String::new(),
+            app_version: String::new(),
+            accounts: 0,
+            transactions: 0,
+            error: Some(e),
+        },
     }
 }
 

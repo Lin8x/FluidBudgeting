@@ -95,9 +95,7 @@ pub fn random<const N: usize>() -> [u8; N] {
 fn kek(pass: &str, salt: &[u8], p: KdfParams) -> [u8; 32] {
     let params = Params::new(p.m_kib, p.t, p.p, Some(32)).expect("argon2 params");
     let mut out = [0u8; 32];
-    Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
-        .hash_password_into(pass.as_bytes(), salt, &mut out)
-        .expect("argon2");
+    Argon2::new(Algorithm::Argon2id, Version::V0x13, params).hash_password_into(pass.as_bytes(), salt, &mut out).expect("argon2");
     out
 }
 

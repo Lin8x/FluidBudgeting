@@ -52,12 +52,73 @@ pub fn generate(node: u64, now_ms: u64, seed: u64, profile: Profile) -> Ledger {
     let bank = r.pick(&["chase", "bofa", "wellsfargo", "capitalone", "ally"]).to_string();
     let broker = r.pick(&["fidelity", "schwab", "vanguard"]).to_string();
     let accounts = vec![
-        Account { id: new_id(), name: "Everyday Checking".into(), kind: "checking".into(), currency: "USD".into(), balance: s(r.range(180_000, 640_000)), institution: bank.clone(), link: bank.clone(), ..Default::default() },
-        Account { id: new_id(), name: "High-Yield Savings".into(), kind: "savings".into(), currency: "USD".into(), balance: s(r.range(800_000, 2_400_000)), institution: "ally".into(), link: "ally".into(), growth_rate: 4.0, contribution: s(25_000), ..Default::default() },
-        Account { id: new_id(), name: "Rewards Card".into(), kind: "credit".into(), currency: "USD".into(), balance: -s(r.range(40_000, 260_000)), institution: bank.clone(), link: bank.clone(), ..Default::default() },
-        Account { id: new_id(), name: "Brokerage".into(), kind: "investment".into(), currency: "USD".into(), balance: s(r.range(5_000, 60_000)), institution: broker.clone(), link: broker.clone(), source: "prices".into(), growth_rate: 7.0, contribution: s(30_000), ..Default::default() },
-        Account { id: new_id(), name: "401(k)".into(), kind: "retirement".into(), currency: "USD".into(), balance: s(r.range(2_500_000, 9_000_000)), institution: broker.clone(), link: broker.clone(), growth_rate: 7.0, contribution: s(60_000), ..Default::default() },
-        Account { id: new_id(), name: "Car".into(), kind: "vehicle".into(), currency: "USD".into(), balance: s(r.range(1_200_000, 2_600_000)), balance_date: date::add_months(&today, -18), growth_rate: -12.0, ..Default::default() },
+        Account {
+            id: new_id(),
+            name: "Everyday Checking".into(),
+            kind: "checking".into(),
+            currency: "USD".into(),
+            balance: s(r.range(180_000, 640_000)),
+            institution: bank.clone(),
+            link: bank.clone(),
+            ..Default::default()
+        },
+        Account {
+            id: new_id(),
+            name: "High-Yield Savings".into(),
+            kind: "savings".into(),
+            currency: "USD".into(),
+            balance: s(r.range(800_000, 2_400_000)),
+            institution: "ally".into(),
+            link: "ally".into(),
+            growth_rate: 4.0,
+            contribution: s(25_000),
+            ..Default::default()
+        },
+        Account {
+            id: new_id(),
+            name: "Rewards Card".into(),
+            kind: "credit".into(),
+            currency: "USD".into(),
+            balance: -s(r.range(40_000, 260_000)),
+            institution: bank.clone(),
+            link: bank.clone(),
+            ..Default::default()
+        },
+        Account {
+            id: new_id(),
+            name: "Brokerage".into(),
+            kind: "investment".into(),
+            currency: "USD".into(),
+            balance: s(r.range(5_000, 60_000)),
+            institution: broker.clone(),
+            link: broker.clone(),
+            source: "prices".into(),
+            growth_rate: 7.0,
+            contribution: s(30_000),
+            ..Default::default()
+        },
+        Account {
+            id: new_id(),
+            name: "401(k)".into(),
+            kind: "retirement".into(),
+            currency: "USD".into(),
+            balance: s(r.range(2_500_000, 9_000_000)),
+            institution: broker.clone(),
+            link: broker.clone(),
+            growth_rate: 7.0,
+            contribution: s(60_000),
+            ..Default::default()
+        },
+        Account {
+            id: new_id(),
+            name: "Car".into(),
+            kind: "vehicle".into(),
+            currency: "USD".into(),
+            balance: s(r.range(1_200_000, 2_600_000)),
+            balance_date: date::add_months(&today, -18),
+            growth_rate: -12.0,
+            ..Default::default()
+        },
     ];
     for a in &accounts {
         l.put(now_ms, ACCOUNT, &a.id.clone(), a);
@@ -73,7 +134,17 @@ pub fn generate(node: u64, now_ms: u64, seed: u64, profile: Profile) -> Ledger {
     ] {
         let qty = qty as f64 * scale;
         let price = price as f64 / 100.0 * (1.0 + (r.range(-80, 80) as f64) / 1000.0);
-        let h = Holding { id: new_id(), account: brokerage.clone(), symbol: sym.into(), name: name.into(), quantity: qty.round(), price, price_date: today.clone(), cost_basis: (qty * price * 80.0) as i64, class: class.into() };
+        let h = Holding {
+            id: new_id(),
+            account: brokerage.clone(),
+            symbol: sym.into(),
+            name: name.into(),
+            quantity: qty.round(),
+            price,
+            price_date: today.clone(),
+            cost_basis: (qty * price * 80.0) as i64,
+            class: class.into(),
+        };
         l.put(now_ms, HOLDING, &h.id.clone(), &h);
     }
 
@@ -114,7 +185,12 @@ pub fn generate(node: u64, now_ms: u64, seed: u64, profile: Profile) -> Ledger {
             push(&card, d, -s(r.range(2_800, 14_500)), r.pick(&["TRADER JOE'S #552", "WHOLEFDS MKT 1022", "SAFEWAY #1789", "COSTCO WHSE #0423"]));
         }
         if r.chance(22) {
-            push(&card, d, -s(r.range(1_200, 6_800)), r.pick(&["CHIPOTLE 2231", "SWEETGREEN SOMA", "DOORDASH*THAI BASIL", "TST* LUCKY NOODLE", "SQ *TACO BAR"]));
+            push(
+                &card,
+                d,
+                -s(r.range(1_200, 6_800)),
+                r.pick(&["CHIPOTLE 2231", "SWEETGREEN SOMA", "DOORDASH*THAI BASIL", "TST* LUCKY NOODLE", "SQ *TACO BAR"]),
+            );
         }
         if r.chance(10) {
             push(&card, d, -s(r.range(1_200, 4_200)), r.pick(&["UBER *TRIP", "LYFT *RIDE", "SHELL OIL 57444", "CHEVRON 0091"]));
@@ -135,7 +211,13 @@ pub fn generate(node: u64, now_ms: u64, seed: u64, profile: Profile) -> Ledger {
     }
     let mut by_acc: std::collections::BTreeMap<String, Vec<crate::import::Imported>> = Default::default();
     for (i, (acc, dt, amt, p)) in rows.into_iter().enumerate() {
-        by_acc.entry(acc).or_default().push(crate::import::Imported { date: dt, amount: amt, payee: p, memo: String::new(), external_id: format!("d{seed:x}-{i}") });
+        by_acc.entry(acc).or_default().push(crate::import::Imported {
+            date: dt,
+            amount: amt,
+            payee: p,
+            memo: String::new(),
+            external_id: format!("d{seed:x}-{i}"),
+        });
     }
     for (acc, rows) in by_acc {
         l.import(now_ms, &acc, &rows);
@@ -149,7 +231,8 @@ pub fn generate(node: u64, now_ms: u64, seed: u64, profile: Profile) -> Ledger {
     for m in 0..12 {
         let day = date::add_months(&today, -m);
         let k = 1.0 - m as f64 * 0.012 + (r.range(-15, 15) as f64) / 1000.0;
-        let snap = Snapshot { id: day.clone(), assets: (nw.assets as f64 * k) as i64, liabilities: nw.liabilities, investments: (nw.investments as f64 * k) as i64 };
+        let snap =
+            Snapshot { id: day.clone(), assets: (nw.assets as f64 * k) as i64, liabilities: nw.liabilities, investments: (nw.investments as f64 * k) as i64 };
         l.put(now_ms, SNAPSHOT, &day, &snap);
     }
     l.store.outbox.clear();

@@ -60,7 +60,9 @@ fn detect(app: &AppHandle) -> InstallInfo {
         let src = app.native().install_source().map(|s| s.installer).unwrap_or_default();
         return match src.as_str() {
             "com.android.vending" => m("play", Some("https://play.google.com/store/apps/details?id=io.github.lin8x.fluidbudgeting")),
-            "org.fdroid.fdroid" | "org.fdroid.basic" | "com.looker.droidify" | "org.fdroid.fdroid.privileged" => m("fdroid", Some("https://f-droid.org/packages/io.github.lin8x.fluidbudgeting/")),
+            "org.fdroid.fdroid" | "org.fdroid.basic" | "com.looker.droidify" | "org.fdroid.fdroid.privileged" => {
+                m("fdroid", Some("https://f-droid.org/packages/io.github.lin8x.fluidbudgeting/"))
+            }
             "dev.imranr.obtainium" | "dev.imranr.obtainium.fdroid" => m("obtainium", Some("obtainium://app/https%3A%2F%2Fgithub.com%2FLin8x%2FFluidBudgeting")),
             _ => m("apk", None),
         };
@@ -102,7 +104,8 @@ fn detect(app: &AppHandle) -> InstallInfo {
             if exists("/etc/yum.repos.d/_copr:copr.fedorainfracloud.org:lin8x:fluidbudgeting.repo") {
                 return m("copr", Some("pkexec dnf upgrade -y fluidbudgeting"));
             }
-            if std::fs::read_dir("/etc/zypp/repos.d").map(|d| d.flatten().any(|e| e.file_name().to_string_lossy().contains("fluidbudgeting"))).unwrap_or(false) {
+            if std::fs::read_dir("/etc/zypp/repos.d").map(|d| d.flatten().any(|e| e.file_name().to_string_lossy().contains("fluidbudgeting"))).unwrap_or(false)
+            {
                 return m("obs", Some("pkexec zypper -n update fluidbudgeting"));
             }
             if exists("/etc/apt/sources.list.d/fluidbudgeting.list") {
@@ -145,7 +148,7 @@ pub fn verify_sums(sums: &str, asc: &str, file: &str) -> Result<String, String> 
 }
 
 pub fn verify_sums_with(release_key: &str, sums: &str, asc: &str, file: &str) -> Result<String, String> {
-    use pgp::composed::{Deserializable, StandaloneSignature, SignedPublicKey};
+    use pgp::composed::{Deserializable, SignedPublicKey, StandaloneSignature};
     let (key, _) = SignedPublicKey::from_string(release_key).map_err(|e| format!("release key: {e}"))?;
     let (sig, _) = StandaloneSignature::from_string(asc).map_err(|e| format!("signature: {e}"))?;
     let ok = sig.verify(&key, sums.as_bytes()).is_ok() || key.public_subkeys.iter().any(|sk| sig.verify(sk, sums.as_bytes()).is_ok());
@@ -234,7 +237,12 @@ pub async fn update_check(app: AppHandle, channel: String) -> UpdateInfo {
 #[cfg(desktop)]
 async fn check_inner(app: &AppHandle, channel: &str, _info: &InstallInfo, out: &mut UpdateInfo) -> Result<(), String> {
     use tauri_plugin_updater::UpdaterExt;
-    let u = app.updater_builder().endpoints(vec![endpoint(channel).parse::<tauri::Url>().map_err(|e| e.to_string())?]).map_err(|e| e.to_string())?.build().map_err(|e| e.to_string())?;
+    let u = app
+        .updater_builder()
+        .endpoints(vec![endpoint(channel).parse::<tauri::Url>().map_err(|e| e.to_string())?])
+        .map_err(|e| e.to_string())?
+        .build()
+        .map_err(|e| e.to_string())?;
     if let Some(up) = u.check().await.map_err(|e| e.to_string())? {
         out.available = true;
         out.version = Some(up.version.clone());
@@ -325,7 +333,12 @@ async fn run_manager(app: &AppHandle, info: &InstallInfo) -> Result<(), String> 
 #[cfg(desktop)]
 async fn install_direct(app: &AppHandle, channel: &str, info: &InstallInfo) -> Result<(), String> {
     use tauri_plugin_updater::UpdaterExt;
-    let u = app.updater_builder().endpoints(vec![endpoint(channel).parse::<tauri::Url>().map_err(|e| e.to_string())?]).map_err(|e| e.to_string())?.build().map_err(|e| e.to_string())?;
+    let u = app
+        .updater_builder()
+        .endpoints(vec![endpoint(channel).parse::<tauri::Url>().map_err(|e| e.to_string())?])
+        .map_err(|e| e.to_string())?
+        .build()
+        .map_err(|e| e.to_string())?;
     let up = u.check().await.map_err(|e| e.to_string())?.ok_or("Already up to date")?;
     let version = up.version.clone();
     if info.method == "portable" || (cfg!(windows) && info.method == "script") {
@@ -382,7 +395,8 @@ pub async fn self_verify(app: AppHandle) -> serde_json::Value {
         let Ok(bytes) = std::fs::read(&exe) else { return serde_json::json!({"status": "unknown"}) };
         let got = hex::encode(Sha256::digest(&bytes));
         let base = format!("https://github.com/{REPO}/releases/download/v{}", current());
-        let (Ok(sums), Ok(asc)) = (fetch_text(&format!("{base}/SHA256SUMS-binaries")).await, fetch_text(&format!("{base}/SHA256SUMS-binaries.asc")).await) else {
+        let (Ok(sums), Ok(asc)) = (fetch_text(&format!("{base}/SHA256SUMS-binaries")).await, fetch_text(&format!("{base}/SHA256SUMS-binaries.asc")).await)
+        else {
             return serde_json::json!({"status": "unknown", "detail": "offline or not an official release"});
         };
         let name = format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH);

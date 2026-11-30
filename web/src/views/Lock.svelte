@@ -67,7 +67,7 @@
   }
 
   $effect(() => {
-    if (bio && ui.hasVault) biometricAvailable().then((ok) => ok && tryBio());
+    if (bio && ui.hasVault) biometricAvailable().then((ok) => { if (ok) tryBio(); });
   });
 </script>
 

@@ -1,6 +1,13 @@
 //! FluidBudgeting core. Shared by every platform: compiled natively for the desktop,
 //! Android and server builds, to WebAssembly for the web app, and through UniFFI for
 //! the SwiftUI iOS app.
+#![allow(
+    clippy::needless_range_loop,
+    clippy::should_implement_trait,
+    clippy::unnecessary_sort_by,
+    clippy::inconsistent_digit_grouping,
+    clippy::field_reassign_with_default
+)]
 
 pub mod app;
 pub mod backup;
@@ -46,18 +53,14 @@ pub fn kdf(pass: &str, salt: &[u8]) -> [u8; 32] {
     let p = vault::KdfParams::default_for_platform();
     let params = argon2::Params::new(p.m_kib, p.t, p.p, Some(32)).expect("params");
     let mut out = [0u8; 32];
-    argon2::Argon2::new(argon2::Algorithm::Argon2id, argon2::Version::V0x13, params)
-        .hash_password_into(pass.as_bytes(), salt, &mut out)
-        .expect("argon2");
+    argon2::Argon2::new(argon2::Algorithm::Argon2id, argon2::Version::V0x13, params).hash_password_into(pass.as_bytes(), salt, &mut out).expect("argon2");
     out
 }
 
 pub fn seal(key: &[u8; 32], plain: &[u8]) -> Vec<u8> {
     use aes_gcm::aead::{Aead, KeyInit};
     let nonce: [u8; 12] = vault::random();
-    let c = aes_gcm::Aes256Gcm::new(aes_gcm::Key::<aes_gcm::Aes256Gcm>::from_slice(key))
-        .encrypt(aes_gcm::Nonce::from_slice(&nonce), plain)
-        .expect("aes-gcm");
+    let c = aes_gcm::Aes256Gcm::new(aes_gcm::Key::<aes_gcm::Aes256Gcm>::from_slice(key)).encrypt(aes_gcm::Nonce::from_slice(&nonce), plain).expect("aes-gcm");
     [nonce.to_vec(), c].concat()
 }
 
@@ -66,9 +69,7 @@ pub fn open_sealed(key: &[u8; 32], sealed: &[u8]) -> Option<Vec<u8>> {
     if sealed.len() < 28 {
         return None;
     }
-    aes_gcm::Aes256Gcm::new(aes_gcm::Key::<aes_gcm::Aes256Gcm>::from_slice(key))
-        .decrypt(aes_gcm::Nonce::from_slice(&sealed[..12]), &sealed[12..])
-        .ok()
+    aes_gcm::Aes256Gcm::new(aes_gcm::Key::<aes_gcm::Aes256Gcm>::from_slice(key)).decrypt(aes_gcm::Nonce::from_slice(&sealed[..12]), &sealed[12..]).ok()
 }
 
 pub fn b64(b: &[u8]) -> String {
