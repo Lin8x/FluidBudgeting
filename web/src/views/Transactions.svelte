@@ -14,6 +14,7 @@
   let cats = $state<any[]>([]);
   let accounts = $state<any[]>([]);
   let limit = $state(150);
+  let onlyRandom = $state(false);
   let editing = $state<any>(null);
   let scope = $state<"one" | "vendor">("vendor");
   let adding = $state(false);
@@ -24,7 +25,7 @@
 
   $effect(() => {
     ui.rev;
-    call("txns", { q, account, category, limit }).then((r) => (data = r));
+    call("txns", { q, account, category, limit, random: onlyRandom }).then((r) => (data = r));
   });
   $effect(() => {
     ui.rev;
@@ -72,6 +73,13 @@
     refresh();
   }
 
+  async function setRandom(value: "" | "yes" | "no") {
+    await call("set_random", { id: editing.id, value });
+    editing = { ...editing, random: value, is_random: value === "yes" || (value === "" && editing.is_random) };
+    toast(t("saved"));
+    refresh();
+  }
+
   async function remove(id: string) {
     await call("delete", { kind: "txn", id });
     editing = null;
@@ -86,6 +94,7 @@
   <input type="search" placeholder={t("search")} bind:value={q} bind:this={search} aria-label={t("search")} />
   <select bind:value={account} aria-label={t("account")}><option value="">{t("allAccounts")}</option>{#each accounts as a}<option value={a.id}>{a.name}</option>{/each}</select>
   <select bind:value={category} aria-label={t("category")}><option value="">{t("allCategories")}</option>{#each cats as c}<option value={c.id}>{c.name}</option>{/each}</select>
+  {#if ui.settings.features?.random_detection !== false}<label class="row small"><input type="checkbox" bind:checked={onlyRandom} /> {t("txn.onlyRandom")}</label>{/if}
   <button class="btn" onclick={choose}><Icon name="import" />{t("import")}</button>
   <button class="btn primary" onclick={() => { draft.account ||= accounts[0]?.id ?? ""; adding = true; }}><Icon name="plus" />{t("add")}</button>
 </header>
@@ -98,7 +107,7 @@
         {#each data.items as x (x.id)}
           <tr onclick={() => { editing = x; scope = "vendor"; }} class="click" tabindex="0" onkeydown={(e) => e.key === "Enter" && (editing = x)}>
             <td class="nowrap">{day(x.date)}</td>
-            <td><div>{x.vendor_name || x.payee}</div>{#if x.pending}<span class="chip">{t("pending")}</span>{/if}<div class="faint small">{x.payee}</div></td>
+            <td><div>{x.vendor_name || x.payee}</div>{#if x.pending}<span class="chip">{t("pending")}</span>{/if}{#if x.is_random}<span class="chip warn" title={t("txn.randomHelp")}>{t("txn.random")}</span>{/if}<div class="faint small">{x.payee}</div></td>
             <td><span class="chip">{catName(x.category_final)}</span></td>
             <td class="muted">{accName(x.account)}</td>
             <td class="r num {x.amount > 0 ? 'good' : ''}">{money(x.amount, { cents: true, sign: true })}</td>
@@ -119,6 +128,12 @@
       <button aria-pressed={scope === "vendor"} onclick={() => (scope = "vendor")}>{t("allFromVendor")}</button>
       <button aria-pressed={scope === "one"} onclick={() => (scope = "one")}>{t("justThisOne")}</button>
     </div>
+    <div class="line"><span>{t("txn.randomQ")}<small class="faint">{t("txn.randomHelp")}</small></span>
+      <div class="seg" role="group" aria-label={t("txn.randomQ")}>
+        <button aria-pressed={!editing.random} onclick={() => setRandom("")}>{t("txn.auto")}{#if !editing.random && editing.is_random} ✓{/if}</button>
+        <button aria-pressed={editing.random === "yes"} onclick={() => setRandom("yes")}>{t("txn.isRandom")}</button>
+        <button aria-pressed={editing.random === "no"} onclick={() => setRandom("no")}>{t("txn.notRandom")}</button>
+      </div></div>
     <div class="catgrid">
       {#each cats as c}
         <button class="btn" class:primary={c.id === editing.category_final} onclick={() => saveCategory(c.id)}><span class="dot" style:background={c.color}></span>{c.name}</button>
@@ -158,6 +173,9 @@
   .nowrap { white-space: nowrap; }
   .small { font-size: 11.5px; }
   .more { text-align: center; padding: 10px; }
+  .line { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 8px 0 12px; flex-wrap: wrap; }
+  .line span { display: grid; }
+  .line small { font-size: 11.5px; }
   .catgrid { display: flex; flex-wrap: wrap; gap: 6px; }
   input[type="search"] { width: 200px; }
 </style>

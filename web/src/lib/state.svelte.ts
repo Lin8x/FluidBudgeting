@@ -1,6 +1,6 @@
 // App-wide UI state (Svelte 5 runes).
 
-export type View = "overview" | "spending" | "transactions" | "budgets" | "accounts" | "investments" | "forecast" | "apps" | "settings";
+export type View = "overview" | "goals" | "economy" | "spending" | "transactions" | "budgets" | "accounts" | "investments" | "forecast" | "apps" | "settings";
 
 export const ui = $state({
   ready: false,
@@ -23,6 +23,8 @@ export const ui = $state({
   settings: {} as Record<string, any>,
   sidebar: true,
   onboarding: false,
+  /** Settings section to open next (deep links from suggestions). */
+  settingsSection: "" as string,
 });
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined;

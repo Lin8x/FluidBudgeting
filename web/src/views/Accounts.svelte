@@ -29,7 +29,7 @@
   const value = (id: string) => nw?.accounts.find((a: any) => a.id === id);
 
   function edit(a?: any) {
-    draft = a ? { ...a, balance: (a.balance / 100).toFixed(2), contribution: ((a.contribution ?? 0) / 100).toFixed(0) } : { name: "", kind: "checking", currency: ui.currency, balance: "", growth_rate: 0, contribution: "0", link: "", balance_date: new Date().toISOString().slice(0, 10) };
+    draft = a ? { ...a, balance: (a.balance / 100).toFixed(2), contribution: ((a.contribution ?? 0) / 100).toFixed(0), credit_limit: a.credit_limit ? (a.credit_limit / 100).toFixed(0) : "", min_payment: a.min_payment ? (a.min_payment / 100).toFixed(0) : "", apr: a.apr || "" } : { name: "", kind: "checking", currency: ui.currency, balance: "", growth_rate: 0, contribution: "0", credit_limit: "", min_payment: "", apr: "", link: "", balance_date: new Date().toISOString().slice(0, 10) };
     open = true;
   }
   async function save(e: Event) {
@@ -37,7 +37,7 @@
     const liability = ["credit", "loan", "mortgage"].includes(draft.kind);
     let bal = Math.round(parseFloat(draft.balance || "0") * 100);
     if (liability && bal > 0) bal = -bal;
-    await call("put", { kind: "account", value: { ...draft, balance: bal, contribution: Math.round(parseFloat(draft.contribution || "0") * 100), growth_rate: Number(draft.growth_rate) || 0, balance_date: draft.source === "simplefin" ? draft.balance_date : new Date().toISOString().slice(0, 10) } });
+    await call("put", { kind: "account", value: { ...draft, balance: bal, contribution: Math.round(parseFloat(draft.contribution || "0") * 100), growth_rate: Number(draft.growth_rate) || 0, credit_limit: Math.round(parseFloat(draft.credit_limit || "0") * 100) || 0, min_payment: Math.round(parseFloat(draft.min_payment || "0") * 100) || 0, apr: Number(draft.apr) || 0, balance_date: draft.source === "simplefin" ? draft.balance_date : new Date().toISOString().slice(0, 10) } });
     open = false;
     refresh();
   }
@@ -83,7 +83,7 @@
               <li>
                 <button class="grow linkish" onclick={() => edit(a)}>
                   <div class="title">{a.name}{#if a.hidden} <span class="chip">{t("hiddenFromTotals")}</span>{/if}</div>
-                  <div class="sub">{t("kind." + a.kind)}{#if a.source === "simplefin"} · <Icon name="sync" size={11} /> {t("autoSynced")}{:else if v?.estimated} · {t("estimated", { rate: a.growth_rate })}{/if}</div>
+                  <div class="sub">{t("kind." + a.kind)}{#if a.source === "simplefin"} · <Icon name="sync" size={11} /> {t("autoSynced")}{:else if v?.estimated} · {t("estimated", { rate: a.growth_rate })}{/if}{#if a.kind === "credit" && a.credit_limit} · {t("acct.used", { pct: Math.round((Math.abs(a.balance) / a.credit_limit) * 100) })}{/if}{#if a.apr} · {a.apr}% APR{/if}</div>
                 </button>
                 <strong class="num">{money(v?.value ?? a.balance)}</strong>
                 {#if a.link}<button class="icon-btn" title={t("openApp")} onclick={() => openApp(a)}><Icon name="open" /></button>{/if}
@@ -104,6 +104,14 @@
       <label class="field"><span>{t("type")}</span><select bind:value={draft.kind}>{#each KINDS as k}<option value={k}>{t("kind." + k)}</option>{/each}</select></label>
       <label class="field"><span>{["property", "vehicle", "other"].includes(draft.kind) ? t("valueToday") : t("balance")}</span><input type="text" inputmode="decimal" bind:value={draft.balance} disabled={draft.source === "simplefin"} /></label>
     </div>
+    {#if ["credit", "loan", "mortgage"].includes(draft.kind)}
+      <div class="grid cols-3">
+        {#if draft.kind === "credit"}<label class="field"><span>{t("acct.limit")}</span><input type="text" inputmode="decimal" bind:value={draft.credit_limit} /></label>{/if}
+        <label class="field"><span>{t("acct.apr")}</span><input type="number" step="0.01" min="0" max="80" bind:value={draft.apr} placeholder={draft.kind === "credit" ? "22" : draft.kind === "loan" ? "9" : "6.5"} /></label>
+        <label class="field"><span>{t("acct.min")}</span><input type="text" inputmode="decimal" bind:value={draft.min_payment} placeholder={t("acct.auto")} /></label>
+      </div>
+      <p class="faint small">{t("acct.debtHelp")}</p>
+    {/if}
     <div class="grid cols-2">
       <label class="field"><span>{t("growthRate")}</span><input type="number" step="0.1" bind:value={draft.growth_rate} /></label>
       <label class="field"><span>{t("contribution")}</span><input type="number" step="1" bind:value={draft.contribution} /></label>

@@ -14,8 +14,9 @@
 
   let { onlock }: { onlock: () => void } = $props();
 
-  const SECTIONS = ["general", "security", "connections", "sync", "backup", "data", "updates", "diagnostics"] as const;
-  let section = $state<(typeof SECTIONS)[number]>("connections");
+  const SECTIONS = ["general", "profile", "features", "security", "connections", "sync", "backup", "data", "updates", "diagnostics"] as const;
+  let section = $state<(typeof SECTIONS)[number]>((SECTIONS as readonly string[]).includes(ui.settingsSection) ? (ui.settingsSection as any) : "connections");
+  ui.settingsSection = "";
   let s = $derived(ui.settings);
   let busy = $state("");
 
@@ -39,6 +40,42 @@
     }
   }
 
+  // ---- profile ----
+  let geo = $state<{ states: any[]; metros: any[] }>({ states: [], metros: [] });
+  let prof = $state<any>({});
+  let profIncome = $state("");
+  $effect(() => {
+    if (section !== "profile") return;
+    call("economy").then((e) => {
+      geo = { states: e.states, metros: e.metros };
+      prof = { ...e.profile, household: s.profile?.household ?? 0 };
+      profIncome = e.profile.income ? String(Math.round(e.profile.income / 100)) : "";
+    });
+  });
+  async function saveProfile(e: Event) {
+    e.preventDefault();
+    const v = { ...prof, income: Math.round(parseFloat(profIncome.replace(/[^0-9.]/g, "") || "0") * 100), household: Number(prof.household) || 0, children: Number(prof.children) || 0, age: Number(prof.age) || 0 };
+    if (!geo.metros.some((m) => m.id === v.metro && m.state === v.state)) v.metro = "";
+    await run("profile", () => call("set_setting", { key: "profile", value: v }), t("saved"));
+  }
+  const FLAGS = ["employed", "self_employed", "student", "homeowner", "first_home_buyer", "has_health_insurance", "veteran", "disability", "pregnant"];
+
+  // ---- features ----
+  let features = $state<any[]>([]);
+  $effect(() => {
+    if (section === "features") { ui.rev; call("features").then((f) => (features = f)); }
+  });
+  async function setFeature(id: string, on: boolean) {
+    await run("feat", () => call("set_feature", { id, on }));
+    features = await call("features");
+  }
+  async function applyStandards() {
+    await run("std", async () => {
+      const r = await call<{ added: number }>("apply_standards");
+      toast(r.added ? t("feat.applied", { n: r.added }) : t("feat.appliedNone"));
+    });
+  }
+
   // ---- security ----
   let pw = $state({ old: "", new: "", new2: "" });
   let decoyPass = $state("");
@@ -57,9 +94,21 @@
     localStorage.removeItem("fb.bio");
     bioOn = false;
   }
+  let decoySource = $state<"real" | "generated">("real");
+  let decoyVendors = $state<{ vendor: string; name: string; count?: number }[]>([]);
+  let decoyExclude = $state<string[]>([]);
+  let vendorFilter = $state("");
+  $effect(() => {
+    if (section !== "security") return;
+    call("decoy_vendors").then((r) => {
+      decoyVendors = (r.vendors ?? []).map((v: any) => (typeof v === "string" ? { vendor: v, name: v } : { vendor: v.vendor ?? v.id ?? v.key, name: v.name ?? v.vendor ?? v.key, count: v.count }));
+      decoyExclude = r.excluded ?? [];
+    });
+    if (s.decoy_source) decoySource = s.decoy_source;
+  });
   async function setDecoy(e: Event) {
     e.preventDefault();
-    await run("decoy", () => call("set_decoy", { pass: decoyPass }), t("decoySet"));
+    await run("decoy", () => call("set_decoy", { pass: decoyPass, source: decoySource, exclude: decoyExclude }), t("decoySet"));
     decoyPass = "";
     decoyOn = (await call("decoy_status")).enabled;
   }
@@ -245,6 +294,54 @@
         <p class="faint small">{t("shortcuts")}</p>
       </section>
 
+    {:else if section === "profile"}
+      <section class="card stack">
+        <h2><Icon name="user" /> {t("prof.title")}</h2>
+        <p class="muted">{t("prof.help")}</p>
+        <form class="stack" onsubmit={saveProfile}>
+          <label class="field"><span>{t("prof.job")}</span><input type="text" bind:value={prof.job_title} placeholder={t("prof.jobHint")} autocomplete="organization-title" /></label>
+          <div class="grid cols-2">
+            <label class="field"><span>{t("prof.state")}</span><select bind:value={prof.state}><option value="">{t("prof.choose")}</option>{#each geo.states as st}<option value={st.code}>{st.name}</option>{/each}</select></label>
+            <label class="field"><span>{t("prof.metro")}</span><select bind:value={prof.metro}><option value="">{t("prof.elsewhere")}</option>{#each geo.metros.filter((m) => m.state === prof.state) as m}<option value={m.id}>{m.name}</option>{/each}</select></label>
+          </div>
+          <div class="grid cols-3">
+            <label class="field"><span>{t("prof.household")}</span><input type="number" min="1" max="20" bind:value={prof.household} /></label>
+            <label class="field"><span>{t("prof.children")}</span><input type="number" min="0" max="15" bind:value={prof.children} /></label>
+            <label class="field"><span>{t("prof.age")}</span><input type="number" min="0" max="120" bind:value={prof.age} /></label>
+          </div>
+          <div class="grid cols-2">
+            <label class="field"><span>{t("prof.income")}</span><input type="text" inputmode="decimal" bind:value={profIncome} placeholder={t("prof.incomeHint")} /></label>
+            <label class="field"><span>{t("prof.filing")}</span><select bind:value={prof.filing}><option value="">{t("prof.filingAuto")}</option><option value="single">{t("prof.single")}</option><option value="married">{t("prof.married")}</option></select></label>
+          </div>
+          <div class="flags">
+            {#each FLAGS as f}<label class="row"><input type="checkbox" bind:checked={prof[f]} /> {t("prof." + f)}</label>{/each}
+          </div>
+          <p class="faint small">{t("prof.privacy")}</p>
+          <div><button class="btn primary" disabled={busy === "profile"}>{t("save")}</button></div>
+        </form>
+      </section>
+
+    {:else if section === "features"}
+      <section class="card stack">
+        <h2><Icon name="toggle" /> {t("feat.title")}</h2>
+        <p class="muted">{t("feat.help")}</p>
+        {#each features as f (f.id)}
+          <label class="line"><span>{t("feature." + f.id)}<small>{t("featureHelp." + f.id)}</small></span><input class="switch" type="checkbox" checked={f.on} onchange={(e) => setFeature(f.id, (e.currentTarget as HTMLInputElement).checked)} /></label>
+        {/each}
+      </section>
+      <section class="card stack">
+        <h2>{t("feat.tuning")}</h2>
+        <label class="line"><span>{t("feat.includeRandom")}<small>{t("feat.includeRandomHelp")}</small></span><input class="switch" type="checkbox" checked={s.include_random !== false} onchange={(e) => set("include_random", (e.currentTarget as HTMLInputElement).checked)} /></label>
+        <div class="line"><span>{t("feat.emergency")}<small>{t("feat.emergencyHelp")}</small></span>
+          <select value={String(s.standards?.emergency_months ?? 0)} onchange={(e) => set("standards", { ...(s.standards ?? {}), emergency_months: Number((e.currentTarget as HTMLSelectElement).value) })}>
+            <option value="0">{t("feat.auto")}</option>{#each [1, 2, 3, 4, 6, 9, 12] as n}<option value={String(n)}>{t("dash.months", { n })}</option>{/each}
+          </select></div>
+        <div class="line"><span>{t("feat.applyStd")}<small>{t("feat.applyStdHelp")}</small></span><button class="btn" disabled={busy === "std"} onclick={applyStandards}>{t("feat.apply")}</button></div>
+        {#if (s.dismissed_tips ?? []).length}
+          <div class="line"><span>{t("feat.hiddenTips", { n: s.dismissed_tips.length })}</span><button class="btn" onclick={() => set("dismissed_tips", [])}>{t("feat.showTips")}</button></div>
+        {/if}
+      </section>
+
     {:else if section === "security"}
       <section class="card stack">
         <h2>{t("sec.lock")}</h2>
@@ -262,6 +359,20 @@
           <button class="btn primary" disabled={decoyPass.length < 4 || busy === "decoy"}>{decoyOn ? t("decoyChange") : t("decoyTurnOn")}</button>
           {#if decoyOn}<button type="button" class="btn" onclick={() => run("decoy", () => call("clear_decoy"), t("decoyOff")).then(() => (decoyOn = false))}>{t("decoyTurnOff")}</button>{/if}
         </form>
+        <div class="line"><span>{t("decoy.source")}<small>{decoySource === "real" ? t("decoy.realHelp") : t("decoy.genHelp")}</small></span>
+          <div class="seg"><button type="button" aria-pressed={decoySource === "real"} onclick={() => (decoySource = "real")}>{t("decoy.real")}</button><button type="button" aria-pressed={decoySource === "generated"} onclick={() => (decoySource = "generated")}>{t("decoy.generated")}</button></div></div>
+        {#if decoySource === "real" && decoyVendors.length}
+          <details>
+            <summary>{t("decoy.exclude", { n: decoyExclude.length })}</summary>
+            <p class="faint small">{t("decoy.excludeHelp")}</p>
+            <input type="search" placeholder={t("search")} bind:value={vendorFilter} aria-label={t("search")} />
+            <div class="vendors">
+              {#each decoyVendors.filter((v) => !vendorFilter || v.name.toLowerCase().includes(vendorFilter.toLowerCase())) as v (v.vendor)}
+                <label class="row"><input type="checkbox" checked={decoyExclude.includes(v.vendor)} onchange={(e) => { const on = (e.currentTarget as HTMLInputElement).checked; decoyExclude = on ? [...decoyExclude, v.vendor] : decoyExclude.filter((x) => x !== v.vendor); }} /> {v.name}{#if v.count} <span class="faint small">({v.count})</span>{/if}</label>
+              {/each}
+            </div>
+          </details>
+        {/if}
         <p class="faint small">{t("decoyNote")}</p>
       </section>
       <section class="card">
@@ -453,6 +564,9 @@
 </Sheet>
 
 <style>
+  .flags { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 12px; }
+  .vendors { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 4px 12px; max-height: 260px; overflow: auto; margin-top: 8px; }
+  details summary { cursor: pointer; font-weight: 550; }
   .layout { display: grid; grid-template-columns: 190px 1fr; gap: 18px; align-items: start; }
   .sub { display: grid; gap: 2px; position: sticky; top: 0; }
   .sub button { text-align: left; border: 0; background: none; padding: 6px 10px; border-radius: 7px; font-weight: 500; color: var(--text); }

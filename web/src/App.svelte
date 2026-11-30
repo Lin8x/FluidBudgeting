@@ -15,21 +15,27 @@
   import Accounts from "./views/Accounts.svelte";
   import Investments from "./views/Investments.svelte";
   import Forecast from "./views/Forecast.svelte";
+  import Goals from "./views/Goals.svelte";
+  import Economy from "./views/Economy.svelte";
   import Apps from "./views/Apps.svelte";
   import Settings from "./views/Settings.svelte";
   import Onboarding from "./views/Onboarding.svelte";
 
-  const nav: { id: View; icon: string; section?: string }[] = [
+  const allNav: { id: View; icon: string; section?: string; feature?: string[] }[] = [
     { id: "overview", icon: "overview" },
+    { id: "goals", icon: "flag", feature: ["goals", "comparisons"] },
     { id: "spending", icon: "spending" },
     { id: "transactions", icon: "transactions" },
     { id: "budgets", icon: "budgets" },
     { id: "accounts", icon: "accounts", section: "wealth" },
-    { id: "investments", icon: "investments" },
-    { id: "forecast", icon: "forecast" },
+    { id: "investments", icon: "investments", feature: ["investments"] },
+    { id: "forecast", icon: "forecast", feature: ["net_worth"] },
+    { id: "economy", icon: "globe", feature: ["inflation", "salary_check", "benefits"] },
     { id: "apps", icon: "apps", section: "more" },
     { id: "settings", icon: "settings" },
   ];
+  const on = (f: string) => ui.settings.features?.[f] !== false;
+  const nav = $derived(allNav.filter((n) => !n.feature || n.feature.some(on)));
   const mobileNav: View[] = ["overview", "spending", "transactions", "accounts", "settings"];
 
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
@@ -160,13 +166,15 @@
         {:else if ui.view === "accounts"}<Accounts />
         {:else if ui.view === "investments"}<Investments />
         {:else if ui.view === "forecast"}<Forecast />
+        {:else if ui.view === "goals"}<Goals />
+        {:else if ui.view === "economy"}<Economy />
         {:else if ui.view === "apps"}<Apps />
         {:else}<Settings onlock={lockNow} />{/if}
       {/key}
     </main>
     <nav class="tabbar" aria-label={t("nav.label")}>
       {#each mobileNav as id}
-        {@const n = nav.find((x) => x.id === id)!}
+        {@const n = allNav.find((x) => x.id === id)!}
         <button aria-current={ui.view === id ? "page" : undefined} onclick={() => go(id)}><Icon name={n.icon} size={22} /><span>{t("nav." + id)}</span></button>
       {/each}
     </nav>

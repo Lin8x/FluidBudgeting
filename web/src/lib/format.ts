@@ -21,7 +21,10 @@ function nf(currency: string, compact: boolean, cents: boolean): Intl.NumberForm
 export function money(minor: number, opts: { cents?: boolean; compact?: boolean; sign?: boolean; currency?: string } = {}): string {
   if (ui.hideAmounts) return "•••••";
   const v = minor / 100;
-  const s = nf(opts.currency ?? ui.currency, !!opts.compact, opts.cents ?? Math.abs(v) < 1000).format(Math.abs(v));
+  // Compact only pays off from a thousand up; below that show whole units unless cents were asked for.
+  const compact = !!opts.compact && Math.abs(v) >= 1000;
+  const cents = opts.cents ?? (Math.abs(v) < 1000 && !opts.compact);
+  const s = nf(opts.currency ?? ui.currency, compact, cents).format(Math.abs(v));
   if (v < 0) return "−" + s;
   return opts.sign && v > 0 ? "+" + s : s;
 }

@@ -2,7 +2,7 @@
   import { call } from "../lib/core";
   import { money } from "../lib/format";
   import { t } from "../lib/i18n";
-  import { ui, refresh } from "../lib/state.svelte";
+  import { ui, refresh, toast } from "../lib/state.svelte";
   import Sheet from "../components/Sheet.svelte";
   import Icon from "../components/Icon.svelte";
 
@@ -42,6 +42,11 @@
     d.setMonth(d.getMonth() + n);
     month = d.toISOString().slice(0, 7);
   }
+  async function applyStd() {
+    const r = await call<{ added: number }>("apply_standards");
+    toast(r.added ? t("feat.applied", { n: r.added }) : t("feat.appliedNone"));
+    refresh();
+  }
 </script>
 
 <header class="vh">
@@ -49,6 +54,7 @@
   <button class="icon-btn" onclick={() => shift(-1)} aria-label={t("prevMonth")}><Icon name="back" /></button>
   <strong>{new Date(month + "-15T12:00").toLocaleDateString(undefined, { month: "long", year: "numeric" })}</strong>
   <button class="icon-btn" onclick={() => shift(1)} aria-label={t("nextMonth")}><Icon name="chevron" /></button>
+  {#if ui.settings.features?.standards !== false}<button class="btn" onclick={applyStd} title={t("feat.applyStdHelp")}><Icon name="target" />{t("bud.applyStd")}</button>{/if}
   <button class="btn primary" onclick={() => edit()}><Icon name="plus" />{t("addBudget")}</button>
 </header>
 

@@ -11,6 +11,19 @@
   let busy = $state(false);
   let prices = $state(true);
   let currency = $state(ui.currency);
+  let states = $state<any[]>([]);
+  let metros = $state<any[]>([]);
+  let about = $state({ job_title: "", state: "", metro: "", household: 1, children: 0, income: "" });
+  call("economy").then((e) => {
+    states = e.states;
+    metros = e.metros;
+  });
+  async function saveAbout(e: Event) {
+    e.preventDefault();
+    const value = { ...about, household: Number(about.household) || 1, children: Number(about.children) || 0, income: Math.round(parseFloat(String(about.income).replace(/[^0-9.]/g, "") || "0") * 100) };
+    await call("set_setting", { key: "profile", value });
+    step = 2;
+  }
 
   async function connect(e: Event) {
     e.preventDefault();
@@ -50,6 +63,25 @@
       {#if kind === "web"}<p class="warn small">{t("sf.webNote")}</p>{/if}
       <p class="faint small">{t("sf.privacy")}</p>
       <button class="btn plain" onclick={() => (step = 1)}>{t("ob.skipBank")}</button>
+    {:else if step === 1}
+      <Icon name="user" size={32} />
+      <h1 id="ob-title">{t("ob.aboutTitle")}</h1>
+      <p class="muted">{t("ob.aboutText")}</p>
+      <form class="stack" onsubmit={saveAbout}>
+        <label class="field"><span>{t("prof.job")}</span><input type="text" bind:value={about.job_title} placeholder={t("prof.jobHint")} /></label>
+        <label class="field"><span>{t("prof.state")}</span><select bind:value={about.state}><option value="">{t("prof.choose")}</option>{#each states as st}<option value={st.code}>{st.name}</option>{/each}</select></label>
+        {#if metros.some((m) => m.state === about.state)}
+          <label class="field"><span>{t("prof.metro")}</span><select bind:value={about.metro}><option value="">{t("prof.elsewhere")}</option>{#each metros.filter((m) => m.state === about.state) as m}<option value={m.id}>{m.name}</option>{/each}</select></label>
+        {/if}
+        <div class="two">
+          <label class="field"><span>{t("prof.household")}</span><input type="number" min="1" bind:value={about.household} /></label>
+          <label class="field"><span>{t("prof.children")}</span><input type="number" min="0" bind:value={about.children} /></label>
+        </div>
+        <label class="field"><span>{t("prof.income")}</span><input type="text" inputmode="decimal" bind:value={about.income} placeholder={t("prof.incomeHint")} /></label>
+        <p class="faint small">{t("prof.privacy")}</p>
+        <button class="btn primary big">{t("ob.next")}</button>
+      </form>
+      <button class="btn plain" onclick={() => (step = 2)}>{t("ob.skip")}</button>
     {:else}
       <Icon name="investments" size={32} />
       <h1 id="ob-title">{t("ob.autoTitle")}</h1>
@@ -67,6 +99,7 @@
   .ob > :global(svg) { color: var(--accent); }
   p { margin: 0; }
   .small { font-size: 12px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .steps { margin: 0; padding-left: 18px; color: var(--text-2); display: grid; gap: 4px; }
   .line { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   .line span { display: grid; }
