@@ -43,7 +43,7 @@ desktop() {
       ;;
     Darwin)
       cp "$b"/dmg/*.dmg dist/FluidBudgeting-macos-universal.dmg
-      cp "$b"/macos/*.app.tar.gz dist/FluidBudgeting-macos-universal.app.tar.gz
+      for s in "$b"/macos/*.app.tar.gz; do [ -f "$s" ] && cp "$s" dist/FluidBudgeting-macos-universal.app.tar.gz; done  # updater bundle (release builds only)
       for s in "$b"/macos/*.app.tar.gz.sig; do [ -f "$s" ] && cp "$s" dist/FluidBudgeting-macos-universal.app.tar.gz.sig; done
       ;;
     MINGW*|MSYS*|CYGWIN*)

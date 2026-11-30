@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "io.github.lin8x.fluidbudgeting.fbnative"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig { minSdk = 26 }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
