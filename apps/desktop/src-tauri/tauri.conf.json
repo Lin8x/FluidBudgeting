@@ -52,7 +52,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "PENDING-KEY-GENERATION",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDM0MTA5MjA2MkM3MjY2NzIKUldSeVpuSXNCcElRTk5JTjFLa0pFSzR3T0FId0Y5NHRHMkFKeGJzSlB4Q29aenMzRm5MMkROQTkK",
       "endpoints": ["https://github.com/Lin8x/FluidBudgeting/releases/latest/download/latest.json"],
       "windows": { "installMode": "passive" }
     }

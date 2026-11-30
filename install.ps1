@@ -18,7 +18,7 @@ $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 
 $Repo = "Lin8x/FluidBudgeting"
-$Fingerprint = "PENDING-KEY-GENERATION"   # filled in by scripts/make-signing-keys.sh
+$Fingerprint = "2D116D8599BEB88E4362DDCF90E9B8EB04331FA9"   # filled in by scripts/make-signing-keys.sh
 $AppId = "io.github.lin8x.fluidbudgeting"
 $AppDir = Join-Path $env:LOCALAPPDATA "FluidBudgeting"
 $UserData = Join-Path $env:APPDATA $AppId

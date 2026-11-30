@@ -10,7 +10,7 @@
 set -eu
 
 REPO="Lin8x/FluidBudgeting"
-FINGERPRINT="PENDING-KEY-GENERATION"   # filled in by scripts/make-signing-keys.sh
+FINGERPRINT="2D116D8599BEB88E4362DDCF90E9B8EB04331FA9"   # filled in by scripts/make-signing-keys.sh
 APP_ID="io.github.lin8x.fluidbudgeting"
 
 version=""

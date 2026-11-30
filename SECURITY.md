@@ -6,7 +6,7 @@ Please report privately, never in a public issue:
 
 * **GitHub:** [Report a vulnerability](https://github.com/Lin8x/FluidBudgeting/security/advisories/new) (preferred), or
 * **Email:** lin8x.github@gmail.com. Encrypt with the release key if you like
-  (fingerprint `PENDING-KEY-GENERATION-PRETTY`, [docs/release-key.asc](docs/release-key.asc)).
+  (fingerprint `2D11 6D85 99BE B88E 4362 DDCF 90E9 B8EB 0433 1FA9`, [docs/release-key.asc](docs/release-key.asc)).
 
 Include what you found, how to reproduce it, and the version (Settings > About > Copy diagnostics).
 You'll get a reply within 7 days. Fixes for serious issues ship as soon as they're ready, with a

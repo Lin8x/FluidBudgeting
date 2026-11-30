@@ -9,7 +9,7 @@ file from somewhere other than the [releases page](https://github.com/Lin8x/Flui
 |---|---|
 | Name | FluidBudgeting Releases &lt;lin8x.github@gmail.com&gt; |
 | Type | OpenPGP, Ed25519 |
-| Fingerprint | `PENDING-KEY-GENERATION-PRETTY` |
+| Fingerprint | `2D11 6D85 99BE B88E 4362 DDCF 90E9 B8EB 0433 1FA9` |
 | Where to get it | [`docs/release-key.asc`](release-key.asc) in this repository, or [keys.openpgp.org](https://keys.openpgp.org/search?q=lin8x.github%40gmail.com) |
 
 The same fingerprint is shown in the app under **Settings > About**. If the three places don't
@@ -46,7 +46,7 @@ $want = (Select-String "FluidBudgeting-windows-x64-setup.exe" SHA256SUMS).Line.S
 The APK signing certificate's SHA-256 is:
 
 ```
-PENDING-KEY-GENERATION-APK
+db7d03783936ff5026b9e68f5959a8797ce23ed213c7263ec34b67ec83cb48a2
 ```
 
 Check it with `apksigner verify --print-certs FluidBudgeting.apk`, or let
