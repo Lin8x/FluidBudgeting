@@ -1,0 +1,21 @@
+FluidBudgeting tracks your spending, budgets, investments and net worth, and keeps it all private.
+
+<b>Automatic</b>
+<ul>
+<li>Bank and card transactions sync on their own through SimpleFIN Bridge (read-only)</li>
+<li>Stock, fund and crypto prices update every hour</li>
+<li>Vendors are categorized for you. Move one to another category and it applies to past and future payments</li>
+<li>Net worth is recorded every day; budgets alert you when you go over</li>
+<li>Scheduled, encrypted backups</li>
+</ul>
+
+<b>Private</b>
+<ul>
+<li>Everything is encrypted on your device (Argon2id and AES-256-GCM) and hidden until you unlock it</li>
+<li>Fingerprint unlock, auto-lock, screenshot blocking and a privacy screen in the app switcher</li>
+<li>A decoy passphrase opens a believable fake budget</li>
+<li>Optional end-to-end encrypted sync through your own server</li>
+<li>No account, no ads, no tracking</li>
+</ul>
+
+You can also import CSV, OFX, QFX and QIF files from any bank.

@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.9.0.schema.json
+PackageIdentifier: Lin8x.FluidBudgeting
+PackageVersion: "@VERSION@"
+PackageLocale: en-US
+Publisher: Lin8x
+PublisherUrl: https://github.com/Lin8x
+PublisherSupportUrl: https://github.com/Lin8x/FluidBudgeting/issues
+PackageName: FluidBudgeting
+PackageUrl: https://github.com/Lin8x/FluidBudgeting
+License: Apache-2.0
+LicenseUrl: https://github.com/Lin8x/FluidBudgeting/blob/main/LICENSE
+ShortDescription: Private, automatic budgeting
+Description: Track spending, budgets, investments and net worth. Banks sync through SimpleFIN, prices update automatically, and everything is encrypted on your device.
+Moniker: fluidbudgeting
+Tags: [budget, finance, money, personal-finance, investments]
+ReleaseNotesUrl: https://github.com/Lin8x/FluidBudgeting/releases/tag/v@VERSION@
+ManifestType: defaultLocale
+ManifestVersion: 1.9.0

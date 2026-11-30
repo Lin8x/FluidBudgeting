@@ -1,0 +1,39 @@
+name: fluidbudgeting
+title: FluidBudgeting
+base: core24
+version: "@VERSION@"
+summary: Private, automatic budgeting
+description: |
+  Track spending, budgets, investments and net worth. Banks sync on their own through SimpleFIN,
+  prices update automatically, and everything is encrypted on your device. Includes a decoy
+  passphrase, scheduled encrypted backups and optional end-to-end encrypted sync.
+license: Apache-2.0
+website: https://github.com/Lin8x/FluidBudgeting
+contact: lin8x.github@gmail.com
+icon: ../../apps/desktop/src-tauri/icons/128x128@2x.png
+grade: stable
+confinement: strict
+platforms:
+  amd64:
+  arm64:
+
+apps:
+  fluidbudgeting:
+    command: usr/bin/fluidbudgeting
+    desktop: usr/share/applications/io.github.lin8x.fluidbudgeting.desktop
+    extensions: [gnome]
+    plugs: [network, desktop, desktop-legacy, wayland, x11, opengl]
+
+parts:
+  fluidbudgeting:
+    plugin: dump
+    source: https://github.com/Lin8x/FluidBudgeting/releases/download/v@VERSION@/FluidBudgeting-linux-$CRAFT_ARCH_BUILD_FOR.deb
+    source-type: deb
+    override-prime: |
+      craftctl default
+      mkdir -p usr/share/applications
+      sed 's|^Icon=.*|Icon=${SNAP}/meta/gui/icon.png|' $CRAFT_PROJECT_DIR/packaging/linux/io.github.lin8x.fluidbudgeting.desktop \
+        > usr/share/applications/io.github.lin8x.fluidbudgeting.desktop
+    stage-packages:
+      - libwebkit2gtk-4.1-0
+      - libayatana-appindicator3-1

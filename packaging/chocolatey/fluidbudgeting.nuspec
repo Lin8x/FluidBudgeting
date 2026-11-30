@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>fluidbudgeting</id>
+    <version>@VERSION@</version>
+    <title>FluidBudgeting</title>
+    <authors>Lin8x</authors>
+    <owners>Lin8x</owners>
+    <projectUrl>https://github.com/Lin8x/FluidBudgeting</projectUrl>
+    <projectSourceUrl>https://github.com/Lin8x/FluidBudgeting</projectSourceUrl>
+    <bugTrackerUrl>https://github.com/Lin8x/FluidBudgeting/issues</bugTrackerUrl>
+    <licenseUrl>https://github.com/Lin8x/FluidBudgeting/blob/main/LICENSE</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <iconUrl>https://raw.githubusercontent.com/Lin8x/FluidBudgeting/main/docs/images/logo.png</iconUrl>
+    <summary>Private, automatic budgeting</summary>
+    <description>Track spending, budgets, investments and net worth. Banks sync through SimpleFIN, prices update automatically, and everything is encrypted on your device. Includes a decoy passphrase, scheduled encrypted backups and optional end-to-end encrypted sync.</description>
+    <releaseNotes>https://github.com/Lin8x/FluidBudgeting/releases/tag/v@VERSION@</releaseNotes>
+    <tags>budget finance money investments net-worth</tags>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>

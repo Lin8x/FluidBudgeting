@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=FluidBudgeting
+GenericName=Budget
+Comment=Private, automatic budgeting
+Exec=fluidbudgeting %U
+Icon=io.github.lin8x.fluidbudgeting
+Terminal=false
+Categories=Office;Finance;
+Keywords=budget;money;finance;spending;investments;net worth;
+StartupWMClass=FluidBudgeting
+MimeType=x-scheme-handler/fluidbudgeting;

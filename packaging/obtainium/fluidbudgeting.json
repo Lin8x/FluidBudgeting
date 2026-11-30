@@ -1,0 +1,8 @@
+{
+  "id": "io.github.lin8x.fluidbudgeting",
+  "url": "https://github.com/Lin8x/FluidBudgeting",
+  "author": "Lin8x",
+  "name": "FluidBudgeting",
+  "preferredApkIndex": 0,
+  "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"apkFilterRegEx\":\"^FluidBudgeting\\\\.apk$\",\"verifyLatestTag\":true}"
+}

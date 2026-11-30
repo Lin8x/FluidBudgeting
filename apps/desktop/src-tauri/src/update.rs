@@ -112,8 +112,13 @@ fn detect(app: &AppHandle) -> InstallInfo {
             // package through PolicyKit.
             return m("direct", None);
         }
-        if lower.contains(".local/share/fluidbudgeting") || lower.contains("appdata\\local\\fluidbudgeting") {
-            return m("script", None); // install.sh / install.ps1: same as direct downloads
+        if lower.contains("appdata\\local\\fluidbudgeting") {
+            return m("script", None); // install.ps1: verified in-place swap, like the portable zip
+        }
+        if lower.contains(".local/share/fluidbudgeting") {
+            // install.sh: run the copy it left next to the app; it verifies GPG + SHA-256 itself.
+            let dir = std::path::Path::new(&exe).parent().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
+            return m("script-sh", Some(&format!("sh {dir}/install.sh")));
         }
         m("direct", None)
     }
@@ -323,7 +328,7 @@ async fn install_direct(app: &AppHandle, channel: &str, info: &InstallInfo) -> R
     let u = app.updater_builder().endpoints(vec![endpoint(channel).parse::<tauri::Url>().map_err(|e| e.to_string())?]).map_err(|e| e.to_string())?.build().map_err(|e| e.to_string())?;
     let up = u.check().await.map_err(|e| e.to_string())?.ok_or("Already up to date")?;
     let version = up.version.clone();
-    if info.method == "portable" {
+    if info.method == "portable" || (cfg!(windows) && info.method == "script") {
         return portable::install(app, &version).await;
     }
     let file = up.download_url.path_segments().and_then(|mut s| s.next_back()).unwrap_or("").to_string();

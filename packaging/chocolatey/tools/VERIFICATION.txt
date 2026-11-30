@@ -1,0 +1,5 @@
+VERIFICATION
+The installer is downloaded from the official GitHub release:
+https://github.com/Lin8x/FluidBudgeting/releases
+Its SHA-256 is listed in SHA256SUMS on that release, which is signed with the FluidBudgeting
+release key (see docs/verify.md in the repository).

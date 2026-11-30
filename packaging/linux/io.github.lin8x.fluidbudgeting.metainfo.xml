@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.lin8x.fluidbudgeting</id>
+  <name>FluidBudgeting</name>
+  <summary>Private, automatic budgeting</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <developer id="io.github.lin8x">
+    <name>Lin8x</name>
+  </developer>
+  <update_contact>lin8x.github@gmail.com</update_contact>
+  <description>
+    <p>Track spending, budgets, investments and net worth in one place. Banks sync on their own
+    through SimpleFIN, investment prices update automatically, and everything is encrypted on your
+    device and hidden until you unlock it.</p>
+    <ul>
+      <li>Biggest payments, spending by category and vendor, and budgets with rollover</li>
+      <li>Net worth history and 30-year forecasts with conservative, expected and optimistic lines</li>
+      <li>Move a vendor to another category once and it applies to past and future payments</li>
+      <li>Decoy passphrase that opens a believable fake budget</li>
+      <li>Optional end-to-end encrypted sync through your own server</li>
+      <li>Scheduled, encrypted backups to many destinations</li>
+      <li>No account and no telemetry</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.github.lin8x.fluidbudgeting.desktop</launchable>
+  <url type="homepage">https://github.com/Lin8x/FluidBudgeting</url>
+  <url type="bugtracker">https://github.com/Lin8x/FluidBudgeting/issues</url>
+  <url type="vcs-browser">https://github.com/Lin8x/FluidBudgeting</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Overview with net worth, spending and budgets (sample data)</caption>
+      <image>https://raw.githubusercontent.com/Lin8x/FluidBudgeting/main/docs/images/screenshot-overview.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Spending by category (sample data)</caption>
+      <image>https://raw.githubusercontent.com/Lin8x/FluidBudgeting/main/docs/images/screenshot-spending.png</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <categories>
+    <category>Office</category>
+    <category>Finance</category>
+  </categories>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

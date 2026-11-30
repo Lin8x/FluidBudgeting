@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.9.0.schema.json
+PackageIdentifier: Lin8x.FluidBudgeting
+PackageVersion: "@VERSION@"
+InstallerLocale: en-US
+Scope: user
+UpgradeBehavior: install
+ReleaseDate: "@DATE@"
+Installers:
+  - Architecture: x64
+    InstallerType: nullsoft
+    InstallerUrl: https://github.com/Lin8x/FluidBudgeting/releases/download/v@VERSION@/FluidBudgeting-windows-x64-setup.exe
+    InstallerSha256: "@SHA256U:FluidBudgeting-windows-x64-setup.exe@"
+  - Architecture: x64
+    InstallerType: wix
+    Scope: machine
+    InstallerUrl: https://github.com/Lin8x/FluidBudgeting/releases/download/v@VERSION@/FluidBudgeting-windows-x64.msi
+    InstallerSha256: "@SHA256U:FluidBudgeting-windows-x64.msi@"
+ManifestType: installer
+ManifestVersion: 1.9.0

@@ -1,0 +1,42 @@
+# Flatpak manifest. Repackages the official .deb (same binary as every other Linux channel),
+# so the Flatpak and the GPG-verified release are byte-identical.
+id: io.github.lin8x.fluidbudgeting
+runtime: org.gnome.Platform
+runtime-version: "48"
+sdk: org.gnome.Sdk
+command: fluidbudgeting
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --share=network
+  # Notifications for budget alerts and failed backups.
+  - --talk-name=org.freedesktop.Notifications
+modules:
+  - name: fluidbudgeting
+    buildsystem: simple
+    sources:
+      - type: file
+        dest-filename: fluidbudgeting.deb
+        only-arches: [x86_64]
+        url: https://github.com/Lin8x/FluidBudgeting/releases/download/v@VERSION@/FluidBudgeting-linux-amd64.deb
+        sha256: "@SHA256:FluidBudgeting-linux-amd64.deb@"
+      - type: file
+        dest-filename: fluidbudgeting.deb
+        only-arches: [aarch64]
+        url: https://github.com/Lin8x/FluidBudgeting/releases/download/v@VERSION@/FluidBudgeting-linux-arm64.deb
+        sha256: "@SHA256:FluidBudgeting-linux-arm64.deb@"
+      - type: file
+        path: ../linux/io.github.lin8x.fluidbudgeting.desktop
+      - type: file
+        path: ../linux/io.github.lin8x.fluidbudgeting.metainfo.xml
+      - type: file
+        path: ../../apps/desktop/src-tauri/icons/128x128@2x.png
+        dest-filename: icon-256.png
+    build-commands:
+      - ar x fluidbudgeting.deb && tar -xf data.tar.*
+      - install -Dm755 usr/bin/fluidbudgeting /app/bin/fluidbudgeting
+      - install -Dm644 io.github.lin8x.fluidbudgeting.desktop /app/share/applications/io.github.lin8x.fluidbudgeting.desktop
+      - install -Dm644 io.github.lin8x.fluidbudgeting.metainfo.xml /app/share/metainfo/io.github.lin8x.fluidbudgeting.metainfo.xml
+      - install -Dm644 icon-256.png /app/share/icons/hicolor/256x256/apps/io.github.lin8x.fluidbudgeting.png
