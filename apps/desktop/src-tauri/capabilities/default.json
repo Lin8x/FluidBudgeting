@@ -1,0 +1,14 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "What the FluidBudgeting window may do. Nothing else is allowed.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "core:event:default",
+    "opener:allow-open-url",
+    "notification:default",
+    "process:allow-restart",
+    "fbnative:default"
+  ]
+}

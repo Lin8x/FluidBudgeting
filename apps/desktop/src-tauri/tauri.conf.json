@@ -1,0 +1,60 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "FluidBudgeting",
+  "mainBinaryName": "fluidbudgeting",
+  "identifier": "io.github.lin8x.fluidbudgeting",
+  "build": {
+    "frontendDist": "../../../web/dist",
+    "devUrl": "http://localhost:5173",
+    "beforeDevCommand": { "script": "npm run dev", "cwd": "../../../web" },
+    "beforeBuildCommand": { "script": "npm run build", "cwd": "../../../web" }
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "FluidBudgeting",
+        "width": 1180,
+        "height": 780,
+        "minWidth": 380,
+        "minHeight": 520,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "transparent": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: asset:; connect-src 'self' ipc: http://ipc.localhost https:; object-src 'none'; base-uri 'self'",
+      "freezePrototype": true
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["deb", "rpm", "appimage", "nsis", "msi", "dmg", "app"],
+    "createUpdaterArtifacts": true,
+    "category": "Finance",
+    "shortDescription": "Private, local-first budgeting",
+    "longDescription": "Track spending, budgets, investments and net worth. Encrypted on your device, with automatic bank sync, decoy mode and optional self-hosted sync.",
+    "copyright": "Copyright 2026 Lin8x",
+    "license": "Apache-2.0",
+    "homepage": "https://github.com/Lin8x/FluidBudgeting",
+    "publisher": "Lin8x",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "linux": {
+      "deb": { "desktopTemplate": null, "section": "utils" },
+      "appimage": { "bundleMediaFramework": false }
+    },
+    "windows": {
+      "nsis": { "installMode": "currentUser" },
+      "wix": { "language": "en-US" }
+    },
+    "macOS": { "minimumSystemVersion": "11.0", "signingIdentity": "-" },
+    "android": { "minSdkVersion": 26 }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "PENDING-KEY-GENERATION",
+      "endpoints": ["https://github.com/Lin8x/FluidBudgeting/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
+  }
+}

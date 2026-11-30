@@ -2,7 +2,8 @@ import { defineConfig, type Plugin } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { readFileSync } from "node:fs";
 
-const version = readFileSync(new URL("../VERSION", import.meta.url), "utf8").trim();
+// The one place the version lives: [workspace.package] in the root Cargo.toml.
+const version = /\[workspace\.package\][^[]*?version\s*=\s*"([^"]+)"/.exec(readFileSync(new URL("../Cargo.toml", import.meta.url), "utf8"))![1];
 
 /** Emits sw.js with the list of built files to precache, so the app works offline. */
 function serviceWorker(): Plugin {

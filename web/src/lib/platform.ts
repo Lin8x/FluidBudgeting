@@ -193,7 +193,7 @@ export async function biometricEnroll(token: string): Promise<string> {
   if (isTauri && isAndroid) {
     const b = await import("@tauri-apps/plugin-biometric");
     await b.authenticate("Turn on fingerprint or face unlock", { allowDeviceCredential: false });
-    await invoke("keystore_put", { value: token });
+    await invoke("plugin:fbnative|keystore_put", { value: token });
     return JSON.stringify({ t: "keystore" });
   }
   const { key, credId } = await prfKey();
@@ -207,7 +207,7 @@ export async function biometricUnlock(stored: string): Promise<string> {
   if (s.t === "keystore") {
     const b = await import("@tauri-apps/plugin-biometric");
     await b.authenticate("Unlock FluidBudgeting", { allowDeviceCredential: false });
-    return invoke<string>("keystore_get");
+    return invoke<string>("plugin:fbnative|keystore_get");
   }
   const { key } = await prfKey(s.id);
   const p = await crypto.subtle.decrypt({ name: "AES-GCM", iv: dec(s.iv) }, key, dec(s.c));

@@ -1,0 +1,3 @@
+[default]
+description = "Everything FluidBudgeting's own window needs."
+permissions = ["allow-install-source", "allow-install-apk", "allow-keystore-put", "allow-keystore-get", "allow-keystore-clear", "allow-app-cert-sha256", "allow-set-secure"]
