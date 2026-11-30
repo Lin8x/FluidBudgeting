@@ -26,7 +26,7 @@ if [ "$(uname -s)" = Linux ] && ! pkg-config --exists webkit2gtk-4.1 2>/dev/null
 fi
 if [ $android = 1 ]; then
   [ -n "${ANDROID_HOME:-}" ] || warn "Set ANDROID_HOME and NDK_HOME (Android Studio > SDK Manager)"
-  [ -d apps/desktop/src-tauri/gen/android ] || (cd web && pnpm exec tauri android init --ci)
+  [ -d apps/desktop/src-tauri/gen/android ] || tauri android init --ci
 fi
 if [ $ios = 1 ] && [ "$(uname -s)" = Darwin ]; then
   have xcodegen || brew install xcodegen

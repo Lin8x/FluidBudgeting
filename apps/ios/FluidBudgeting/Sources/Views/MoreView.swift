@@ -419,7 +419,7 @@ struct DataSettings: View {
 
     var body: some View {
         Form {
-            SwiftUI.Section("Export") {
+            SwiftUI.Section {
                 if let json {
                     ShareLink(item: json, preview: SharePreview("FluidBudgeting export (JSON)")) { Label("Export JSON", systemImage: "curlybraces") }
                 }
@@ -431,6 +431,8 @@ struct DataSettings: View {
                 } else {
                     ProgressView()
                 }
+            } header: {
+                Text("Export")
             } footer: {
                 Text("JSON and CSV exports are not encrypted. Backups use your backup passphrase if you set one.")
             }

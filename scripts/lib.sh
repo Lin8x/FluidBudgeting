@@ -11,3 +11,5 @@ export VERSION
 VERSION="$(sed -n '/^\[workspace.package\]/,/^\[/ s/^version *= *"\(.*\)"/\1/p' Cargo.toml)"
 export WASM_BINDGEN_VERSION
 WASM_BINDGEN_VERSION="$(sed -n '/name = "wasm-bindgen"$/{n;s/version = "\(.*\)"/\1/p;q}' Cargo.lock)"
+# Tauri CLI from web/node_modules, run where it can find src-tauri/tauri.conf.json.
+tauri() { (cd "$ROOT/apps/desktop" && "$ROOT/web/node_modules/.bin/tauri" "$@"); }

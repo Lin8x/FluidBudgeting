@@ -21,7 +21,7 @@ desktop() {
   say "Desktop ($os $arch)"
   # TAURI_TARGET (e.g. universal-apple-darwin) and TAURI_ARGS come from CI.
   # shellcheck disable=SC2086
-  (cd web && pnpm exec tauri build ${TAURI_TARGET:+--target $TAURI_TARGET} ${TAURI_ARGS:-})
+  tauri build ${TAURI_TARGET:+--target $TAURI_TARGET} ${TAURI_ARGS:-}
   rel=target/${TAURI_TARGET:+$TAURI_TARGET/}release
   b=$rel/bundle
   case "$os" in
@@ -57,9 +57,9 @@ desktop() {
 
 android() {
   say "Android"
-  [ -d apps/desktop/src-tauri/gen/android ] || (cd web && pnpm exec tauri android init --ci)
+  [ -d apps/desktop/src-tauri/gen/android ] || tauri android init --ci
   scripts/android-signing.sh
-  (cd web && pnpm exec tauri android build --apk)
+  tauri android build --apk
   apk="$(ls apps/desktop/src-tauri/gen/android/app/build/outputs/apk/universal/release/*.apk | head -1)"
   cp "$apk" dist/FluidBudgeting.apk
 }

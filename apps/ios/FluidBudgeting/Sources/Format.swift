@@ -9,10 +9,12 @@ enum Fmt {
         if hidden { return "•••••" }
         let v = Double(minor) / 100
         var style = FloatingPointFormatStyle<Double>.Currency(code: currency)
-        if compact && abs(v) >= 10_000 {
-            style = style.notation(.compactName).precision(.significantDigits(3))
-        }
         if sign { style = style.sign(strategy: .always()) }
+        if compact && abs(v) >= 10_000 {
+            // "$1.2M" style, which Foundation only offers for currency on iOS 18+.
+            let (div, suffix): (Double, String) = abs(v) >= 1_000_000_000 ? (1e9, "B") : abs(v) >= 1_000_000 ? (1e6, "M") : (1e3, "K")
+            return (v / div).formatted(style.precision(.significantDigits(1...3))) + suffix
+        }
         return v.formatted(style)
     }
 
