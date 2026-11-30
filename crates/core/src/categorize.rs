@@ -1,0 +1,344 @@
+//! Vendor normalization and automatic categorization.
+//!
+//! Order of precedence for a transaction's category:
+//! 1. the transaction's own override,
+//! 2. the user's vendor rule (moving a vendor to a category creates one),
+//! 3. the built-in vendor dictionary,
+//! 4. "other" (or "income" for money in).
+
+use crate::model::{Category, Link};
+
+/// Turn a raw bank payee into a stable vendor key.
+/// `"SQ *BLUE BOTTLE COFFEE #123 SAN FRANCISCO CA"` -> `"blue bottle coffee"`.
+pub fn vendor_key(payee: &str) -> String {
+    let mut s = payee.to_lowercase();
+    for p in [
+        "pos debit ", "pos purchase ", "debit card purchase ", "purchase authorized on ", "recurring payment ",
+        "checkcard ", "check card ", "visa direct ", "ach debit ", "ach credit ", "online payment ", "card purchase ",
+        "sq *", "sq*", "tst* ", "tst*", "sp * ", "sp *", "sp*", "pp*", "paypal *", "paypal*", "dd *", "dd*", "pos ",
+        "py *", "in *", "apl*", "ppl*", "bt*", "wpy*", "fs *", "ck*",
+    ] {
+        if let Some(rest) = s.strip_prefix(p) {
+            s = rest.to_string();
+        }
+    }
+    // Remove reference numbers, store numbers, dates, URLs, and trailing state codes.
+    let words: Vec<&str> = s
+        .split(|c: char| c.is_whitespace() || c == '*' || c == '#' || c == ',')
+        .filter(|w| !w.is_empty())
+        .collect();
+    let mut out: Vec<String> = Vec::new();
+    for w in words {
+        let digits = w.chars().filter(|c| c.is_ascii_digit()).count();
+        if digits >= 2 && digits * 2 >= w.len() {
+            break; // a store/reference number usually ends the vendor name
+        }
+        let w = w.trim_matches(|c: char| !c.is_alphanumeric() && c != '&' && c != '\'');
+        let w = w.trim_start_matches("www.");
+        let w = w.split(".com").next().unwrap_or(w);
+        if w.is_empty() {
+            continue;
+        }
+        out.push(w.to_string());
+        if out.len() >= 4 {
+            break;
+        }
+    }
+    // Drop a trailing two-letter US state / country code.
+    if out.len() > 1 && out.last().map_or(false, |w| w.len() == 2 && STATES.contains(&w.as_str())) {
+        out.pop();
+    }
+    let key = out.join(" ");
+    // Collapse known brands to a single key ("amazon mktp us" -> "amazon").
+    for (needle, brand, _) in VENDORS {
+        if has_words(&key, needle) {
+            return brand.to_string();
+        }
+    }
+    if key.is_empty() { payee.trim().to_lowercase() } else { key }
+}
+
+/// Category from the built-in dictionary, if the vendor is known.
+pub fn builtin_category(vendor: &str) -> Option<&'static str> {
+    VENDORS.iter().find(|(n, b, _)| vendor == *b || has_words(vendor, n)).map(|(_, _, c)| *c)
+}
+
+/// Whole-word containment, so "irs" doesn't match "first" and "tax" doesn't match "taxi".
+fn has_words(hay: &str, needle: &str) -> bool {
+    let needle = needle.trim();
+    hay == needle
+        || hay.starts_with(&format!("{needle} "))
+        || hay.ends_with(&format!(" {needle}"))
+        || hay.contains(&format!(" {needle} "))
+}
+
+/// Title-case a vendor key for display.
+pub fn display_name(vendor: &str) -> String {
+    vendor
+        .split(' ')
+        .map(|w| {
+            let mut c = w.chars();
+            match c.next() {
+                Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
+                None => String::new(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+const STATES: &[&str] = &[
+    "al", "ak", "az", "ar", "ca", "co", "ct", "de", "fl", "ga", "hi", "id", "il", "in", "ia", "ks", "ky", "la", "me", "md",
+    "ma", "mi", "mn", "ms", "mo", "mt", "ne", "nv", "nh", "nj", "nm", "ny", "nc", "nd", "oh", "ok", "or", "pa", "ri", "sc",
+    "sd", "tn", "tx", "ut", "vt", "va", "wa", "wv", "wi", "wy", "dc", "us", "uk", "gb",
+];
+
+/// (substring to match, canonical vendor key, category id)
+pub const VENDORS: &[(&str, &str, &str)] = &[
+    ("amazon prime", "amazon prime", "subscriptions"),
+    ("amzn", "amazon", "shopping"),
+    ("amazon", "amazon", "shopping"),
+    ("walmart", "walmart", "groceries"),
+    ("wal-mart", "walmart", "groceries"),
+    ("target", "target", "shopping"),
+    ("costco", "costco", "groceries"),
+    ("whole foods", "whole foods", "groceries"),
+    ("wholefds", "whole foods", "groceries"),
+    ("trader joe", "trader joe's", "groceries"),
+    ("kroger", "kroger", "groceries"),
+    ("safeway", "safeway", "groceries"),
+    ("aldi", "aldi", "groceries"),
+    ("publix", "publix", "groceries"),
+    ("h-e-b", "heb", "groceries"),
+    ("wegmans", "wegmans", "groceries"),
+    ("instacart", "instacart", "groceries"),
+    ("tesco", "tesco", "groceries"),
+    ("sainsbury", "sainsbury's", "groceries"),
+    ("lidl", "lidl", "groceries"),
+    ("starbucks", "starbucks", "coffee"),
+    ("dunkin", "dunkin'", "coffee"),
+    ("blue bottle", "blue bottle", "coffee"),
+    ("peet", "peet's coffee", "coffee"),
+    ("tim hortons", "tim hortons", "coffee"),
+    ("mcdonald", "mcdonald's", "dining"),
+    ("chipotle", "chipotle", "dining"),
+    ("subway", "subway", "dining"),
+    ("chick-fil-a", "chick-fil-a", "dining"),
+    ("taco bell", "taco bell", "dining"),
+    ("wendy", "wendy's", "dining"),
+    ("burger king", "burger king", "dining"),
+    ("domino", "domino's", "dining"),
+    ("pizza hut", "pizza hut", "dining"),
+    ("panera", "panera", "dining"),
+    ("sweetgreen", "sweetgreen", "dining"),
+    ("doordash", "doordash", "dining"),
+    ("grubhub", "grubhub", "dining"),
+    ("uber eats", "uber eats", "dining"),
+    ("ubereats", "uber eats", "dining"),
+    ("deliveroo", "deliveroo", "dining"),
+    ("uber", "uber", "transport"),
+    ("lyft", "lyft", "transport"),
+    ("bolt", "bolt", "transport"),
+    ("mta", "mta", "transport"),
+    ("clipper", "clipper", "transport"),
+    ("bart", "bart", "transport"),
+    ("amtrak", "amtrak", "travel"),
+    ("shell", "shell", "fuel"),
+    ("chevron", "chevron", "fuel"),
+    ("exxon", "exxon", "fuel"),
+    ("mobil", "mobil", "fuel"),
+    ("bp ", "bp", "fuel"),
+    ("arco", "arco", "fuel"),
+    ("valero", "valero", "fuel"),
+    ("sunoco", "sunoco", "fuel"),
+    ("wawa", "wawa", "fuel"),
+    ("speedway", "speedway", "fuel"),
+    ("netflix", "netflix", "subscriptions"),
+    ("spotify", "spotify", "subscriptions"),
+    ("hulu", "hulu", "subscriptions"),
+    ("disney plus", "disney+", "subscriptions"),
+    ("disneyplus", "disney+", "subscriptions"),
+    ("hbo max", "max", "subscriptions"),
+    ("youtube", "youtube", "subscriptions"),
+    ("itunes", "apple services", "subscriptions"),
+    ("google storage", "google one", "subscriptions"),
+    ("google one", "google one", "subscriptions"),
+    ("microsoft", "microsoft", "subscriptions"),
+    ("adobe", "adobe", "subscriptions"),
+    ("dropbox", "dropbox", "subscriptions"),
+    ("openai", "openai", "subscriptions"),
+    ("anthropic", "anthropic", "subscriptions"),
+    ("patreon", "patreon", "subscriptions"),
+    ("audible", "audible", "subscriptions"),
+    ("peloton", "peloton", "health"),
+    ("planet fitness", "planet fitness", "health"),
+    ("cvs", "cvs", "health"),
+    ("walgreens", "walgreens", "health"),
+    ("rite aid", "rite aid", "health"),
+    ("comcast", "comcast", "utilities"),
+    ("xfinity", "xfinity", "utilities"),
+    ("verizon", "verizon", "utilities"),
+    ("at&t", "at&t", "utilities"),
+    ("t-mobile", "t-mobile", "utilities"),
+    ("spectrum", "spectrum", "utilities"),
+    ("pg&e", "pg&e", "utilities"),
+    ("con ed", "con edison", "utilities"),
+    ("duke energy", "duke energy", "utilities"),
+    ("electric", "electric", "utilities"),
+    ("water", "water", "utilities"),
+    ("rent", "rent", "housing"),
+    ("mortgage", "mortgage", "housing"),
+    ("home depot", "home depot", "housing"),
+    ("lowe's", "lowe's", "housing"),
+    ("lowes", "lowe's", "housing"),
+    ("ikea", "ikea", "shopping"),
+    ("best buy", "best buy", "shopping"),
+    ("apple store", "apple store", "shopping"),
+    ("ebay", "ebay", "shopping"),
+    ("etsy", "etsy", "shopping"),
+    ("shein", "shein", "shopping"),
+    ("temu", "temu", "shopping"),
+    ("nike", "nike", "shopping"),
+    ("zara", "zara", "shopping"),
+    ("h&m", "h&m", "shopping"),
+    ("sephora", "sephora", "personal"),
+    ("ulta", "ulta", "personal"),
+    ("steam", "steam", "entertainment"),
+    ("playstation", "playstation", "entertainment"),
+    ("xbox", "xbox", "entertainment"),
+    ("nintendo", "nintendo", "entertainment"),
+    ("amc", "amc theatres", "entertainment"),
+    ("ticketmaster", "ticketmaster", "entertainment"),
+    ("airbnb", "airbnb", "travel"),
+    ("delta air", "delta", "travel"),
+    ("united air", "united", "travel"),
+    ("american air", "american airlines", "travel"),
+    ("southwest", "southwest", "travel"),
+    ("jetblue", "jetblue", "travel"),
+    ("marriott", "marriott", "travel"),
+    ("hilton", "hilton", "travel"),
+    ("expedia", "expedia", "travel"),
+    ("booking", "booking.com", "travel"),
+    ("geico", "geico", "insurance"),
+    ("state farm", "state farm", "insurance"),
+    ("progressive", "progressive", "insurance"),
+    ("allstate", "allstate", "insurance"),
+    ("lemonade", "lemonade", "insurance"),
+    ("chewy", "chewy", "pets"),
+    ("petco", "petco", "pets"),
+    ("petsmart", "petsmart", "pets"),
+    ("irs", "irs", "taxes"),
+    ("tax", "tax", "taxes"),
+    ("payroll", "payroll", "income"),
+    ("direct dep", "payroll", "income"),
+    ("salary", "payroll", "income"),
+    ("interest paid", "interest", "income"),
+    ("dividend", "dividend", "income"),
+    ("venmo", "venmo", "transfers"),
+    ("zelle", "zelle", "transfers"),
+    ("cash app", "cash app", "transfers"),
+    ("transfer", "transfer", "transfers"),
+    ("autopay", "card payment", "transfers"),
+    ("payment thank you", "card payment", "transfers"),
+    ("atm", "atm", "cash"),
+    ("overdraft", "bank fee", "fees"),
+    ("monthly service fee", "bank fee", "fees"),
+    ("foreign transaction fee", "bank fee", "fees"),
+    ("coursera", "coursera", "education"),
+    ("udemy", "udemy", "education"),
+    ("tuition", "tuition", "education"),
+];
+
+pub fn default_categories() -> Vec<Category> {
+    let c = |id: &str, name: &str, group: &str, color: &str, icon: &str| Category {
+        id: id.into(),
+        name: name.into(),
+        group: group.into(),
+        color: color.into(),
+        icon: icon.into(),
+        income: id == "income",
+        excluded: id == "transfers",
+    };
+    vec![
+        c("housing", "Housing", "Essentials", "#5e5ce6", "house"),
+        c("utilities", "Utilities", "Essentials", "#64d2ff", "bolt"),
+        c("groceries", "Groceries", "Essentials", "#30d158", "cart"),
+        c("transport", "Transport", "Essentials", "#0a84ff", "car"),
+        c("fuel", "Fuel", "Essentials", "#ff9f0a", "fuel"),
+        c("insurance", "Insurance", "Essentials", "#8e8e93", "shield"),
+        c("health", "Health", "Essentials", "#ff375f", "heart"),
+        c("dining", "Dining out", "Lifestyle", "#ff6b3d", "fork"),
+        c("coffee", "Coffee", "Lifestyle", "#a2845e", "cup"),
+        c("shopping", "Shopping", "Lifestyle", "#bf5af2", "bag"),
+        c("entertainment", "Entertainment", "Lifestyle", "#ff2d55", "ticket"),
+        c("subscriptions", "Subscriptions", "Lifestyle", "#7d7aff", "repeat"),
+        c("travel", "Travel", "Lifestyle", "#40c8e0", "plane"),
+        c("personal", "Personal care", "Lifestyle", "#ff8fab", "sparkle"),
+        c("pets", "Pets", "Lifestyle", "#c69c6d", "paw"),
+        c("education", "Education", "Growth", "#32ade6", "book"),
+        c("gifts", "Gifts & giving", "Growth", "#ffd60a", "gift"),
+        c("taxes", "Taxes", "Obligations", "#636366", "doc"),
+        c("fees", "Fees", "Obligations", "#ff453a", "warn"),
+        c("cash", "Cash", "Other", "#34c759", "cash"),
+        c("other", "Other", "Other", "#98989d", "dots"),
+        c("income", "Income", "Income", "#30d158", "arrow-down"),
+        c("transfers", "Transfers", "Other", "#aeaeb2", "arrows"),
+    ]
+}
+
+/// Presets for "Linked apps". On iOS the web link is a universal link: it opens the
+/// bank's app when it's installed, and the website otherwise.
+pub fn default_links() -> Vec<Link> {
+    let l = |id: &str, name: &str, web: &str, android: &str, kind: &str| Link {
+        id: id.into(),
+        name: name.into(),
+        web: web.into(),
+        ios: String::new(),
+        android: android.into(),
+        kind: kind.into(),
+    };
+    vec![
+        l("chase", "Chase", "https://www.chase.com", "com.chase.sig.android", "bank"),
+        l("bofa", "Bank of America", "https://www.bankofamerica.com", "com.infonow.bofa", "bank"),
+        l("wellsfargo", "Wells Fargo", "https://www.wellsfargo.com", "com.wf.wellsfargomobile", "bank"),
+        l("capitalone", "Capital One", "https://www.capitalone.com", "com.konylabs.capitalone", "bank"),
+        l("citi", "Citi", "https://online.citi.com", "com.citi.citimobile", "bank"),
+        l("amex", "American Express", "https://www.americanexpress.com", "com.americanexpress.android.acctsvcs.us", "card"),
+        l("discover", "Discover", "https://www.discover.com", "com.discoverfinancial.mobile", "card"),
+        l("ally", "Ally", "https://www.ally.com", "com.ally.MobileBanking", "bank"),
+        l("sofi", "SoFi", "https://www.sofi.com", "com.sofi.mobile", "bank"),
+        l("schwab", "Charles Schwab", "https://www.schwab.com", "com.schwab.mobile", "broker"),
+        l("fidelity", "Fidelity", "https://digital.fidelity.com", "com.fidelity.android", "broker"),
+        l("vanguard", "Vanguard", "https://investor.vanguard.com", "com.vanguard", "broker"),
+        l("robinhood", "Robinhood", "https://robinhood.com", "com.robinhood.android", "broker"),
+        l("etrade", "E*TRADE", "https://us.etrade.com", "com.etrade.mobilepro.activity", "broker"),
+        l("ibkr", "Interactive Brokers", "https://www.interactivebrokers.com", "atws.app", "broker"),
+        l("webull", "Webull", "https://www.webull.com", "org.dayup.stocks", "broker"),
+        l("coinbase", "Coinbase", "https://www.coinbase.com", "com.coinbase.android", "crypto"),
+        l("paypal", "PayPal", "https://www.paypal.com", "com.paypal.android.p2pmobile", "payments"),
+        l("venmo", "Venmo", "https://venmo.com", "com.venmo", "payments"),
+        l("cashapp", "Cash App", "https://cash.app", "com.squareup.cash", "payments"),
+        l("revolut", "Revolut", "https://www.revolut.com", "com.revolut.revolut", "bank"),
+        l("monzo", "Monzo", "https://monzo.com", "co.uk.getmondo", "bank"),
+        l("wise", "Wise", "https://wise.com", "com.transferwise.android", "bank"),
+        l("simplefin", "SimpleFIN Bridge", "https://beta-bridge.simplefin.org", "", "sync"),
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn normalizes_noisy_payees() {
+        assert_eq!(vendor_key("SQ *BLUE BOTTLE COFFEE #123 SAN FRANCISCO CA"), "blue bottle");
+        assert_eq!(vendor_key("AMZN Mktp US*2K4L19"), "amazon");
+        assert_eq!(vendor_key("STARBUCKS STORE 08812"), "starbucks");
+        assert_eq!(vendor_key("Joe's Diner 4412 Austin TX"), "joe's diner");
+        assert_eq!(vendor_key("TST* Lucky Noodle"), "lucky noodle");
+        assert_eq!(builtin_category("starbucks"), Some("coffee"));
+        assert_eq!(builtin_category("joe's diner"), None);
+        assert_eq!(display_name("joe's diner"), "Joe's Diner");
+        assert_eq!(builtin_category(&vendor_key("FIRST WATCH 123")), None);
+        assert_eq!(builtin_category(&vendor_key("Yellow Taxi")), None);
+    }
+}

@@ -1,0 +1,762 @@
+//! The app facade every platform talks to. It owns the vault and the lock state, and
+//! exposes one JSON command interface (`call`) so the WebAssembly, UniFFI and Tauri
+//! bindings stay a few lines each.
+//!
+//! Nothing is readable until `unlock` succeeds. `lock` drops the decrypted ledger and
+//! the key from memory.
+
+use crate::ledger::{new_id, Ledger};
+use crate::model::*;
+use crate::vault::{KdfParams, Unlocked, Vault};
+use crate::{date, reports};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Map, Value};
+
+/// Lock-screen state kept outside the vault (it must be readable while locked).
+/// It holds no financial data.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Guard {
+    pub fails: u32,
+    pub wait_until_ms: u64,
+    /// Erase the vault after this many wrong passphrases in a row (0 = never).
+    pub wipe_after: u32,
+    pub install_id: u64,
+}
+
+impl Guard {
+    /// No delay for the first 4 attempts, then 30 s doubling up to 1 hour.
+    pub fn delay_ms(fails: u32) -> u64 {
+        if fails < 5 {
+            0
+        } else {
+            (30_000u64 << (fails - 5).min(7)).min(3_600_000)
+        }
+    }
+}
+
+pub struct App {
+    vault: Option<Vault>,
+    unlocked: Option<Unlocked>,
+    ledger: Option<Ledger>,
+    /// This compartment is the decoy. Known only after unlocking, kept in the encrypted
+    /// data, never on disk in the clear.
+    pub guard: Guard,
+    node: u64,
+    dirty: bool,
+    params: KdfParams,
+}
+
+#[derive(Serialize)]
+pub struct Status {
+    pub has_vault: bool,
+    pub unlocked: bool,
+    pub wait_ms: u64,
+    pub fails: u32,
+    pub version: &'static str,
+}
+
+fn err(e: impl std::fmt::Display) -> Value {
+    json!({ "error": e.to_string() })
+}
+
+fn s<'a>(v: &'a Value, k: &str) -> &'a str {
+    v.get(k).and_then(|x| x.as_str()).unwrap_or("")
+}
+
+impl App {
+    pub fn new(vault_bytes: Option<&[u8]>, guard_json: Option<&str>, node: u64) -> Result<App, String> {
+        let vault = match vault_bytes {
+            Some(b) if !b.is_empty() => Some(Vault::from_bytes(b).map_err(|e| e.to_string())?),
+            _ => None,
+        };
+        let mut guard: Guard = guard_json.and_then(|g| serde_json::from_str(g).ok()).unwrap_or_default();
+        if guard.install_id == 0 {
+            guard.install_id = u64::from_le_bytes(crate::vault::random());
+        }
+        Ok(App { vault, unlocked: None, ledger: None, guard, node, dirty: false, params: KdfParams::default_for_platform() })
+    }
+
+    /// Faster key derivation, for tests.
+    pub fn with_params(mut self, p: KdfParams) -> Self {
+        self.params = p;
+        self
+    }
+
+    pub fn status(&self, now_ms: u64) -> Status {
+        Status {
+            has_vault: self.vault.is_some(),
+            unlocked: self.ledger.is_some(),
+            wait_ms: self.guard.wait_until_ms.saturating_sub(now_ms),
+            fails: self.guard.fails,
+            version: crate::VERSION,
+        }
+    }
+
+    pub fn guard_json(&self) -> String {
+        serde_json::to_string(&self.guard).unwrap_or_default()
+    }
+
+    /// Create a new vault. `sample` fills it with demo data for trying the app.
+    pub fn create(&mut self, pass: &str, now_ms: u64, sample: bool) -> Result<(), String> {
+        if pass.chars().count() < 6 {
+            return Err("Use at least 6 characters".into());
+        }
+        let ledger = if sample { crate::decoy::generate(self.node, now_ms, now_ms, crate::decoy::Profile::Modest) } else { Ledger::with_defaults(self.node, now_ms) };
+        let data = serde_json::to_vec(&ledger).map_err(|e| e.to_string())?;
+        let (v, u) = Vault::create(pass, &data, self.params);
+        self.vault = Some(v);
+        self.unlocked = Some(u);
+        self.ledger = Some(ledger);
+        self.dirty = true;
+        Ok(())
+    }
+
+    pub fn unlock(&mut self, pass: &str, now_ms: u64) -> Result<(), String> {
+        let v = self.vault.as_ref().ok_or("No vault yet")?;
+        if now_ms < self.guard.wait_until_ms {
+            return Err(format!("Too many tries. Wait {} seconds.", (self.guard.wait_until_ms - now_ms).div_ceil(1000)));
+        }
+        match v.unlock(pass) {
+            Ok(u) => self.open(u, now_ms),
+            Err(e) => {
+                self.guard.fails += 1;
+                self.guard.wait_until_ms = now_ms + Guard::delay_ms(self.guard.fails);
+                if self.guard.wipe_after > 0 && self.guard.fails >= self.guard.wipe_after {
+                    self.vault = None;
+                    self.guard.fails = 0;
+                    self.guard.wait_until_ms = 0;
+                    self.dirty = true;
+                    return Err("wiped".into());
+                }
+                Err(e.to_string())
+            }
+        }
+    }
+
+    /// Unlock with a key the platform kept in its keychain behind biometrics.
+    pub fn unlock_with_token(&mut self, token: &str, now_ms: u64) -> Result<(), String> {
+        let b = crate::unb64(token)?;
+        if b.len() != 33 {
+            return Err("Invalid unlock token".into());
+        }
+        let u = Unlocked { slot: b[0] as usize & 1, key: b[1..].try_into().unwrap() };
+        self.open(u, now_ms)
+    }
+
+    /// Token for biometric unlock. Platforms store it in the Keychain / Keystore with
+    /// user-presence protection, and delete it when biometrics are turned off.
+    pub fn unlock_token(&self) -> Option<String> {
+        let u = self.unlocked.as_ref()?;
+        let mut b = vec![u.slot as u8];
+        b.extend_from_slice(&u.key);
+        Some(crate::b64(&b))
+    }
+
+    fn open(&mut self, u: Unlocked, now_ms: u64) -> Result<(), String> {
+        let v = self.vault.as_ref().ok_or("No vault")?;
+        let data = v.read(&u).map_err(|e| e.to_string())?;
+        let mut l: Ledger = serde_json::from_slice(&data).map_err(|e| format!("Data is damaged: {e}"))?;
+        l.store.node = self.node;
+        l.store.clock.n = self.node;
+        l.migrate(now_ms);
+        // Keep decoys looking alive: shift their dates forward to today.
+        if l.setting("_decoy").and_then(|v| v.as_bool()).unwrap_or(false) {
+            let last = l.setting("_decoy_day").and_then(|v| v.as_str().map(String::from)).unwrap_or_default();
+            let today = date::from_unix_ms(now_ms);
+            if last != today {
+                let seed = l.setting("_decoy_seed").and_then(|v| v.as_u64()).unwrap_or(1);
+                let mut fresh = crate::decoy::generate(self.node, now_ms, seed, crate::decoy::Profile::Modest);
+                for k in ["_decoy", "_decoy_seed"] {
+                    if let Some(val) = l.setting(k) {
+                        fresh.set_setting(now_ms, k, val);
+                    }
+                }
+                fresh.set_setting(now_ms, "_decoy_day", json!(today));
+                fresh.store.outbox.clear();
+                l = fresh;
+                self.dirty = true;
+            }
+        }
+        self.guard.fails = 0;
+        self.guard.wait_until_ms = 0;
+        self.unlocked = Some(u);
+        self.ledger = Some(l);
+        Ok(())
+    }
+
+    pub fn lock(&mut self) {
+        self.ledger = None;
+        self.unlocked = None;
+    }
+
+    pub fn is_unlocked(&self) -> bool {
+        self.ledger.is_some()
+    }
+
+    /// Bytes to persist, if anything changed since the last call.
+    pub fn take_vault_bytes(&mut self) -> Option<Vec<u8>> {
+        if !self.dirty {
+            return None;
+        }
+        self.dirty = false;
+        if let (Some(v), Some(u), Some(l)) = (self.vault.as_mut(), self.unlocked.as_ref(), self.ledger.as_ref()) {
+            v.write(u, &serde_json::to_vec(l).ok()?);
+        }
+        Some(self.vault.as_ref().map(|v| v.to_bytes()).unwrap_or_default())
+    }
+
+    pub fn ledger(&self) -> Option<&Ledger> {
+        self.ledger.as_ref()
+    }
+
+    pub fn ledger_mut(&mut self) -> Option<&mut Ledger> {
+        self.dirty = true;
+        self.ledger.as_mut()
+    }
+
+    fn is_decoy(&self) -> bool {
+        self.ledger.as_ref().and_then(|l| l.setting("_decoy")).and_then(|v| v.as_bool()).unwrap_or(false)
+    }
+
+    /// The single JSON command interface. `cmd` is `{"cmd": "...", ...args}`.
+    pub fn call(&mut self, cmd: &str, now_ms: u64) -> String {
+        let v: Value = match serde_json::from_str(cmd) {
+            Ok(v) => v,
+            Err(e) => return err(e).to_string(),
+        };
+        self.dispatch(&v, now_ms).to_string()
+    }
+
+    pub fn dispatch(&mut self, v: &Value, now: u64) -> Value {
+        let name = s(v, "cmd");
+        let today = v.get("today").and_then(|t| t.as_str()).map(String::from).unwrap_or_else(|| date::from_unix_ms(now));
+        if self.ledger.is_none() {
+            return err("Locked");
+        }
+        // Commands that only read.
+        {
+            let l = self.ledger.as_ref().unwrap();
+            let r = match name {
+                "list" => Some(json!(l
+                    .store
+                    .list_json(s(v, "kind"))
+                    .into_iter()
+                    .filter(|x| s(v, "kind") != SETTING || !matches!(x["id"].as_str(), Some(id) if id.starts_with('_') || id == "sync_key" || id == "simplefin_access"))
+                    .collect::<Vec<_>>())),
+                "overview" => Some(overview(l, &today)),
+                "net_worth" => Some(json!(reports::net_worth(l, &today))),
+                "spending" => Some(json!(reports::spending(l, s(v, "from"), s(v, "to"), v.get("top").and_then(|x| x.as_u64()).unwrap_or(10) as usize))),
+                "monthly" => Some(json!(reports::monthly(l, &today, v.get("n").and_then(|x| x.as_i64()).unwrap_or(12) as i32))),
+                "budgets" => Some(json!(reports::budgets(l, v.get("month").and_then(|m| m.as_str()).unwrap_or(date::month_of(&today)), &today))),
+                "recurring" => Some(json!(reports::recurring(l, &today))),
+                "forecast" => Some(json!(reports::forecast(l, &today, v.get("years").and_then(|x| x.as_i64()).unwrap_or(30) as i32))),
+                "txns" => Some(txns(l, v)),
+                "vendors" => Some(vendors(l)),
+                "conflicts" => Some(json!(l.store.conflicts.values().collect::<Vec<_>>())),
+                "price_requests" => Some(json!(crate::prices::requests(l))),
+                "simplefin_request" => Some(match l.setting("simplefin_access").and_then(|a| a.as_str().map(String::from)) {
+                    None => err("SimpleFIN isn't connected"),
+                    Some(a) => {
+                        let since = l.setting("simplefin_last").and_then(|x| x.as_i64()).map(|t| t - 5 * 86_400).unwrap_or((now / 1000) as i64 - 90 * 86_400);
+                        match crate::simplefin::accounts_request(&a, since) {
+                            Ok(r) => json!({"url": r.url, "auth": r.auth}),
+                            Err(e) => err(e),
+                        }
+                    }
+                }),
+                "simplefin_claim_url" => Some(match crate::simplefin::claim_url(s(v, "token")) {
+                    Ok(u) => json!({"url": u}),
+                    Err(e) => err(e),
+                }),
+                "export_json" => Some(json!({
+                    "format": "fluidbudgeting-export", "version": 1, "exported": today,
+                    "accounts": l.store.list_json(ACCOUNT), "transactions": l.store.list_json(TXN),
+                    "categories": l.store.list_json(CATEGORY), "rules": l.store.list_json(RULE),
+                    "budgets": l.store.list_json(BUDGET), "holdings": l.store.list_json(HOLDING),
+                    "links": l.store.list_json(LINK), "net_worth_history": l.store.list_json(SNAPSHOT),
+                })),
+                "export_csv" => Some(json!({"csv": export_csv(l)})),
+                "backup_create" => Some(json!({"data": crate::b64(&crate::backup::create(l, &today, v.get("passphrase").and_then(|p| p.as_str())))})),
+                "backup_verify" => Some(match crate::unb64(s(v, "data")) {
+                    Ok(b) => json!(crate::backup::verify(&b, v.get("passphrase").and_then(|p| p.as_str()))),
+                    Err(e) => err(e),
+                }),
+                "settings" => Some(settings(l)),
+                "decoy_status" => Some(json!({"enabled": l.setting("decoy_enabled").and_then(|v| v.as_bool()).unwrap_or(false)})),
+                "unlock_token" => Some(json!({"token": self.unlock_token()})),
+                "sync_link_code" => Some(match (l.setting("sync_server"), l.setting("sync_key")) {
+                    (Some(srv), Some(k)) => {
+                        let key: Option<[u8; 32]> = crate::unb64(k.as_str().unwrap_or("")).ok().and_then(|k| k.try_into().ok());
+                        match key {
+                            Some(key) => json!({"code": crate::sync::link_code(srv.as_str().unwrap_or(""), &key)}),
+                            None => err("Sync key is damaged"),
+                        }
+                    }
+                    _ => err("Sync isn't set up"),
+                }),
+                "sync_push" => Some(match sync_key(l) {
+                    None => err("Sync isn't set up"),
+                    Some(key) => {
+                        let ops = &l.store.outbox;
+                        if ops.is_empty() {
+                            json!({"batches": []})
+                        } else {
+                            let id = format!("{}-{}", l.store.node, ops.last().map(|o| o.id.clone()).unwrap_or_default());
+                            json!({"batches": [{"id": id, "data": crate::b64(&crate::sync::seal_batch(&key, ops))}], "ops": ops.iter().map(|o| o.id.clone()).collect::<Vec<_>>()})
+                        }
+                    }
+                }),
+                "sync_cursor" => Some(json!({"cursor": l.store.cursor})),
+                "diagnostics" => Some(json!({
+                    "version": crate::VERSION, "schema": l.schema,
+                    "accounts": l.store.live(ACCOUNT).count(), "transactions": l.store.live(TXN).count(),
+                    "outbox": l.store.outbox.len(), "conflicts": l.store.conflicts.len(),
+                    "sync": l.setting("sync_server").is_some(), "simplefin": l.setting("simplefin_access").is_some(),
+                })),
+                _ => None,
+            };
+            if let Some(r) = r {
+                return r;
+            }
+        }
+        let decoy = self.is_decoy();
+        self.dirty = true;
+        let l = self.ledger.as_mut().unwrap();
+        match name {
+            "put" => {
+                let kind = s(v, "kind").to_string();
+                let mut val = v.get("value").cloned().unwrap_or(json!({}));
+                let id = val.get("id").and_then(|i| i.as_str()).filter(|i| !i.is_empty()).map(String::from).unwrap_or_else(new_id);
+                if kind == TXN {
+                    // Keep the vendor key in step with the payee.
+                    if let Some(p) = val.get("payee").and_then(|p| p.as_str()) {
+                        if val.get("vendor").map_or(true, |x| x.as_str() == Some("")) {
+                            val["vendor"] = json!(crate::categorize::vendor_key(p));
+                        }
+                    }
+                }
+                let mut m = val.as_object().cloned().unwrap_or_default();
+                m.remove("id");
+                if l.store.get(&kind, &id).is_none() && m.is_empty() {
+                    m.insert("_".into(), json!(true));
+                }
+                l.patch(now, &kind, &id, &m);
+                json!({"id": id})
+            }
+            "patch" => {
+                let m = v.get("patch").and_then(|p| p.as_object()).cloned().unwrap_or_default();
+                l.patch(now, s(v, "kind"), s(v, "id"), &m);
+                json!({"ok": true})
+            }
+            "delete" => {
+                l.delete(now, s(v, "kind"), s(v, "id"));
+                json!({"ok": true})
+            }
+            "move_vendor" => {
+                l.move_vendor(now, s(v, "vendor"), s(v, "category"));
+                json!({"ok": true})
+            }
+            "set_txn_category" => {
+                let mut m = Map::new();
+                m.insert("category".into(), json!(s(v, "category")));
+                l.patch(now, TXN, s(v, "id"), &m);
+                json!({"ok": true})
+            }
+            "import" => {
+                let opts: crate::import::ImportOptions = v.get("options").cloned().and_then(|o| serde_json::from_value(o).ok()).unwrap_or_default();
+                match crate::import::parse_any(s(v, "text"), &opts) {
+                    Ok(rows) => {
+                        let added = l.import(now, s(v, "account"), &rows);
+                        json!({"added": added, "total": rows.len()})
+                    }
+                    Err(e) => err(e),
+                }
+            }
+            "resolve" => {
+                l.store.resolve(now, s(v, "id"), v.get("take_other").and_then(|b| b.as_bool()).unwrap_or(false));
+                json!({"ok": true})
+            }
+            "simplefin_connect" => {
+                let access = s(v, "access_url").trim().to_string();
+                if !access.starts_with("https://") || !access.contains('@') {
+                    return err("SimpleFIN returned an unexpected access URL");
+                }
+                l.set_setting(now, "simplefin_access", json!(access));
+                json!({"ok": true})
+            }
+            "simplefin_disconnect" => {
+                l.set_setting(now, "simplefin_access", Value::Null);
+                json!({"ok": true})
+            }
+            "simplefin_apply" => match crate::simplefin::apply(l, now, s(v, "body")) {
+                Ok(r) => {
+                    l.set_setting(now, "simplefin_last", json!(now / 1000));
+                    l.snapshot(now);
+                    json!(r)
+                }
+                Err(e) => err(e),
+            },
+            "price_apply" => {
+                let q = crate::prices::parse(s(v, "provider"), s(v, "body"));
+                let n = crate::prices::apply(l, now, &q);
+                l.snapshot(now);
+                json!({"updated": n})
+            }
+            "snapshot" => {
+                l.snapshot(now);
+                json!({"ok": true})
+            }
+            "set_setting" => {
+                let k = s(v, "key");
+                if k.starts_with('_') || k == "sync_key" || k == "simplefin_access" {
+                    return err("That setting can't be changed directly");
+                }
+                l.set_setting(now, k, v.get("value").cloned().unwrap_or(Value::Null));
+                json!({"ok": true})
+            }
+            "sync_setup" => {
+                // Either join with a link code, or start a new household on a server.
+                let (server, key) = match v.get("code").and_then(|c| c.as_str()) {
+                    Some(code) => match crate::sync::parse_link_code(code) {
+                        Ok(x) => x,
+                        Err(e) => return err(e),
+                    },
+                    None => (s(v, "server").trim_end_matches('/').to_string(), crate::vault::random()),
+                };
+                if !server.starts_with("https://") && !server.starts_with("http://localhost") && !server.starts_with("http://127.0.0.1") {
+                    return err("Use an https:// server address");
+                }
+                l.set_setting(now, "sync_server", json!(server));
+                l.set_setting(now, "sync_key", json!(crate::b64(&key)));
+                // The first push must carry everything this device has.
+                let snapshot = l.store.snapshot_ops();
+                let pending: std::collections::HashSet<String> = l.store.outbox.iter().map(|o| o.id.clone()).collect();
+                l.store.outbox.extend(snapshot.into_iter().filter(|o| !pending.contains(&o.id)));
+                json!({"ok": true})
+            }
+            "sync_ack" => {
+                let ids: Vec<String> = v.get("ops").and_then(|o| serde_json::from_value(o.clone()).ok()).unwrap_or_default();
+                l.store.ack(&ids);
+                json!({"ok": true})
+            }
+            "sync_pull_apply" => {
+                let Some(key) = sync_key(l) else { return err("Sync isn't set up") };
+                let mut applied = 0;
+                let mut bad = 0;
+                for b in v.get("batches").and_then(|b| b.as_array()).cloned().unwrap_or_default() {
+                    match crate::unb64(s(&b, "data")).and_then(|d| crate::sync::open_batch(&key, &d)) {
+                        Ok(ops) => {
+                            applied += ops.len();
+                            l.store.apply_remote(&ops, now);
+                        }
+                        Err(_) => bad += 1,
+                    }
+                }
+                if let Some(c) = v.get("cursor").and_then(|c| c.as_u64()) {
+                    l.store.cursor = l.store.cursor.max(c);
+                }
+                json!({"applied": applied, "unreadable": bad, "conflicts": l.store.conflicts.len()})
+            }
+            "backup_restore" => {
+                let b = match crate::unb64(s(v, "data")) {
+                    Ok(b) => b,
+                    Err(e) => return err(e),
+                };
+                match crate::backup::open(&b, v.get("passphrase").and_then(|p| p.as_str())) {
+                    Ok(a) => {
+                        let keep: Vec<(String, Value)> = ["_decoy", "_decoy_seed", "decoy_enabled"].iter().filter_map(|k| l.setting(k).map(|x| (k.to_string(), x))).collect();
+                        let mut fresh = crate::backup::restore_archive(&a, l.store.node);
+                        for (k, x) in keep {
+                            fresh.set_setting(now, &k, x);
+                        }
+                        *l = fresh;
+                        json!({"ok": true})
+                    }
+                    Err(e) => err(e),
+                }
+            }
+            "change_passphrase" => {
+                let (Some(vault), Some(u)) = (self.vault.as_mut(), self.unlocked.as_ref()) else { return err("Locked") };
+                match vault.unlock(s(v, "old")) {
+                    Ok(chk) if chk.slot == u.slot => {}
+                    _ => return err("Current passphrase is wrong"),
+                }
+                if s(v, "new").chars().count() < 6 {
+                    return err("Use at least 6 characters");
+                }
+                vault.rekey(u, s(v, "new"));
+                json!({"ok": true})
+            }
+            "set_decoy" => {
+                let pass = s(v, "pass");
+                if pass.chars().count() < 4 {
+                    return err("Use at least 4 characters");
+                }
+                if decoy {
+                    // Inside the decoy, pretend it worked and never touch the real data.
+                    l.set_setting(now, "decoy_enabled", json!(true));
+                    return json!({"ok": true});
+                }
+                let seed = u64::from_le_bytes(crate::vault::random());
+                let mut d = crate::decoy::generate(self.node, now, seed, crate::decoy::Profile::Modest);
+                d.set_setting(now, "_decoy", json!(true));
+                d.set_setting(now, "_decoy_seed", json!(seed));
+                d.set_setting(now, "_decoy_day", json!(today));
+                d.store.outbox.clear();
+                let data = serde_json::to_vec(&d).unwrap_or_default();
+                let real_bytes = serde_json::to_vec(&*l).unwrap_or_default();
+                let (Some(vault), Some(u)) = (self.vault.as_mut(), self.unlocked.as_ref()) else { return err("Locked") };
+                vault.write(u, &real_bytes);
+                match vault.set_decoy(u, pass, &data) {
+                    Ok(_) => {
+                        self.ledger.as_mut().unwrap().set_setting(now, "decoy_enabled", json!(true));
+                        json!({"ok": true})
+                    }
+                    Err(_) => err("Choose a decoy passcode that's different from your real one"),
+                }
+            }
+            "clear_decoy" => {
+                l.set_setting(now, "decoy_enabled", json!(false));
+                if !decoy {
+                    if let (Some(vault), Some(u)) = (self.vault.as_mut(), self.unlocked.as_ref()) {
+                        vault.clear_decoy(u);
+                    }
+                }
+                json!({"ok": true})
+            }
+            "set_wipe_after" => {
+                let n = v.get("n").and_then(|n| n.as_u64()).unwrap_or(0) as u32;
+                self.guard.wipe_after = if n == 0 { 0 } else { n.max(5) };
+                json!({"ok": true})
+            }
+            _ => err(format!("Unknown command: {name}")),
+        }
+    }
+
+    /// Erase everything on this device.
+    pub fn erase(&mut self) {
+        self.lock();
+        self.vault = None;
+        self.guard = Guard { install_id: self.guard.install_id, ..Default::default() };
+        self.dirty = true;
+    }
+}
+
+fn sync_key(l: &Ledger) -> Option<[u8; 32]> {
+    crate::unb64(l.setting("sync_key")?.as_str()?).ok()?.try_into().ok()
+}
+
+fn settings(l: &Ledger) -> Value {
+    let mut m = Map::new();
+    for (id, e) in l.store.live(SETTING) {
+        if id.starts_with('_') || id == "sync_key" || id == "simplefin_access" {
+            continue;
+        }
+        if let Some(f) = e.fields.get("value") {
+            m.insert(id.clone(), f.value.clone());
+        }
+    }
+    m.insert("simplefin_connected".into(), json!(l.setting("simplefin_access").map_or(false, |v| !v.is_null())));
+    m.insert("currency".into(), json!(l.base_currency()));
+    Value::Object(m)
+}
+
+fn overview(l: &Ledger, today: &str) -> Value {
+    let month = date::month_of(today);
+    let first = format!("{month}-01");
+    let prev_first = date::add_months(&first, -1);
+    let prev_same_day = date::add_months(today, -1);
+    let this = reports::spending(l, &first, today, 8);
+    let prev = reports::spending(l, &prev_first, &prev_same_day, 0);
+    let history: Vec<Snapshot> = {
+        let mut h: Vec<Snapshot> = l.list(SNAPSHOT);
+        h.sort_by(|a, b| a.id.cmp(&b.id));
+        h
+    };
+    json!({
+        "today": today,
+        "net_worth": reports::net_worth(l, today),
+        "month": this,
+        "prev_to_date_spent": prev.spent,
+        "budgets": reports::budgets(l, month, today),
+        "insights": reports::insights(l, today),
+        "recurring": reports::recurring(l, today),
+        "history": history,
+        "monthly": reports::monthly(l, today, 6),
+        "conflicts": l.store.conflicts.len(),
+        "currency": l.base_currency(),
+    })
+}
+
+fn txns(l: &Ledger, v: &Value) -> Value {
+    let rules = l.rules();
+    let from = v.get("from").and_then(|x| x.as_str()).unwrap_or("");
+    let to = v.get("to").and_then(|x| x.as_str()).unwrap_or("9999");
+    let acc = s(v, "account");
+    let cat = s(v, "category");
+    let vendor = s(v, "vendor");
+    let q = s(v, "q").to_lowercase();
+    let limit = v.get("limit").and_then(|x| x.as_u64()).unwrap_or(200) as usize;
+    let offset = v.get("offset").and_then(|x| x.as_u64()).unwrap_or(0) as usize;
+    let mut out: Vec<reports::TxnView> = l
+        .list::<Txn>(TXN)
+        .into_iter()
+        .filter(|t| t.date.as_str() >= from && t.date.as_str() <= to)
+        .filter(|t| acc.is_empty() || t.account == acc)
+        .filter(|t| vendor.is_empty() || t.vendor == vendor)
+        .filter(|t| q.is_empty() || t.payee.to_lowercase().contains(&q) || t.memo.to_lowercase().contains(&q) || t.vendor.contains(&q))
+        .map(|t| reports::TxnView { category_final: l.category_of(&t, &rules), vendor_name: crate::categorize::display_name(&t.vendor), txn: t })
+        .filter(|t| cat.is_empty() || t.category_final == cat)
+        .collect();
+    out.sort_by(|a, b| b.txn.date.cmp(&a.txn.date).then(a.txn.amount.cmp(&b.txn.amount)));
+    let total = out.len();
+    let page: Vec<_> = out.into_iter().skip(offset).take(limit).collect();
+    json!({"total": total, "items": page})
+}
+
+fn vendors(l: &Ledger) -> Value {
+    let rules = l.rules();
+    let mut m: std::collections::BTreeMap<String, (u32, i64, String)> = Default::default();
+    for t in l.list::<Txn>(TXN) {
+        // The vendor's category, ignoring one-off overrides.
+        let c = l.category_of(&Txn { category: String::new(), ..t.clone() }, &rules);
+        let e = m.entry(t.vendor.clone()).or_insert((0, 0, c));
+        e.0 += 1;
+        e.1 += -t.amount;
+    }
+    let mut v: Vec<Value> = m
+        .into_iter()
+        .map(|(k, (n, total, c))| json!({"vendor": k, "name": crate::categorize::display_name(&k), "count": n, "total": total, "category": c, "rule": rules.contains_key(&k)}))
+        .collect();
+    v.sort_by(|a, b| b["total"].as_i64().cmp(&a["total"].as_i64()));
+    json!(v)
+}
+
+fn export_csv(l: &Ledger) -> String {
+    let rules = l.rules();
+    let accounts: std::collections::HashMap<String, String> = l.accounts().into_iter().map(|a| (a.id, a.name)).collect();
+    let q = |s: &str| format!("\"{}\"", s.replace('"', "\"\""));
+    let mut out = String::from("Date,Account,Payee,Vendor,Category,Amount,Memo\n");
+    let mut ts: Vec<Txn> = l.list(TXN);
+    ts.sort_by(|a, b| a.date.cmp(&b.date));
+    for t in ts {
+        out.push_str(&format!(
+            "{},{},{},{},{},{:.2},{}\n",
+            t.date,
+            q(accounts.get(&t.account).map(|s| s.as_str()).unwrap_or("")),
+            q(&t.payee),
+            q(&crate::categorize::display_name(&t.vendor)),
+            q(&l.category_of(&t, &rules)),
+            t.amount as f64 / 100.0,
+            q(&t.memo)
+        ));
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn app() -> App {
+        App::new(None, None, 1).unwrap().with_params(KdfParams::insecure_test())
+    }
+
+    fn call(a: &mut App, v: Value) -> Value {
+        serde_json::from_str(&a.call(&v.to_string(), 1_796_000_000_000)).unwrap()
+    }
+
+    #[test]
+    fn locked_until_unlocked_and_lockout() {
+        let now = 1_796_000_000_000;
+        let mut a = app();
+        a.create("my secret", now, false).unwrap();
+        let bytes = a.take_vault_bytes().unwrap();
+        let mut b = App::new(Some(&bytes), None, 2).unwrap();
+        assert_eq!(call(&mut b, json!({"cmd":"overview"}))["error"], "Locked");
+        for i in 0..5 {
+            assert!(b.unlock("nope", now + i).is_err());
+        }
+        assert!(b.status(now + 5).wait_ms > 0, "slowed down after repeated failures");
+        assert!(b.unlock("my secret", now + 5).unwrap_err().contains("Wait"));
+        b.unlock("my secret", now + 60_000).unwrap();
+        assert!(call(&mut b, json!({"cmd":"overview"})).get("net_worth").is_some());
+        b.lock();
+        assert_eq!(call(&mut b, json!({"cmd":"list","kind":"account"}))["error"], "Locked");
+    }
+
+    #[test]
+    fn decoy_passcode_opens_fake_data_and_cannot_touch_real() {
+        let now = 1_796_000_000_000;
+        let mut a = app();
+        a.create("real-pass", now, false).unwrap();
+        call(&mut a, json!({"cmd":"put","kind":"account","value":{"name":"Real Checking","kind":"checking","balance":4242}}));
+        assert_eq!(call(&mut a, json!({"cmd":"set_decoy","pass":"1234"}))["ok"], true);
+        let bytes = a.take_vault_bytes().unwrap();
+
+        let mut d = App::new(Some(&bytes), None, 1).unwrap();
+        d.unlock("1234", now).unwrap();
+        let accts = call(&mut d, json!({"cmd":"list","kind":"account"}));
+        assert!(accts.as_array().unwrap().len() >= 5);
+        assert!(!accts.to_string().contains("Real Checking"));
+        // Settings look like the real thing, and the decoy flag is hidden.
+        assert!(!call(&mut d, json!({"cmd":"settings"})).to_string().contains("_decoy"));
+        // Trying to set a decoy from inside the decoy must not overwrite the real data.
+        call(&mut d, json!({"cmd":"set_decoy","pass":"real-pass2"}));
+        call(&mut d, json!({"cmd":"clear_decoy"}));
+        let bytes2 = d.take_vault_bytes().unwrap();
+        let mut r = App::new(Some(&bytes2), None, 1).unwrap();
+        r.unlock("real-pass", now).unwrap();
+        assert!(call(&mut r, json!({"cmd":"list","kind":"account"})).to_string().contains("Real Checking"));
+        let mut d2 = App::new(Some(&bytes2), None, 1).unwrap();
+        assert!(d2.unlock("1234", now).is_ok(), "decoy still opens");
+    }
+
+    #[test]
+    fn biometric_token_unlocks() {
+        let now = 1_796_000_000_000;
+        let mut a = app();
+        a.create("abcdef", now, true).unwrap();
+        let tok = a.unlock_token().unwrap();
+        let bytes = a.take_vault_bytes().unwrap();
+        let mut b = App::new(Some(&bytes), None, 1).unwrap();
+        b.unlock_with_token(&tok, now).unwrap();
+        assert!(b.is_unlocked());
+    }
+
+    #[test]
+    fn two_devices_sync_end_to_end() {
+        let now = 1_796_000_000_000;
+        let mut a = app();
+        a.create("device-a", now, false).unwrap();
+        call(&mut a, json!({"cmd":"sync_setup","server":"http://localhost:8080"}));
+        call(&mut a, json!({"cmd":"put","kind":"account","value":{"id":"x","name":"Joint","kind":"checking"}}));
+        let code = call(&mut a, json!({"cmd":"sync_link_code"}))["code"].as_str().unwrap().to_string();
+        let push = call(&mut a, json!({"cmd":"sync_push"}));
+        let mut b = App::new(None, None, 2).unwrap().with_params(KdfParams::insecure_test());
+        b.create("device-b", now, false).unwrap();
+        call(&mut b, json!({"cmd":"sync_setup","code": code}));
+        let r = call(&mut b, json!({"cmd":"sync_pull_apply","batches": push["batches"], "cursor": 1}));
+        assert_eq!(r["unreadable"], 0);
+        assert!(call(&mut b, json!({"cmd":"list","kind":"account"})).to_string().contains("Joint"));
+        call(&mut a, json!({"cmd":"sync_ack","ops": push["ops"]}));
+        assert_eq!(call(&mut a, json!({"cmd":"diagnostics"}))["outbox"], 0);
+    }
+
+    #[test]
+    fn wipe_after_failures_when_enabled() {
+        let now = 1_796_000_000_000;
+        let mut a = app();
+        a.create("abcdef", now, false).unwrap();
+        call(&mut a, json!({"cmd":"set_wipe_after","n":5}));
+        let bytes = a.take_vault_bytes().unwrap();
+        let mut b = App::new(Some(&bytes), Some(&a.guard_json()), 1).unwrap();
+        let mut t = now;
+        for _ in 0..5 {
+            t += 10_000_000;
+            let _ = b.unlock("wrong", t);
+        }
+        assert!(!b.status(t).has_vault);
+    }
+}

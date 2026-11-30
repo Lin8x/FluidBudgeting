@@ -1,0 +1,26 @@
+[workspace]
+resolver = "2"
+members = ["crates/core"]
+default-members = ["crates/core"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+repository = "https://github.com/Lin8x/FluidBudgeting"
+rust-version = "1.80"
+
+[workspace.dependencies]
+fluidbudgeting-core = { path = "crates/core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+
+[profile.release.package.fluidbudgeting-wasm]
+opt-level = "z"

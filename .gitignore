@@ -1,0 +1,16 @@
+/target
+node_modules/
+/web/dist/
+/web/src/wasm/pkg/
+/dist/
+/apps/desktop/src-tauri/gen/
+/apps/ios/build/
+/apps/ios/Frameworks/
+*.keystore
+*.jks
+*.p12
+*.key
+*.pem
+!docs/release-key.asc
+.env
+.DS_Store
