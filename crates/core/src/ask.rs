@@ -410,11 +410,9 @@ fn why(l: &Ledger, today: &str, q: &str) -> Value {
     let sp = brief::spending_read(l, today, kind, (&now.0, &now.1), (&then.0, &then.1));
     let s = &sp.json;
     let mut text = s["headline"].as_str().unwrap_or("").to_string();
-    for k in ["why"] {
-        if let Some(x) = s[k].as_str().filter(|x| !x.is_empty()) {
-            text.push(' ');
-            text.push_str(x);
-        }
+    if let Some(x) = s["why"].as_str().filter(|x| !x.is_empty()) {
+        text.push(' ');
+        text.push_str(x);
     }
     if let Some(x) = s["pending"]["text"].as_str().filter(|x| !x.is_empty()) {
         text.push(' ');
