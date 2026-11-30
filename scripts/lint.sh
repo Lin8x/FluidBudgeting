@@ -9,6 +9,7 @@ if pkg-config --exists webkit2gtk-4.1 2>/dev/null || [ "$(uname -s)" != Linux ];
   cargo clippy -p fluidbudgeting-app --all-targets -- -D warnings
 fi
 say "svelte-check"
+pnpm --dir web run wasm >/dev/null
 pnpm --dir web run check
 if have shellcheck; then
   say "shellcheck"

@@ -1,0 +1,12 @@
+# cargo audit configuration. Every ignore needs a reason and is reviewed at each release.
+[advisories]
+ignore = [
+  # rsa, crypto-bigint, curve25519-dalek: pulled in by `pgp`, which the desktop app uses only to
+  # VERIFY the public release signature on SHA256SUMS. No secret-key operation ever runs, so the
+  # timing side channels (Marvin, crypto-bigint) leak nothing; the dalek bug needs a nightly-only
+  # AVX-512 backend we don't build with. Drop these when pgp moves to rsa 0.10 / dalek 5.1.
+  "RUSTSEC-2023-0071",
+  "RUSTSEC-2026-0387",
+  "RUSTSEC-2026-0620",
+]
+informational_warnings = ["unsound"]

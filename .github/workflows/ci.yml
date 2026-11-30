@@ -33,8 +33,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: rustsec/audit-check@v2
-        with: { token: "${{ secrets.GITHUB_TOKEN }}" }
+      - run: cargo install --locked cargo-audit && cargo audit
       - uses: pnpm/action-setup@v4
         with: { package_json_file: web/package.json }
       - run: pnpm --dir web audit --prod --audit-level high
