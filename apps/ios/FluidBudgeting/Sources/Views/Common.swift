@@ -98,7 +98,7 @@ struct TxnRow: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(t.vendor_name.string.isEmpty ? t.payee.string : t.vendor_name.string).lineLimit(1)
-                Text(Fmt.date(t.date.string) + (t.pending.bool ? " · Pending" : "")).font(.caption).foregroundStyle(.secondary)
+                Text(Fmt.date(t.date.string) + (t.pending.bool ? " · Pending" : "") + (t.is_random.bool ? " · Random" : "")).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
             Money(minor: t.amount.int, colored: true)

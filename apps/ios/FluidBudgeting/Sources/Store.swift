@@ -32,6 +32,7 @@ final class Store: ObservableObject {
     static let writes: Set<String> = [
         "put", "patch", "delete", "move_vendor", "set_txn_category", "import", "resolve",
         "simplefin_apply", "price_apply", "backup_restore", "snapshot",
+        "apply_standards", "dismiss_tip", "set_feature", "set_random",
     ]
 
     init() {
@@ -188,7 +189,8 @@ final class Store: ObservableObject {
             revision += 1
             schedulePush()
         }
-        if cmd == "set_setting" {
+        if cmd == "set_setting" || cmd == "set_feature" {
+            if cmd == "set_setting" { revision += 1 }
             settings = call("settings")
             Fmt.currency = settings["currency"].string.isEmpty ? "USD" : settings["currency"].string
         }

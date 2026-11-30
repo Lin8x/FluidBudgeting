@@ -7,11 +7,13 @@ struct MoreView: View {
     var body: some View {
         List {
             SwiftUI.Section {
-                ForEach([AppSection.accounts, .investments, .forecast, .apps]) { s in
+                ForEach([AppSection.goals, .accounts, .investments, .forecast, .economy, .apps]) { s in
                     NavigationLink { s.view } label: { Label(s.title, systemImage: s.icon) }
                 }
             }
             SwiftUI.Section("Settings") {
+                NavigationLink { ProfileSettings() } label: { Label("Your profile", systemImage: "person.crop.circle") }
+                NavigationLink { FeatureSettings() } label: { Label("Features", systemImage: "switch.2") }
                 NavigationLink { SecuritySettings() } label: { Label("Security and privacy", systemImage: "lock.shield") }
                 NavigationLink { ConnectionSettings() } label: { Label("Banks and prices", systemImage: "arrow.triangle.2.circlepath") }
                 NavigationLink { SyncSettings() } label: { Label("Sync devices", systemImage: "laptopcomputer.and.iphone") }
@@ -31,6 +33,7 @@ struct SecuritySettings: View {
     @EnvironmentObject var store: Store
     @State private var bio = false
     @State private var decoyPass = ""
+    @State private var decoySource = "real"
     @State private var oldPass = ""
     @State private var newPass = ""
     @State private var message: String?
@@ -63,9 +66,17 @@ struct SecuritySettings: View {
                     Button("Remove decoy", role: .destructive) { store.call("clear_decoy"); message = "Decoy removed" }
                 } else {
                     SecureField("Decoy passphrase", text: $decoyPass)
+                    Picker("Decoy data", selection: $decoySource) {
+                        Text("From my data").tag("real")
+                        Text("Made up").tag("generated")
+                    }
+                    if decoySource == "real" {
+                        NavigationLink { DecoyVendorsView() } label: { Text("Hide vendors from the decoy") }
+                    }
                     Button("Set decoy passphrase") {
-                        let r = store.call("set_decoy", ["pass": decoyPass])
-                        message = r.error ?? "Decoy set. Unlocking with it shows made-up accounts and balances."
+                        let exclude = store.call("decoy_vendors").excluded.array.map(\.string)
+                        let r = store.call("set_decoy", ["pass": decoyPass, "source": decoySource, "exclude": exclude])
+                        message = r.error ?? "Decoy set. Unlocking with it shows a believable budget based on yours, with smaller amounts."
                         decoyPass = ""
                     }
                     .disabled(decoyPass.count < 4)

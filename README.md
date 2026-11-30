@@ -32,9 +32,15 @@ Think of it as **a budget that keeps itself, and keeps quiet.**
 
 - **It shows where your money goes.** Your biggest payments, spending by category and by store, and budgets that tell you when you're ahead of pace.
 - **It knows what you're worth.** Bank accounts, cards, loans, investments, your home and your car, added up every day.
+- **It tells you what to do next.** A big dashboard with a financial health score, suggestions, the standards planners use (emergency fund, 50/30/20, housing and debt ratios), and ways to cut your biggest costs, from store brands to programs like SNAP when cutting isn't realistic.
+- **It knows where you live.** Local inflation for food, housing and energy, future price projections with assumptions you can change, a check of whether a salary covers average and higher-end costs in your area, and pay for your job title.
+- **It finds help you qualify for.** Federal and Florida benefits (more states coming), matched to your household and income, with links to apply.
+- **It tracks goals.** Save up, spend less, pay off a card or reach a net worth, plus this month against last month and last year in dollars and percent.
+- **It handles debt.** Credit cards and loans count as debt, with utilization, interest and a highest-rate-first payoff plan.
+- **It's yours to shape.** Every feature can be turned off. One-off random charges can be left out of your totals.
 - **It looks ahead.** It forecasts your net worth for the next 5 to 40 years, with a careful line, a likely line, and a hopeful line.
 - **It updates itself.** Banks, cards and investment prices refresh on their own. You connect once.
-- **It stays private.** Everything is encrypted on your device and hidden until you unlock it. There's even a decoy mode.
+- **It stays private.** Everything is encrypted on your device and hidden until you unlock it. There's even a decoy mode, built from your real spending with the vendors you pick left out.
 
 <br>
 

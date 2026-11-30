@@ -63,6 +63,9 @@ struct AccountEditor: View {
     @State private var contribution: Double = 0
     @State private var hidden = false
     @State private var link = ""
+    @State private var creditLimit: Double = 0
+    @State private var apr: Double = 0
+    @State private var minPayment: Double = 0
 
     static let kinds = ["checking", "savings", "credit", "investment", "retirement", "crypto", "loan", "mortgage", "property", "vehicle", "cash", "other"]
 
@@ -78,6 +81,15 @@ struct AccountEditor: View {
                     Text("Updated automatically from your bank.").font(.caption).foregroundStyle(.secondary)
                 } else {
                     TextField("Balance", value: $balance, format: .currency(code: Fmt.currency)).keyboardType(.numbersAndPunctuation)
+                }
+                if ["credit", "loan", "mortgage"].contains(kind) {
+                    SwiftUI.Section {
+                        if kind == "credit" {
+                            TextField("Credit limit", value: $creditLimit, format: .currency(code: Fmt.currency)).keyboardType(.decimalPad)
+                        }
+                        TextField("APR (%)", value: $apr, format: .number).keyboardType(.decimalPad)
+                        TextField("Minimum payment", value: $minPayment, format: .currency(code: Fmt.currency)).keyboardType(.decimalPad)
+                    } header: { Text("Debt") } footer: { Text("Used for the payoff plan and interest. Leave at zero to use typical rates.") }
                 }
                 SwiftUI.Section("Forecast") {
                     TextField("Growth per year (%)", value: $growth, format: .number).keyboardType(.numbersAndPunctuation)
@@ -115,6 +127,9 @@ struct AccountEditor: View {
         contribution = Double(a.contribution.int) / 100
         hidden = a.hidden.bool
         link = a.link.string
+        creditLimit = Double(a.credit_limit.int) / 100
+        apr = a.apr.double
+        minPayment = Double(a.min_payment.int) / 100
     }
 
     private func save() {
@@ -125,6 +140,9 @@ struct AccountEditor: View {
         v["contribution"] = Int64((contribution * 100).rounded())
         v["hidden"] = hidden
         v["link"] = link
+        v["credit_limit"] = Int64((creditLimit * 100).rounded())
+        v["apr"] = apr
+        v["min_payment"] = Int64((minPayment * 100).rounded())
         if !synced {
             let liability = ["credit", "loan", "mortgage"].contains(kind)
             let minor = Int64((balance * 100).rounded())

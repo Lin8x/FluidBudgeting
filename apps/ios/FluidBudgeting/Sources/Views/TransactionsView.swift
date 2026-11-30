@@ -20,6 +20,11 @@ struct TransactionsView: View {
                 }
                 ForEach(r.items.array) { t in
                     Button { editing = t } label: { TxnRow(t: t) }.tint(.primary)
+                        .contextMenu {
+                            Button("Mark as random charge") { store.call("set_random", ["id": t.id, "value": "yes"]) }
+                            Button("Mark as usual") { store.call("set_random", ["id": t.id, "value": "no"]) }
+                            Button("Decide automatically") { store.call("set_random", ["id": t.id, "value": ""]) }
+                        }
                 }
                 if r.total.int > Int64(r.items.array.count) {
                     Text("Showing \(r.items.array.count) of \(r.total.int)").font(.caption).foregroundStyle(.secondary)
