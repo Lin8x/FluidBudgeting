@@ -38,7 +38,7 @@
     const liability = ["credit", "loan", "mortgage"].includes(draft.kind);
     let bal = Math.round(parseFloat(draft.balance || "0") * 100);
     if (liability && bal > 0) bal = -bal;
-    await call("put", { kind: "account", value: { ...draft, balance: bal, contribution: Math.round(parseFloat(draft.contribution || "0") * 100), growth_rate: Number(draft.growth_rate) || 0, credit_limit: Math.round(parseFloat(draft.credit_limit || "0") * 100) || 0, min_payment: Math.round(parseFloat(draft.min_payment || "0") * 100) || 0, apr: Number(draft.apr) || 0, due_day: Math.min(31, Math.max(0, parseInt(draft.due_day || "0", 10) || 0)), balance_date: draft.source === "simplefin" ? draft.balance_date : new Date().toISOString().slice(0, 10) } });
+    await call("put", { kind: "account", value: { ...draft, balance: bal, contribution: Math.round(parseFloat(draft.contribution || "0") * 100), growth_rate: Number(draft.growth_rate) || 0, credit_limit: Math.round(parseFloat(draft.credit_limit || "0") * 100) || 0, min_payment: Math.round(parseFloat(draft.min_payment || "0") * 100) || 0, apr: Number(draft.apr) || 0, due_day: Math.min(31, Math.max(0, parseInt(draft.due_day || "0", 10) || 0)), balance_date: ["simplefin", "snaptrade"].includes(draft.source) ? draft.balance_date : new Date().toISOString().slice(0, 10) } });
     open = false;
     refresh();
   }
@@ -84,7 +84,7 @@
               <li>
                 <button class="grow linkish" onclick={() => edit(a)}>
                   <div class="title">{a.name}{#if a.hidden} <span class="chip">{t("hiddenFromTotals")}</span>{/if}</div>
-                  <div class="sub">{t("kind." + a.kind)}{#if a.source === "simplefin"} · <Icon name="sync" size={11} /> {t("autoSynced")}{:else if v?.estimated} · {t("estimated", { rate: a.growth_rate })}{/if}{#if a.kind === "credit" && a.credit_limit} · {t("acct.used", { pct: Math.round((Math.abs(a.balance) / a.credit_limit) * 100) })}{/if}{#if a.apr} · {a.apr}% APR{/if}</div>
+                  <div class="sub">{t("kind." + a.kind)}{#if ["simplefin", "snaptrade"].includes(a.source)} · <Icon name="sync" size={11} /> {t("autoSynced")}{:else if v?.estimated} · {t("estimated", { rate: a.growth_rate })}{/if}{#if a.kind === "credit" && a.credit_limit} · {t("acct.used", { pct: Math.round((Math.abs(a.balance) / a.credit_limit) * 100) })}{/if}{#if a.apr} · {a.apr}% APR{/if}</div>
                 </button>
                 <strong class="num">{money(v?.value ?? a.balance)}</strong>
                 {#if a.link}<button class="icon-btn" title={t("openApp")} onclick={() => openApp(a)}><Icon name="open" /></button>{/if}
@@ -103,7 +103,7 @@
     <label class="field"><span>{t("name")}</span><input type="text" bind:value={draft.name} required /></label>
     <div class="grid cols-2">
       <label class="field"><span>{t("type")}</span><select bind:value={draft.kind}>{#each KINDS as k}<option value={k}>{t("kind." + k)}</option>{/each}</select></label>
-      <label class="field"><span>{["property", "vehicle", "other"].includes(draft.kind) ? t("valueToday") : t("balance")}</span><input type="text" inputmode="decimal" bind:value={draft.balance} disabled={draft.source === "simplefin"} /></label>
+      <label class="field"><span>{["property", "vehicle", "other"].includes(draft.kind) ? t("valueToday") : t("balance")}</span><input type="text" inputmode="decimal" bind:value={draft.balance} disabled={["simplefin", "snaptrade"].includes(draft.source)} /></label>
     </div>
     {#if ["credit", "loan", "mortgage"].includes(draft.kind)}
       <div class="grid cols-3">

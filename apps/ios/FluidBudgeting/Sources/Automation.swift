@@ -65,6 +65,46 @@ enum Automation {
         return res.new_transactions.int
     }
 
+    // MARK: brokerages (SnapTrade Personal key, read-only)
+
+    private static func snap(_ s: Store, _ method: String, _ path: String) async throws -> String {
+        let req = s.call("snaptrade_sign", ["method": method, "path": path])
+        if let e = req.error { throw AppError(e) }
+        var headers: [String: String] = [:]
+        if let h = req.headers.raw as? [String: Any] { for (k, v) in h { headers[k] = "\(v)" } }
+        let r = try await http(req.url.string, method: method, headers: headers, body: req.body.isNil ? nil : req.body.string)
+        if r.status == 401 || r.status == 403 { throw AppError("SnapTrade rejected the key. Check the client ID and consumer key.") }
+        guard (200..<300).contains(r.status) else { throw AppError("SnapTrade error \(r.status)") }
+        return r.body
+    }
+
+    static func connectSnaptrade(_ s: Store, clientId: String, consumerKey: String) async throws {
+        let c = s.call("snaptrade_connect", ["client_id": clientId, "consumer_key": consumerKey])
+        if let e = c.error { throw AppError(e) }
+        do { try await syncBrokers(s) } catch {
+            s.call("snaptrade_disconnect")
+            throw error
+        }
+        s.settings = s.call("settings")
+    }
+
+    static func snaptradePortal(_ s: Store) async throws -> URL? {
+        let body = J(string: try await snap(s, "POST", "/api/v1/snapTrade/login"))
+        return URL(string: body.redirectURI.string)
+    }
+
+    static func syncBrokers(_ s: Store) async throws {
+        let accounts = try await snap(s, "GET", "/api/v1/accounts")
+        let parsed = J(string: accounts)
+        let list = parsed.array.isEmpty ? parsed.results.array : parsed.array
+        var holdings: [String: Any] = [:]
+        for a in list where !a.id.isEmpty {
+            holdings[a.id] = (try? await snap(s, "GET", "/api/v1/accounts/\(a.id)/holdings")) ?? "null"
+        }
+        let res = s.call("snaptrade_apply", ["accounts": accounts, "holdings": holdings])
+        if let e = res.error { throw AppError(e) }
+    }
+
     // MARK: prices
 
     @discardableResult
@@ -136,6 +176,9 @@ enum Automation {
         }
         if st.simplefin_connected.bool, force || now - st.bank_synced_at.double > 4 * hour {
             do { try await syncBanks(s) } catch { s.show(describe(error)) }
+        }
+        if st.snaptrade_connected.bool, force || now - st.brokers_synced_at.double > 6 * hour {
+            do { try await syncBrokers(s) } catch { s.show(describe(error)) }
         }
         if st.auto_prices.isNil || st.auto_prices.bool, force || now - st.prices_at.double > hour {
             await refreshPrices(s)

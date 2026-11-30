@@ -28,6 +28,7 @@ pub mod prices;
 pub mod reports;
 pub mod schedule;
 pub mod simplefin;
+pub mod snaptrade;
 pub mod store;
 pub mod sync;
 pub mod tips;

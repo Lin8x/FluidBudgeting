@@ -3,7 +3,8 @@
   import { t } from "../lib/i18n";
   import { ui, refresh, toast, setTheme, setHide } from "../lib/state.svelte";
   import { biometricAvailable, biometricEnroll, download, pickFile, isTauri, kind } from "../lib/platform";
-  import { connectSimplefin, syncBanks, refreshPrices, registerDevice, syncDevices, runAuto } from "../lib/automation";
+  import { openExternal } from "../lib/platform";
+  import { connectSimplefin, syncBanks, connectSnaptrade, syncBrokers, snaptradePortal, refreshPrices, registerDevice, syncDevices, runAuto } from "../lib/automation";
   import { check, install, prefs, savePrefs, type UpdateInfo } from "../lib/updates";
   import { PRESETS, testConnection, nextDue, type Target } from "../lib/backup";
   import { RELEASE_KEY_FINGERPRINT, APK_CERT_SHA256, OFFICIAL_WEB_ORIGINS } from "../lib/release";
@@ -128,6 +129,8 @@
 
   // ---- connections ----
   let sfToken = $state("");
+  let stId = $state("");
+  let stKey = $state("");
 
   // ---- sync ----
   let server = $state("");
@@ -408,6 +411,25 @@
           {#if kind === "web" && !s.sync_server}<p class="warn small">{t("sf.webNote")}</p>{/if}
         {/if}
         <p class="faint small">{t("sf.privacy")}</p>
+      </section>
+      <section class="card stack">
+        <h2><Icon name="investments" /> {t("st.title")}</h2>
+        <p class="muted">{t("st.help")}</p>
+        {#if s.snaptrade_connected}
+          <div class="line"><span>{t("st.connected")}<small>{s.brokers_synced_at ? t("lastSync", { when: ago(s.brokers_synced_at) }) : ""}</small></span>
+            <div class="row"><button class="btn" disabled={!!busy} onclick={() => run("st", () => syncBrokers(), t("synced"))}><Icon name="sync" />{t("syncNow")}</button>
+            <button class="btn" disabled={!!busy} onclick={() => run("st", async () => openExternal(await snaptradePortal()))}><Icon name="plus" />{t("st.addBroker")}</button>
+            <button class="btn danger" onclick={() => run("st", () => call("snaptrade_disconnect"))}>{t("disconnect")}</button></div></div>
+        {:else}
+          <ol class="steps"><li>{@html t("st.step1")}</li><li>{t("st.step2")}</li><li>{t("st.step3")}</li></ol>
+          <form class="stack" onsubmit={(e) => { e.preventDefault(); run("st", () => connectSnaptrade(stId, stKey), t("st.done")); }}>
+            <input type="text" placeholder={t("st.clientId")} bind:value={stId} aria-label={t("st.clientId")} autocomplete="off" spellcheck="false" />
+            <div class="row"><input type="password" class="grow" placeholder={t("st.key")} bind:value={stKey} aria-label={t("st.key")} autocomplete="off" />
+            <button class="btn primary" disabled={!stId || !stKey || busy === "st"}>{busy === "st" ? t("connecting") : t("connect")}</button></div>
+          </form>
+          {#if kind === "web" && !s.sync_server}<p class="warn small">{t("sf.webNote")}</p>{/if}
+        {/if}
+        <p class="faint small">{t("st.privacy")}</p>
       </section>
       <section class="card stack">
         <h2><Icon name="investments" /> {t("prices.title")}</h2>

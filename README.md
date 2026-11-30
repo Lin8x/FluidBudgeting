@@ -77,6 +77,7 @@ A budget you have to type in by hand is a budget you stop using. FluidBudgeting 
 | What | How it stays current | You do |
 |---|---|---|
 | 🏦 Bank and card payments | [SimpleFIN Bridge](https://beta-bridge.simplefin.org/), every 4 hours | Connect once |
+| 📈 Robinhood, Fidelity, Schwab and other brokers | A free [SnapTrade Personal](https://snaptrade.com/personal) key, every 6 hours, read-only | Connect once |
 | 💰 Balances | The same sync | Nothing |
 | 📈 Investments | Live prices every hour (stocks, funds and crypto) | Add holdings once, or let your broker's sync bring them |
 | 🏠 Home and car | Grows or loses value at the rate you pick | Set the rate once |
@@ -88,7 +89,7 @@ A budget you have to type in by hand is a budget you stop using. FluidBudgeting 
 **Bank sync is read-only.** It can see your money, never move it. SimpleFIN Bridge is a small paid service (about $15 a year) that works with most US and Canadian banks. Don't want it? Import the CSV, OFX, QFX or QIF file your bank already gives you. FluidBudgeting remembers each bank's format.
 
 > [!NOTE]
-> **What leaves your device?** Bank sync talks to SimpleFIN directly. Price updates send only ticker symbols, like `VTI`. Nothing else leaves your device unless you turn on sync or backups, and those are encrypted first.
+> **What leaves your device?** Bank sync talks to SimpleFIN directly, and broker sync talks to SnapTrade directly. Price updates send only ticker symbols, like `VTI`. Nothing else leaves your device unless you turn on sync or backups, and those are encrypted first.
 
 <br>
 

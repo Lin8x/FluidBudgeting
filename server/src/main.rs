@@ -305,7 +305,7 @@ async fn pull(State(s): State<S>, h: HeaderMap, Query(q): Query<PullQ>) -> ApiRe
 
 // ---------- relay for browsers ----------
 
-const RELAY_HOSTS: &[&str] = &["simplefin.org", "stooq.com", "api.coingecko.com"];
+const RELAY_HOSTS: &[&str] = &["simplefin.org", "stooq.com", "api.coingecko.com", "api.snaptrade.com"];
 
 fn relay_allowed(url: &str) -> bool {
     let Some(rest) = url.strip_prefix("https://") else { return false };
@@ -612,6 +612,7 @@ mod tests {
         assert!(relay_allowed("https://beta-bridge.simplefin.org/simplefin/claim/x"));
         assert!(relay_allowed("https://u:p@bridge.simplefin.org/simplefin/accounts"));
         assert!(relay_allowed("https://stooq.com/q/l/?s=vti.us"));
+        assert!(relay_allowed("https://api.snaptrade.com/api/v1/accounts?clientId=x&timestamp=1"));
         assert!(!relay_allowed("http://stooq.com/"));
         assert!(!relay_allowed("https://evil.com/?x=stooq.com"));
         assert!(!relay_allowed("https://stooq.com.evil.com/"));

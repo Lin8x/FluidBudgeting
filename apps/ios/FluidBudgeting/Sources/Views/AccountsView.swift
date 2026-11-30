@@ -70,7 +70,7 @@ struct AccountEditor: View {
 
     static let kinds = ["checking", "savings", "credit", "investment", "retirement", "crypto", "loan", "mortgage", "property", "vehicle", "cash", "other"]
 
-    private var synced: Bool { account?.source.string == "simplefin" }
+    private var synced: Bool { ["simplefin", "snaptrade"].contains(account?.source.string ?? "") }
 
     var body: some View {
         NavigationStack {

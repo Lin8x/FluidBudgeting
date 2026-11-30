@@ -72,7 +72,7 @@ export async function erase(): Promise<void> {
   localStorage.removeItem("fb.bio");
 }
 
-const WRITES = new Set(["put", "patch", "delete", "move_vendor", "set_txn_category", "import", "resolve", "simplefin_apply", "price_apply", "backup_restore", "snapshot"]);
+const WRITES = new Set(["put", "patch", "delete", "move_vendor", "set_txn_category", "import", "resolve", "simplefin_apply", "snaptrade_apply", "price_apply", "backup_restore", "snapshot"]);
 let writeHook: (() => void) | undefined;
 /** Called after every change, so sync can push it soon. */
 export function onWrite(f: () => void): void {

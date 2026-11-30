@@ -31,7 +31,7 @@ final class Store: ObservableObject {
 
     static let writes: Set<String> = [
         "put", "patch", "delete", "move_vendor", "set_txn_category", "import", "resolve",
-        "simplefin_apply", "price_apply", "backup_restore", "snapshot",
+        "simplefin_apply", "snaptrade_apply", "price_apply", "backup_restore", "snapshot",
         "apply_standards", "dismiss_tip", "set_feature", "set_random",
     ]
 
@@ -182,7 +182,7 @@ final class Store: ObservableObject {
         body["cmd"] = cmd
         let out = J(string: core.call(cmd: jsonString(body), now: Fmt.nowMs()))
         if Self.writes.contains(cmd) || ["set_setting", "set_decoy", "clear_decoy", "change_passphrase", "set_wipe_after", "sync_setup",
-                                         "sync_ack", "sync_pull_apply", "simplefin_connect", "simplefin_disconnect"].contains(cmd) {
+                                         "sync_ack", "sync_pull_apply", "simplefin_connect", "simplefin_disconnect", "snaptrade_connect", "snaptrade_disconnect"].contains(cmd) {
             persist()
         }
         if Self.writes.contains(cmd) {

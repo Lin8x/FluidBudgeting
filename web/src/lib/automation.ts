@@ -32,6 +32,49 @@ export async function syncBanks(): Promise<{ new_transactions: number } | undefi
   return res;
 }
 
+// ---------- brokerages (SnapTrade Personal key, read-only) ----------
+
+async function snap(method: string, path: string, body?: unknown): Promise<string> {
+  const req = await call<{ method: string; url: string; headers: Record<string, string>; body?: string }>("snaptrade_sign", { method, path, body: body ?? null });
+  const r = await http({ url: req.url, method: req.method, headers: req.headers, body: req.body ?? undefined }, relay(), tok());
+  if (r.status === 401 || r.status === 403) throw new Error(t("st.rejected"));
+  if (r.status === 429) throw new Error(t("st.rateLimited"));
+  if (r.status < 200 || r.status >= 300) throw new Error(`SnapTrade error ${r.status}`);
+  return r.body;
+}
+
+export async function connectSnaptrade(clientId: string, consumerKey: string): Promise<void> {
+  await call("snaptrade_connect", { client_id: clientId, consumer_key: consumerKey });
+  try {
+    await syncBrokers();
+  } catch (e) {
+    await call("snaptrade_disconnect");
+    throw e;
+  }
+}
+
+/** The SnapTrade page where you link Robinhood, Fidelity and others (expires in 5 minutes). */
+export async function snaptradePortal(): Promise<string> {
+  const body = JSON.parse(await snap("POST", "/api/v1/snapTrade/login"));
+  if (!body.redirectURI) throw new Error(t("st.noPortal"));
+  return body.redirectURI as string;
+}
+
+export async function syncBrokers(): Promise<{ accounts: number; holdings: number } | undefined> {
+  const accounts = await snap("GET", "/api/v1/accounts");
+  const list: any[] = (() => {
+    const v = JSON.parse(accounts);
+    return Array.isArray(v) ? v : (v.results ?? []);
+  })();
+  const holdings: Record<string, string> = {};
+  for (const a of list) {
+    if (!a?.id) continue;
+    holdings[a.id] = await snap("GET", `/api/v1/accounts/${a.id}/holdings`).catch(() => "null");
+  }
+  const res = await call<{ accounts: number; holdings: number }>("snaptrade_apply", { accounts, holdings });
+  return res;
+}
+
 export async function refreshPrices(): Promise<number> {
   const reqs = await call<{ url: string; provider: string }[]>("price_requests");
   let n = 0;
@@ -122,6 +165,7 @@ export async function runAuto(force = false): Promise<void> {
     if (navigator.onLine) {
       if (force || now - (s.devices_synced_at ?? 0) > 5 * 60_000) await syncDevices().catch((e) => toast(e.message, "error"));
       if (s.simplefin_connected && (force || now - (s.bank_synced_at ?? 0) > 4 * HOUR)) await syncBanks().catch((e) => toast(e.message, "error"));
+      if (s.snaptrade_connected && (force || now - (s.brokers_synced_at ?? 0) > 6 * HOUR)) await syncBrokers().catch((e) => toast(e.message, "error"));
       if (s.auto_prices !== false && (force || now - (s.prices_at ?? 0) > HOUR)) await refreshPrices().catch(() => {});
     }
     await call("snapshot");

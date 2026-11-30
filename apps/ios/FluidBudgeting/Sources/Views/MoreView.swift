@@ -126,7 +126,10 @@ struct SecuritySettings: View {
 
 struct ConnectionSettings: View {
     @EnvironmentObject var store: Store
+    @Environment(\.openURL) private var openURL
     @State private var token = ""
+    @State private var stId = ""
+    @State private var stKey = ""
     @State private var busy = false
     @State private var error: String?
 
@@ -157,6 +160,35 @@ struct ConnectionSettings: View {
                 Text("Automatic bank sync")
             } footer: {
                 Text("Banks sync every 4 hours while the app is open, and in the background while it's unlocked. SimpleFIN is read-only and your access key stays inside the encrypted vault.")
+            }
+            SwiftUI.Section {
+                if store.settings.snaptrade_connected.bool {
+                    Label("Connected", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                    let at = store.settings.brokers_synced_at.double
+                    if at > 0 { LabeledContent("Last sync", value: Date(timeIntervalSince1970: at / 1000).formatted(.relative(presentation: .named))) }
+                    Button("Sync now") { Task { busy = true; do { try await Automation.syncBrokers(store) } catch { self.error = describe(error) }; busy = false } }
+                        .disabled(busy)
+                    Button("Add a brokerage") {
+                        Task { do { if let u = try await Automation.snaptradePortal(store) { openURL(u) } } catch { self.error = describe(error) } }
+                    }
+                    Button("Disconnect", role: .destructive) { store.call("snaptrade_disconnect"); store.settings = store.call("settings") }
+                } else {
+                    Link("Make a free SnapTrade Personal key", destination: URL(string: "https://dashboard.snaptrade.com/")!)
+                    TextField("Client ID", text: $stId).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    SecureField("Consumer key", text: $stKey)
+                    Button("Connect") {
+                        Task {
+                            busy = true
+                            do { try await Automation.connectSnaptrade(store, clientId: stId, consumerKey: stKey); stId = ""; stKey = "" } catch { self.error = describe(error) }
+                            busy = false
+                        }
+                    }
+                    .disabled(stId.isEmpty || stKey.isEmpty || busy)
+                }
+            } header: {
+                Text("Brokerages: Robinhood, Fidelity and more")
+            } footer: {
+                Text("Read-only: balances and positions sync every 6 hours and count toward net worth. The key stays inside the encrypted vault, and the app can't place trades.")
             }
             SwiftUI.Section {
                 Toggle("Update prices automatically", isOn: Binding(get: { store.settings.auto_prices.isNil || store.settings.auto_prices.bool }, set: { store.setSetting("auto_prices", $0) }))

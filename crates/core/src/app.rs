@@ -273,6 +273,16 @@ impl App {
                 "stats" => Some(crate::goals::stats(l, &today)),
                 "brief" => Some(crate::brief::brief(l, &today, v.get("period").and_then(|x| x.as_str()).unwrap_or("month"))),
                 "ask" => Some(crate::ask::ask(l, &today, s(v, "q"))),
+                "snaptrade_sign" => {
+                    let id = l.setting("snaptrade_client_id").and_then(|x| x.as_str().map(String::from)).unwrap_or_default();
+                    let key = l.setting("snaptrade_consumer_key").and_then(|x| x.as_str().map(String::from)).unwrap_or_default();
+                    Some(match crate::snaptrade::sign(&id, &key, s(v, "method"), s(v, "path"), v.get("body").filter(|b| !b.is_null()), now / 1000) {
+                        Ok(r) => {
+                            json!({"method": r.method, "url": r.url, "headers": {"Signature": r.signature, "content-type": "application/json"}, "body": r.body})
+                        }
+                        Err(e) => err(e),
+                    })
+                }
                 "pace" => Some(crate::goals::pace(l, &today, v.get("period").and_then(|x| x.as_str()).unwrap_or("month"))),
                 "features" => {
                     Some(json!(crate::FEATURES.iter().map(|(k, label)| json!({"id": k, "label": label, "on": crate::feature(l, k)})).collect::<Vec<_>>()))
@@ -419,6 +429,31 @@ impl App {
                 }
                 l.set_setting(now, "simplefin_access", json!(access));
                 json!({"ok": true})
+            }
+            "snaptrade_connect" => {
+                let (id, key) = (s(v, "client_id").trim().to_string(), s(v, "consumer_key").trim().to_string());
+                if id.len() < 4 || key.len() < 8 {
+                    return err("Paste both the client ID and the consumer key from your SnapTrade Personal key");
+                }
+                l.set_setting(now, "snaptrade_client_id", json!(id));
+                l.set_setting(now, "snaptrade_consumer_key", json!(key));
+                json!({"ok": true})
+            }
+            "snaptrade_disconnect" => {
+                l.set_setting(now, "snaptrade_client_id", Value::Null);
+                l.set_setting(now, "snaptrade_consumer_key", Value::Null);
+                json!({"ok": true})
+            }
+            "snaptrade_apply" => {
+                let empty = serde_json::Map::new();
+                match crate::snaptrade::apply(l, now, s(v, "accounts"), v.get("holdings").and_then(|h| h.as_object()).unwrap_or(&empty)) {
+                    Ok(r) => {
+                        l.set_setting(now, "brokers_synced_at", json!(now));
+                        l.snapshot(now);
+                        json!(r)
+                    }
+                    Err(e) => err(e),
+                }
             }
             "simplefin_disconnect" => {
                 l.set_setting(now, "simplefin_access", Value::Null);
@@ -624,7 +659,7 @@ fn sync_key(l: &Ledger) -> Option<[u8; 32]> {
 fn settings(l: &Ledger) -> Value {
     let mut m = Map::new();
     for (id, e) in l.store.live(SETTING) {
-        if id.starts_with('_') || id == "sync_key" || id == "simplefin_access" {
+        if id.starts_with('_') || matches!(id.as_str(), "sync_key" | "simplefin_access" | "snaptrade_client_id" | "snaptrade_consumer_key") {
             continue;
         }
         if let Some(f) = e.fields.get("value") {
@@ -632,6 +667,7 @@ fn settings(l: &Ledger) -> Value {
         }
     }
     m.insert("simplefin_connected".into(), json!(l.setting("simplefin_access").is_some_and(|v| !v.is_null())));
+    m.insert("snaptrade_connected".into(), json!(l.setting("snaptrade_consumer_key").is_some_and(|v| !v.is_null())));
     m.insert("currency".into(), json!(l.base_currency()));
     Value::Object(m)
 }
