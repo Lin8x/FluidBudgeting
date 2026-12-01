@@ -1675,7 +1675,7 @@ checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
 name = "fbnative"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1748,7 +1748,7 @@ dependencies = [
 
 [[package]]
 name = "fluidbudgeting-app"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "fbnative",
  "hex",
@@ -1769,7 +1769,7 @@ dependencies = [
 
 [[package]]
 name = "fluidbudgeting-cli"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "fluidbudgeting-core",
  "rpassword",
@@ -1778,7 +1778,7 @@ dependencies = [
 
 [[package]]
 name = "fluidbudgeting-core"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "aes-gcm",
  "argon2",
@@ -1792,7 +1792,7 @@ dependencies = [
 
 [[package]]
 name = "fluidbudgeting-ffi"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "fluidbudgeting-core",
  "serde_json",
@@ -1801,7 +1801,7 @@ dependencies = [
 
 [[package]]
 name = "fluidbudgeting-server"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "axum",
  "fluidbudgeting-core",
@@ -1820,7 +1820,7 @@ dependencies = [
 
 [[package]]
 name = "fluidbudgeting-wasm"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "fluidbudgeting-core",
  "serde",
