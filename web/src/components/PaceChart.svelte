@@ -83,10 +83,10 @@
   {#if big}
     <details class="table">
       <summary>{t("chart.showTable")}</summary>
-      <table class="data">
+      <div class="tscroll"><table class="data">
         <thead><tr><th>{t("chart.dayCol")}</th><th class="r">{nowLabel}</th><th class="r">{thenLabel}</th></tr></thead>
         <tbody>{#each Array.from({ length: n }, (_, k) => k + 1) as i}<tr><td>{i}</td><td class="r">{now.find((p) => p.i === i) ? money(now.find((p) => p.i === i)!.total, { cents: false }) : ""}</td><td class="r">{then.find((p) => p.i === i) ? money(then.find((p) => p.i === i)!.total, { cents: false }) : ""}</td></tr>{/each}</tbody>
-      </table>
+      </table></div>
     </details>
   {/if}
 </div>

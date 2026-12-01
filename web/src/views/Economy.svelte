@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { heat, toneColor, toneWeight } from "../lib/tone";
   import { call } from "../lib/core";
   import { money } from "../lib/format";
   import { t } from "../lib/i18n";
@@ -56,14 +57,14 @@
       {#if e.survivability}
         {@const sv = e.survivability}
         <p class="muted small">{t("econ.surviveFor", { gross: money(sv.gross, { compact: true }), net: money(sv.take_home.monthly, { cents: false }), source: t("dash.source." + e.income.source) })}</p>
-        <table class="data">
+        <div class="tscroll"><table class="data">
           <thead><tr><th>{t("econ.line")}</th><th class="r">{t("econ.average")}</th><th class="r">{t("econ.higher")}</th></tr></thead>
           <tbody>
             {#each sv.lines as l}<tr><td>{l.name}</td><td class="r num">{money(l.average, { cents: false })}</td><td class="r num">{money(l.high, { cents: false })}</td></tr>{/each}
             <tr class="tot"><td>{t("econ.totalMo")}</td><td class="r num">{money(sv.average, { cents: false })}</td><td class="r num">{money(sv.high, { cents: false })}</td></tr>
             <tr><td>{t("econ.leftOver")}</td><td class="r num {sv.left_average < 0 ? 'bad' : 'good'}">{money(sv.left_average, { cents: false, sign: true })}</td><td class="r num {sv.left_high < 0 ? 'bad' : 'good'}">{money(sv.left_high, { cents: false, sign: true })}</td></tr>
           </tbody>
-        </table>
+        </table></div>
         <p class="small">{t("econ.needed", { avg: money(sv.needed_gross, { compact: true }), high: money(sv.needed_gross_high, { compact: true }) })}</p>
         <p class="faint small">{t("econ.costNote")}</p>
       {:else}<p class="empty">{t("econ.noIncome")}</p>{/if}
@@ -88,17 +89,17 @@
       <p class="small muted">{t("econ.poverty", { amount: money(Math.round(e.poverty_line * 100), { compact: true }), n: Math.max(1, e.profile.household) })}</p>
     </section>
 
-    <section class="card" aria-labelledby="inf">
+    <section class="card span2" aria-labelledby="inf">
       <header><h3 id="inf">{t("econ.inflationNow")}</h3><span class="faint small">{t("dash.yearOver", { month: e.inflation.as_of })}</span></header>
-      <table class="data">
+      <div class="tscroll"><table class="data">
         <thead><tr><th>{t("econ.area")}</th><th class="r">{t("infl.all")}</th><th class="r">{t("infl.food")}</th><th class="r">{t("infl.shelter")}</th><th class="r">{t("infl.energy")}</th><th class="r">{t("infl.core")}</th></tr></thead>
         <tbody>
           {#each e.inflation.areas as a}
             <tr class:mine={a.id === e.local.id}><td><button class="linkish" onclick={() => openExternal(a.source)}>{a.name}</button>{#if a.month !== e.inflation.as_of} <span class="faint small">({a.month})</span>{/if}</td>
-              <td class="r num">{pct1(a.all)}</td><td class="r num">{pct1(a.food)}</td><td class="r num">{pct1(a.shelter)}</td><td class="r num">{pct1(a.energy)}</td><td class="r num">{pct1(a.core)}</td></tr>
+              {#each [a.all, a.food, a.shelter, a.energy, a.core] as x}<td class="r num heat" style:background={heat(x - 2.5, 15, false)}>{pct1(x)}</td>{/each}</tr>
           {/each}
         </tbody>
-      </table>
+      </table></div>
       <p class="faint small">{e.inflation.note}</p>
     </section>
 
@@ -106,7 +107,7 @@
       <header><h3 id="det">{t("econ.detail")}</h3></header>
       <ul class="list compact">
         {#each e.inflation.us_detail as c}
-          <li><span class="grow">{c.name}</span><span class="num {c.pct > 5 ? 'bad' : c.pct < 0 ? 'good' : ''}">{c.pct > 0 ? "+" : ""}{pct1(c.pct)}</span></li>
+          <li><span class="grow">{c.name}</span><span class="num" style:color={toneColor(c.pct - 2.5, 12, false)} style:font-weight={toneWeight(c.pct - 2.5, 12)}>{c.pct > 0 ? "+" : ""}{pct1(c.pct)}</span></li>
         {/each}
       </ul>
     </section>
@@ -124,7 +125,7 @@
       </form>
     </section>
 
-    <section class="card" aria-labelledby="dv">
+    <section class="card span2" aria-labelledby="dv">
       <header><h3 id="dv">{t("econ.dollar")}</h3></header>
       <p class="muted small">{t("econ.dollarHelp", { rate: pct1(e.projections.assumptions.all) })}</p>
       <div class="dollars">
@@ -134,7 +135,7 @@
       </div>
       {#if e.projections.yours.length}
         <h4>{t("econ.yourCosts")}</h4>
-        <table class="data">
+        <div class="tscroll"><table class="data">
           <thead><tr><th>{t("category")}</th><th class="r">{t("econ.now")}</th>{#each e.projections.years as y}<th class="r">{t("econ.yearsShort", { n: y })}</th>{/each}</tr></thead>
           <tbody>
             {#each e.projections.yours as c}
@@ -142,7 +143,7 @@
             {/each}
             <tr class="tot"><td>{t("econ.totalMo")}</td><td class="r num">{money(e.projections.yours_total.now, { compact: true })}</td>{#each e.projections.yours_total.later as v}<td class="r num">{money(v, { compact: true })}</td>{/each}</tr>
           </tbody>
-        </table>
+        </table></div>
       {/if}
     </section>
 

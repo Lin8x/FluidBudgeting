@@ -82,14 +82,14 @@
     </section>
     <section class="card span2" aria-labelledby="bigp">
       <header><h3 id="bigp">{t("biggestPayments")}</h3></header>
-      <table class="data">
+      <div class="tscroll"><table class="data">
         <thead><tr><th>{t("date")}</th><th>{t("vendor")}</th><th>{t("category")}</th><th class="r">{t("amount")}</th></tr></thead>
         <tbody>
           {#each s.biggest as b}
             <tr><td>{day(b.date)}</td><td>{b.vendor_name || b.payee}</td><td>{cats.find((c) => c.id === b.category_final)?.name ?? b.category_final}</td><td class="r">{money(b.amount)}</td></tr>
           {/each}
         </tbody>
-      </table>
+      </table></div>
     </section>
   </div>
 {/if}

@@ -72,6 +72,9 @@ extension Color {
     /// The two-series chart palette shared with the web app.
     static let series1 = Color(light: 0x257DE0, dark: 0x338CED)
     static let series2 = Color(light: 0xF47230, dark: 0xE76624)
+    /// Good and bad news in core sentences, matching the web app's tone colors.
+    static let good = Color(light: 0x1F8A3B, dark: 0x3CCF63)
+    static let bad = Color(light: 0xD12F2F, dark: 0xFF6B63)
 
     init(light: UInt32, dark: UInt32) {
         self.init(uiColor: UIColor { t in

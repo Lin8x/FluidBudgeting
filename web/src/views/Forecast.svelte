@@ -33,10 +33,10 @@
   <div class="grid cols-2 below">
     <section class="card">
       <header><h3>{t("milestones")}</h3></header>
-      <table class="data">
+      <div class="tscroll"><table class="data">
         <thead><tr><th>{t("year")}</th><th class="r">{t("conservative")}</th><th class="r">{t("expected")}</th><th class="r">{t("optimistic")}</th></tr></thead>
         <tbody>{#each milestones as m}<tr><td>{new Date().getFullYear() + m.year}</td><td class="r">{money(m.low, { compact: true })}</td><td class="r"><strong>{money(m.expected, { compact: true })}</strong></td><td class="r">{money(m.high, { compact: true })}</td></tr>{/each}</tbody>
-      </table>
+      </table></div>
     </section>
     <section class="card">
       <header><h3>{t("assumptions")}</h3></header>

@@ -76,7 +76,7 @@
 <div class="grid cols-3">
   <section class="card span2 flush">
     {#if holdings.length}
-      <table class="data">
+      <div class="tscroll"><table class="data">
         <thead><tr><th>{t("symbol")}</th><th>{t("name")}</th><th class="r">{t("shares")}</th><th class="r">{t("price")}</th><th class="r">{t("value")}</th><th class="r">{t("gain")}</th></tr></thead>
         <tbody>
           {#each [...holdings].sort((a, b) => val(b) - val(a)) as h (h.id)}
@@ -88,7 +88,7 @@
             </tr>
           {/each}
         </tbody>
-      </table>
+      </table></div>
     {:else}
       <div class="empty"><p>{t("noHoldings")}</p><button class="btn primary" onclick={() => edit()}>{t("addHolding")}</button></div>
     {/if}

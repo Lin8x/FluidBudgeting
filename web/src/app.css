@@ -129,7 +129,7 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
 textarea { height: auto; padding: 8px 9px; }
 input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 input.big { height: 38px; font-size: 15px; border-radius: 9px; padding: 0 12px; }
-label.field { display: grid; gap: 4px; font-size: 12px; color: var(--text-2); }
+label.field { display: grid; gap: 4px; align-content: start; font-size: 12px; color: var(--text-2); }
 label.field > span { font-weight: 550; }
 
 .seg { display: inline-flex; padding: 2px; border-radius: 8px; background: var(--track); gap: 2px; }
@@ -145,6 +145,9 @@ label.field > span { font-weight: 550; }
 .card { background: var(--card); border-radius: var(--radius); border: 0.5px solid var(--line); box-shadow: var(--shadow); padding: 20px; min-width: 0; }
 .card > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
 .grid { display: grid; gap: 16px; }
+.grid > * { min-width: 0; }
+/* Wide tables scroll inside their card instead of spilling over the next one. */
+.tscroll { overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
 .cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .row { display: flex; align-items: center; gap: 8px; }
@@ -159,6 +162,7 @@ label.field > span { font-weight: 550; }
 .list > li:last-child { border-bottom: 0; }
 .list .grow { flex: 1; min-width: 0; }
 .list .title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 560px) { .list .title { white-space: normal; overflow-wrap: anywhere; } .list select.quiet { max-width: 38vw; } }
 .list .sub { font-size: 12.5px; color: var(--text-2); }
 
 .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
@@ -197,3 +201,12 @@ dialog.sheet footer { display: flex; justify-content: flex-end; gap: 8px; paddin
 .kpi .label { font-size: 13px; color: var(--text-2); font-weight: 550; }
 .kpi .value { font-size: 22px; font-weight: 650; letter-spacing: -0.01em; }
 .chip.warn { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+
+/* Form errors (see lib/validation.ts). */
+.field-error { display: block; color: var(--bad); font-size: 12.5px; margin-top: 4px; font-weight: 500; }
+[aria-invalid="true"] { border-color: var(--bad) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 18%, transparent) !important; }
+
+/* Good and bad news inside sentences (see components/Md.svelte). */
+.tone-good { color: var(--good); font-weight: 600; }
+.tone-bad { color: var(--bad); font-weight: 600; }
+.tone-good b, .tone-bad b { color: inherit; }

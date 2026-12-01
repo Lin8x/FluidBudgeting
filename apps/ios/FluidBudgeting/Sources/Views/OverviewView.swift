@@ -11,6 +11,7 @@ struct OverviewView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
+                if store.settings["sample_data"].bool { SampleBanner() }
                 Picker("Compare", selection: Binding(get: { period }, set: { period = $0; store.setSetting("compare_period", $0) })) {
                     Text("Month").tag("month")
                     Text("Year ago").tag("month_yoy")
@@ -38,11 +39,46 @@ struct OverviewView: View {
     }
 }
 
-/// A core sentence with **bold** numbers; amounts are masked when hidden.
+/// A core sentence with **bold** numbers and tone spans: `[[+text]]` is good news (green) and
+/// `[[-text]]` is bad news (red). Amounts are masked when hidden.
 func md(_ s: String) -> Text {
     var t = s
     if Fmt.hidden { t = t.replacingOccurrences(of: #"[−-]?\$[\d,]+(\.\d+)?"#, with: "•••••", options: .regularExpression) }
-    return Text((try? AttributedString(markdown: t)) ?? AttributedString(t))
+    var out = AttributedString()
+    var rest = Substring(t)
+    func piece(_ x: Substring, _ color: Color?) {
+        var a = (try? AttributedString(markdown: String(x), options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(String(x))
+        if let color { a.foregroundColor = color }
+        out += a
+    }
+    while let open = rest.range(of: "[["), rest[open.upperBound...].first == "+" || rest[open.upperBound...].first == "-",
+          let close = rest[open.upperBound...].range(of: "]]") {
+        piece(rest[..<open.lowerBound], nil)
+        let sign = rest[open.upperBound]
+        piece(rest[rest.index(after: open.upperBound)..<close.lowerBound], sign == "+" ? Color.good : Color.bad)
+        rest = rest[close.upperBound...]
+    }
+    piece(rest, nil)
+    return Text(out)
+}
+
+/// Shown on Home while the vault still holds the made-up sample data.
+struct SampleBanner: View {
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "info.circle").foregroundStyle(.orange)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("You're looking at sample data.").font(.subheadline.weight(.semibold))
+                Text("Every number here is made up so you can try the app. Erase it in More when you're ready to add your own.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+        .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.orange.opacity(0.35)))
+        .accessibilityElement(children: .combine)
+    }
 }
 
 func signedMoney(_ v: Int64) -> String {

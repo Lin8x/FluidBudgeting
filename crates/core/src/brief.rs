@@ -37,6 +37,21 @@ pub fn article(amount: &str) -> &'static str {
     }
 }
 
+/// Mark a phrase as good or bad news; the apps color it (`[[+…]]` green, `[[-…]]` red).
+pub fn good(s: &str) -> String {
+    format!("[[+{s}]]")
+}
+pub fn bad(s: &str) -> String {
+    format!("[[-{s}]]")
+}
+fn tone(s: String, is_good: bool) -> String {
+    if is_good {
+        good(&s)
+    } else {
+        bad(&s)
+    }
+}
+
 fn ymd(d: &str) -> (i64, u32, u32) {
     date::parse(d).map(date::civil_from_days).unwrap_or((2000, 1, 1))
 }
@@ -165,9 +180,9 @@ pub fn spending_read(l: &Ledger, today: &str, kind: &str, (af, at): (&str, &str)
     } else {
         let change = match p {
             Some(x) if x.abs() < 1.0 => "about the same".to_string(),
-            Some(x) => format!("{} **{}**, or **{}**", if diff > 0 { "up" } else { "down" }, cents(diff), pct_text(x)),
+            Some(x) => tone(format!("{} **{}**, or **{}**", if diff > 0 { "up" } else { "down" }, cents(diff), pct_text(x)), diff < 0),
             None if diff == 0 => "the same".to_string(),
-            None => format!("{} **{}**", if diff > 0 { "up" } else { "down" }, cents(diff)),
+            None => tone(format!("{} **{}**", if diff > 0 { "up" } else { "down" }, cents(diff)), diff < 0),
         };
         let mut s = format!("Posted spending for {now_l} is **{}**, versus **{}** during {then_l}, {change}.", cents(now), cents(was));
         if !complete {
@@ -189,7 +204,7 @@ pub fn spending_read(l: &Ledger, today: &str, kind: &str, (af, at): (&str, &str)
         if picks.is_empty() {
             let mut ups: Vec<&(String, String, String, i64, i64, i64)> = rows.iter().filter(|r| r.3 > r.4).collect();
             ups.sort_by_key(|r| -(r.3 - r.4));
-            let parts: Vec<String> = ups.iter().take(2).map(|r| format!("{} (+**{}**)", r.1, cents(r.3 - r.4))).collect();
+            let parts: Vec<String> = ups.iter().take(2).map(|r| format!("{} {}", r.1, bad(&format!("(+**{}**)", cents(r.3 - r.4))))).collect();
             if !parts.is_empty() {
                 why = format!("The increase is spread out, mostly {}.", parts.join(" and "));
             }
@@ -201,7 +216,7 @@ pub fn spending_read(l: &Ledger, today: &str, kind: &str, (af, at): (&str, &str)
     } else if diff < 0 {
         let mut downs: Vec<&(String, String, String, i64, i64, i64)> = rows.iter().filter(|r| r.3 < r.4).collect();
         downs.sort_by_key(|r| r.3 - r.4);
-        let parts: Vec<String> = downs.iter().take(2).map(|r| format!("{} (−**{}**)", r.1, cents(r.4 - r.3))).collect();
+        let parts: Vec<String> = downs.iter().take(2).map(|r| format!("{} {}", r.1, good(&format!("(−**{}**)", cents(r.4 - r.3))))).collect();
         if !parts.is_empty() {
             why = format!("Most of the drop is in {}.", parts.join(" and "));
             if let Some(top) = downs.first() {
@@ -236,7 +251,7 @@ pub fn spending_read(l: &Ledger, today: &str, kind: &str, (af, at): (&str, &str)
         pending_text.push_str(&format!(". If everything clears, spending for {now_l} reaches about **{}**", cents(projected)));
         match (complete, pct(projected, was)) {
             (true, Some(x)) if x.abs() >= 1.0 => {
-                pending_text.push_str(&format!(", **{}** {} {then_l}.", pct_text(x), if x > 0.0 { "above" } else { "below" }));
+                pending_text.push_str(&format!(", {} {then_l}.", tone(format!("**{}** {}", pct_text(x), if x > 0.0 { "above" } else { "below" }), x < 0.0)));
             }
             _ => pending_text.push('.'),
         }
@@ -330,17 +345,23 @@ pub fn net_worth_read(l: &Ledger, today: &str, days: i64) -> Value {
     let mut headline = if change.abs() < 100 {
         format!("Net worth is **{}**, about the same as {span}.", signed(net))
     } else {
-        format!("Net worth is **{}**, {} **{}** from {span}.", signed(net), if change > 0 { "up" } else { "down" }, cents(change))
+        format!(
+            "Net worth is **{}**, {} from {span}.",
+            signed(net),
+            tone(format!("{} **{}**", if change > 0 { "up" } else { "down" }, cents(change)), change > 0)
+        )
     };
+    // Every group's change is good news when it raises net worth (c > 0).
     let phrase = |g: &str, c: i64| -> String {
         let a = format!("**{}**", cents(c));
-        match g {
+        let p = match g {
             "cash" => format!("cash {} {a}", if c > 0 { "rising" } else { "falling" }),
             "cards" => format!("card balances {} {a}", if c < 0 { "rising" } else { "falling" }),
             "investments" => format!("investments {} {a}", if c > 0 { "gaining" } else { "losing" }),
             "loans" => format!("loan balances {} {a}", if c < 0 { "rising" } else { "falling" }),
             _ => format!("estimated property value {} {a}", if c > 0 { "rising" } else { "falling" }),
-        }
+        };
+        tone(p, c > 0)
     };
     let mut why = String::new();
     if change.abs() >= 100 {
@@ -350,9 +371,9 @@ pub fn net_worth_read(l: &Ledger, today: &str, days: i64) -> Value {
         if let Some(&(top, tc)) = gs.first() {
             if top != "cash" && cash != 0 && cash.abs() * 4 < change.abs() {
                 why = format!(
-                    "Cash {} only **{}**; almost all of the {} came from {}.",
+                    "Cash {} only {}; almost all of the {} came from {}.",
                     if cash > 0 { "rose" } else { "fell" },
-                    cents(cash),
+                    tone(format!("**{}**", cents(cash)), cash > 0),
                     if change > 0 { "rise" } else { "drop" },
                     phrase(top, tc)
                 );
@@ -774,7 +795,7 @@ mod tests {
         assert_eq!(s["now"], 104_029);
         assert_eq!(s["then"], 41_500);
         let h = s["headline"].as_str().unwrap();
-        assert!(h.contains("**$1,040.29**") && h.contains("Oct 1–29") && h.contains("up **$625.29**"), "{h}");
+        assert!(h.contains("**$1,040.29**") && h.contains("Oct 1–29") && h.contains("[[-up **$625.29**"), "{h}");
         assert!(s["why"].as_str().unwrap().contains("**$925.29** at Firestone"), "{}", s["why"]);
         assert_eq!(s["pending"]["total"], 8_388);
         assert!(s["pending"]["text"].as_str().unwrap().contains("Another **$83.88** charge from Proton"), "{}", s["pending"]["text"]);

@@ -102,8 +102,13 @@ impl App {
         if pass.chars().count() < 6 {
             return Err("Use at least 6 characters".into());
         }
-        let ledger =
+        let mut ledger =
             if sample { crate::decoy::generate(self.node, now_ms, now_ms, crate::decoy::Profile::Modest) } else { Ledger::with_defaults(self.node, now_ms) };
+        if sample {
+            // So the app can say it's showing made-up numbers (never set on a decoy vault).
+            ledger.set_setting(now_ms, "sample_data", json!(true));
+            ledger.store.outbox.clear();
+        }
         let data = serde_json::to_vec(&ledger).map_err(|e| e.to_string())?;
         let (v, u) = Vault::create(pass, &data, self.params);
         self.vault = Some(v);

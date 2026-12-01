@@ -6,7 +6,9 @@
   const html = $derived.by(() => {
     let s = (text ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
     if (ui.hideAmounts) s = s.replace(/[−-]?\$[\d,]+(\.\d+)?/g, "•••••");
-    return s.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+    s = s.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+    // [[+good news]] and [[-bad news]] from the core.
+    return s.replace(/\[\[([+-])(.+?)\]\]/g, (_, k, x) => `<span class="${k === "+" ? "tone-good" : "tone-bad"}">${x}</span>`);
   });
 </script>
 

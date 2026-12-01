@@ -123,14 +123,14 @@
     {/each}
   </div>
   <section class="card flush">
-    <table class="data">
+    <div class="tscroll"><table class="data">
       <thead><tr><th>{t("category")}</th><th class="r">{t("cmp.nowCol")}</th><th class="r">{t("cmp.thenCol")}</th><th class="r">{t("cmp.change")}</th></tr></thead>
       <tbody>
         {#each cmp.categories as c}
           <tr><td><span class="dot" style:background={c.color}></span>{c.name}</td><td class="r num">{money(c.change.now)}</td><td class="r num faint">{money(c.change.then)}</td><td class="r"><Delta change={c.change} goodWhenDown /></td></tr>
         {:else}<tr><td colspan="4" class="faint">{t("noSpending")}</td></tr>{/each}
       </tbody>
-    </table>
+    </table></div>
   </section>
 {/if}
 {/if}

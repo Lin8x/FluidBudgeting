@@ -346,6 +346,11 @@ fn txn_rows(items: &[reports::TxnView], today: &str, n: usize) -> Value {
 }
 
 fn compare_phrase(now: i64, then: i64, prev_label: &str) -> String {
+    compare_phrase_t(now, then, prev_label, false)
+}
+
+/// "That's $X more than …", colored: more is bad for spending, good for income.
+fn compare_phrase_t(now: i64, then: i64, prev_label: &str, more_is_good: bool) -> String {
     let diff = now - then;
     if then == 0 && now == 0 {
         return String::new();
@@ -357,14 +362,16 @@ fn compare_phrase(now: i64, then: i64, prev_label: &str) -> String {
     if p.abs() < 2.0 {
         return format!(" That's about the same as {prev_label} (**{}**).", cents(then));
     }
-    format!(
-        " That's **{}** {} than {prev_label} (**{}**), {} **{}%**.",
+    let body = format!(
+        "**{}** {} than {prev_label} (**{}**), {} **{}%**",
         cents(diff),
         if diff > 0 { "more" } else { "less" },
         cents(then),
         if diff > 0 { "up" } else { "down" },
         p.abs()
-    )
+    );
+    let body = if (diff > 0) == more_is_good { brief::good(&body) } else { brief::bad(&body) };
+    format!(" That's {body}.")
 }
 
 fn spent(l: &Ledger, today: &str, q: &str) -> Value {
@@ -579,7 +586,7 @@ fn income(l: &Ledger, today: &str, q: &str) -> Value {
     let now = reports::spending(l, &r.from, &r.to, 0);
     let then = reports::spending(l, &r.prev_from, &r.prev_to, 0);
     let mut text = format!("You brought in **{}** {}.", cents(now.income), r.label);
-    text.push_str(&compare_phrase(now.income, then.income, &r.prev_label));
+    text.push_str(&compare_phrase_t(now.income, then.income, &r.prev_label, true));
     text.push_str(&format!(" After spending **{}**, that leaves **{}**{}.", cents(now.spent), cents(now.net), if now.net < 0 { " short" } else { "" }));
     answer(text, json!({}))
 }
@@ -687,7 +694,7 @@ mod tests {
         let l = ledger();
         let a = ask(&l, "2026-11-29", "How much did I spend on eating out this month?");
         let t = a["answer"].as_str().unwrap();
-        assert!(t.contains("**$60.00** on dining out this month") && t.contains("**$20.00** more"), "{t}");
+        assert!(t.contains("**$60.00** on dining out this month") && t.contains("[[-**$20.00** more"), "{t}");
         let a = ask(&l, "2026-11-29", "what did I spend at chipotle last month");
         assert!(a["answer"].as_str().unwrap().contains("**$40.00** at Chipotle in October"), "{}", a["answer"]);
         let a = ask(&l, "2026-11-29", "gas in november?");

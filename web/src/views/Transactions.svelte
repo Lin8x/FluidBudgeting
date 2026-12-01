@@ -102,7 +102,7 @@
 
 <section class="card flush">
   {#if data.items.length}
-    <table class="data">
+    <div class="tscroll"><table class="data">
       <thead><tr><th>{t("date")}</th><th>{t("vendor")}</th><th>{t("category")}</th><th>{t("account")}</th><th class="r">{t("amount")}</th></tr></thead>
       <tbody>
         {#each data.items as x (x.id)}
@@ -115,7 +115,7 @@
           </tr>
         {/each}
       </tbody>
-    </table>
+    </table></div>
     {#if data.total > data.items.length}<div class="more"><button class="btn" onclick={() => (limit += 200)}>{t("showMore", { n: data.total - data.items.length })}</button></div>{/if}
   {:else}
     <div class="empty"><p>{t("noTxns")}</p><button class="btn primary" onclick={choose}>{t("importFile")}</button></div>

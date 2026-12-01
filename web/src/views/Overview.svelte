@@ -12,6 +12,7 @@
   import AskBox from "../components/AskBox.svelte";
   import Expand from "../components/Expand.svelte";
   import PaceChart from "../components/PaceChart.svelte";
+  import { toneColor, toneWeight } from "../lib/tone";
 
   const PERIODS = ["month", "month_yoy", "30d", "3m", "ytd"];
   let period = $state<string>(PERIODS.includes(ui.settings.compare_period) ? ui.settings.compare_period : "month");
@@ -57,6 +58,9 @@
     if (!minor) return "—";
     return (minor > 0 ? "+" : "−") + money(Math.abs(minor), { cents: true });
   }
+  // Spending: up is bad. Use the percent when there's a full comparison, else dollars.
+  const spendTone = (c: { diff: number; pct: number | null }) => (c.pct != null ? toneColor(c.pct, 60, false) : toneColor(c.diff, 20000, false));
+  const acctTone = (a: { change: number; value: number }) => toneColor(a.change, Math.max(5000, Math.abs(a.value) * 0.06));
   function openCategory(c: string) {
     ui.txnCategory = c;
     ui.view = "transactions";
@@ -94,6 +98,35 @@
     </div>
   </header>
 
+  {#if b}
+    <div class="glance">
+      <button class="gt" onclick={() => go("accounts")} style:--tone={toneColor(nw.change, Math.max(10000, Math.abs(nw.net) * 0.02))}>
+        <span class="gl">{t("brief.netWorth")}</span>
+        <span class="gv num">{money(nw.net, { cents: false })}</span>
+        <span class="gd">{#if nw.change}<span class="ar">{nw.change > 0 ? "▲" : "▼"}</span> {money(Math.abs(nw.change), { cents: false })}{:else}{t("brief.flat")}{/if} <span class="faint">{t("brief.thisWeek")}</span></span>
+      </button>
+      <button class="gt" onclick={() => go("spending")} style:--tone={spendTone(sp)}>
+        <span class="gl">{t("brief.spent")}</span>
+        <span class="gv num">{money(sp.now, { cents: false })}</span>
+        <span class="gd">{#if sp.diff}<span class="ar">{sp.diff > 0 ? "▲" : "▼"}</span> {sp.pct != null ? Math.abs(Math.round(sp.pct)) + "%" : money(Math.abs(sp.diff), { cents: false })}{:else}{t("brief.flat")}{/if} <span class="faint">{t("brief.vsShort")} {sp.then_label}</span></span>
+      </button>
+      {#if sp.pending.total > 0}
+        <button class="gt" onclick={() => go("transactions")} style:--tone="var(--warn)">
+          <span class="gl">{t("brief.pendingTitle")}</span>
+          <span class="gv num">{money(sp.pending.total, { cents: false })}</span>
+          <span class="gd"><span class="faint">{t("brief.projected", { amount: money(sp.pending.projected, { cents: false }) })}</span></span>
+        </button>
+      {/if}
+      {#if nw.utilization != null}
+        <button class="gt" onclick={() => go("accounts")} style:--tone={toneColor(30 - nw.utilization, 30)}>
+          <span class="gl">{t("brief.cardUse")}</span>
+          <span class="gv num">{Math.round(nw.utilization)}%</span>
+          <span class="meter-g"><i style:width="{Math.min(100, nw.utilization)}%"></i><s></s></span>
+        </button>
+      {/if}
+    </div>
+  {/if}
+
   <AskBox suggestions={b?.questions ?? []} />
 
   {#if b}
@@ -127,11 +160,11 @@
                   <td><span class="dot" style:background={c.color || "var(--text-3)"}></span>{c.name}</td>
                   <td class="num">{money(c.now, { cents: true })}{#if c.pending}<span class="pend">+{money(c.pending, { cents: true })} {t("brief.pending")}</span>{/if}</td>
                   <td class="num faint">{money(c.then, { cents: true })}</td>
-                  <td class="num"><span class="chg" class:up={c.diff > 0} class:down={c.diff < 0}>{signed(c.diff)}</span></td>
+                  <td class="num"><span class="chg" class:up={c.diff > 0} class:down={c.diff < 0} style:color={spendTone(c)} style:font-weight={c.pct != null ? toneWeight(c.pct, 60) : 600}>{signed(c.diff)}</span></td>
                 </tr>
               {/each}
             </tbody>
-            <tfoot><tr><td>{t("brief.total")}</td><td class="num">{money(sp.now, { cents: true })}</td><td class="num faint">{money(sp.then, { cents: true })}</td><td class="num"><span class="chg" class:up={sp.diff > 0} class:down={sp.diff < 0}>{signed(sp.diff)}</span></td></tr></tfoot>
+            <tfoot><tr><td>{t("brief.total")}</td><td class="num">{money(sp.now, { cents: true })}</td><td class="num faint">{money(sp.then, { cents: true })}</td><td class="num"><span class="chg" class:up={sp.diff > 0} class:down={sp.diff < 0} style:color={spendTone(sp)}>{signed(sp.diff)}</span></td></tr></tfoot>
           </table>
         </div>
         {#if cats.length > 6}<button class="btn plain more" onclick={() => (allCats = !allCats)}>{allCats ? t("showLess") : t("brief.allCats", { n: cats.length })}</button>{/if}
@@ -198,12 +231,12 @@
                     {/if}
                   </span>
                   <span class="num">{money(a.value, { cents: true })}</span>
-                  <span class="num wk"><span class="chg" class:up={a.change > 0} class:down={a.change < 0}>{signed(a.change)}</span></span>
+                  <span class="num wk"><span class="chg" class:up={a.change > 0} class:down={a.change < 0} style:color={acctTone(a)} style:font-weight={600}>{signed(a.change)}</span></span>
                 </li>
               {/each}
             </ul>
             {#if g.accounts.length > 1}
-              <p class="subtotal"><span class="grow">{t("brief.group." + g.id)}</span><span class="num">{money(g.value, { cents: true })}</span><span class="num wk"><span class="chg" class:up={g.change > 0} class:down={g.change < 0}>{signed(g.change)}</span></span></p>
+              <p class="subtotal"><span class="grow">{t("brief.group." + g.id)}</span><span class="num">{money(g.value, { cents: true })}</span><span class="num wk"><span class="chg" class:up={g.change > 0} class:down={g.change < 0} style:color={acctTone(g)} style:font-weight={650}>{signed(g.change)}</span></span></p>
             {/if}
           </div>
         {/each}
@@ -255,6 +288,20 @@
   .brief { grid-template-columns: minmax(0, 1fr); }
   .brief > :global(*) { min-width: 0; }
   .brief > header { margin-bottom: 0; }
+  .glance { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .gt { all: unset; box-sizing: border-box; text-align: left; justify-items: start; cursor: pointer; display: grid; gap: 2px; padding: 14px 16px 14px 18px; border-radius: var(--radius); background: var(--card); border: 0.5px solid var(--line); box-shadow: var(--shadow); position: relative; overflow: hidden; }
+  .gt::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--tone, var(--line-strong)); }
+  .gt::after { content: ""; position: absolute; inset: 0; background: linear-gradient(135deg, color-mix(in srgb, var(--tone, transparent) 10%, transparent), transparent 60%); pointer-events: none; }
+  .gt:hover { border-color: var(--line-strong); }
+  .gt:focus-visible { outline: 2px solid var(--accent); }
+  .gl { font-size: 12px; font-weight: 600; color: var(--text-2); }
+  .gv { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+  .gd { font-size: 12.5px; font-weight: 650; color: var(--tone, var(--text-2)); }
+  .gd .faint { font-weight: 500; }
+  .gd .ar { font-size: 10px; }
+  .meter-g { position: relative; display: block; justify-self: stretch; width: 100%; height: 7px; border-radius: 4px; background: var(--track); margin-top: 6px; }
+  .meter-g i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--tone); }
+  .meter-g s { position: absolute; left: 30%; top: -3px; bottom: -3px; width: 1.5px; background: var(--text-3); }
   .period button { padding: 4px 12px; white-space: nowrap; }
   .gear { display: none; }
   .small { font-size: 12px; }
@@ -266,6 +313,7 @@
   .part :global(p) { line-height: 1.6; }
   .part :global(b) { font-weight: 650; }
   .stack { display: flex; gap: 2px; height: 26px; margin: 14px 0 4px; }
+  .seg.period { flex-wrap: wrap; max-width: 100%; }
   .seg-b { all: unset; flex-basis: 0; min-width: 3px; cursor: pointer; }
   .seg-b:first-child { border-radius: 6px 0 0 6px; } .seg-b:last-child { border-radius: 0 6px 6px 0; }
   .seg-b:hover, .seg-b:focus-visible { filter: brightness(1.1); outline: 2px solid var(--text); outline-offset: 1px; }
@@ -279,8 +327,8 @@
   .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .dot { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 8px; }
   .pend { display: block; font-size: 11.5px; color: var(--text-3); }
-  .chg.up::before { content: "▲ "; color: var(--series-2); font-size: 10px; }
-  .chg.down::before { content: "▼ "; color: var(--series-1); font-size: 10px; }
+  .chg.up::before { content: "▲ "; font-size: 10px; }
+  .chg.down::before { content: "▼ "; font-size: 10px; }
   .more { margin-top: 6px; }
   .sub-part { border-top: 0.5px solid var(--line); margin-top: 14px; padding-top: 12px; }
   .sub-part h4 { margin: 0 0 4px; font-size: 14px; display: flex; align-items: center; gap: 6px; }
@@ -329,6 +377,8 @@
     .part { padding: 18px 16px; }
     .part :global(.lead) { font-size: 16px; }
     .wk { width: 92px; }
+    .glance { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .gv { font-size: 20px; }
     .meter { width: 80px; }
     th:nth-child(3), td:nth-child(3) { display: none; }
   }

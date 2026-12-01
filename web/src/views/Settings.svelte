@@ -49,7 +49,7 @@
     if (section !== "profile") return;
     call("economy").then((e) => {
       geo = { states: e.states, metros: e.metros };
-      prof = { ...e.profile, household: s.profile?.household ?? 0 };
+      prof = { ...e.profile, household: s.profile?.household || "", children: e.profile.children ?? "", age: e.profile.age || "" };
       profIncome = e.profile.income ? String(Math.round(e.profile.income / 100)) : "";
     });
   });

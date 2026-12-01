@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { toneColor, toneWeight } from "../lib/tone";
   // The full analysis behind the home page, grouped by question.
   import { call } from "../lib/core";
   import { money, monthName } from "../lib/format";
@@ -52,8 +53,8 @@
           <ul class="list">
             {#each d.standards as s (s.id)}
               <li><span class="grow">
-                <span class="row"><span class="title strong">{s.name}</span><span class="spacer"></span><span class="status {tone[s.status] ?? ''}">{t("std." + s.status)}</span></span>
-                <span class="bar thin"><i style:width="{Math.min(100, s.progress)}%" class="{tone[s.status] ?? ''}"></i></span>
+                <span class="row"><span class="title strong">{s.name}</span><span class="spacer"></span><span class="status" style:color={toneColor(s.progress - 60, 40)}>{t("std." + s.status)}</span></span>
+                <span class="bar thin"><i style:width="{Math.min(100, s.progress)}%" style:background={toneColor(s.progress - 60, 40)}></i></span>
                 <span class="sub"><b>{s.rule}.</b> {s.detail}</span>
               </span></li>
             {/each}
@@ -71,7 +72,7 @@
           <li class="top">
             <span class="pri p{s.priority}" aria-hidden="true"></span>
             <span class="grow"><div class="strong">{s.title}</div><div class="sub">{s.detail}</div></span>
-            {#if s.impact > 0}<span class="num good small nowrap">{t("dash.perYear", { amount: money(s.impact, { compact: true, cents: false }) })}</span>{/if}
+            {#if s.impact > 0}<span class="num small nowrap" style:color={toneColor(s.impact, 300000)} style:font-weight={toneWeight(s.impact, 300000)}>{t("dash.perYear", { amount: money(s.impact, { compact: true, cents: false }) })}</span>{/if}
             {#if s.action}<button class="btn" onclick={() => go(s.action)}>{t("dash.open")}</button>{/if}
           </li>
         {/each}
@@ -87,7 +88,7 @@
       <dl class="pairs">
         <div><dt>{t("income")}</dt><dd class="num">{money(d.flow.income, { compact: true })}</dd></div>
         <div><dt>{t("dash.spent")}</dt><dd class="num">{money(d.flow.spent, { compact: true })}</dd></div>
-        <div><dt>{t("dash.saved")}</dt><dd class="num {d.flow.saved < 0 ? 'bad' : 'good'}">{money(d.flow.saved, { compact: true })}</dd></div>
+        <div><dt>{t("dash.saved")}</dt><dd class="num" style:color={toneColor(d.flow.income ? (d.flow.saved / d.flow.income) * 100 : d.flow.saved, 25)} style:font-weight={700}>{money(d.flow.saved, { compact: true })}</dd></div>
       </dl>
       {#if d.flow.income > 0}
         {@const n = (d.flow.needs / d.flow.income) * 100}
@@ -127,7 +128,7 @@
           <p class="verdict {tone[sv.verdict]}">{t("verdict." + sv.verdict)}</p>
           <dl class="pairs">
             <div><dt>{t("dash.avgCosts")}</dt><dd class="num">{money(sv.average, { compact: true })}{t("dash.mo")}</dd></div>
-            <div><dt>{t("dash.leftAvg")}</dt><dd class="num {sv.left_average < 0 ? 'bad' : 'good'}">{money(sv.left_average, { compact: true, sign: true })}</dd></div>
+            <div><dt>{t("dash.leftAvg")}</dt><dd class="num" style:color={toneColor(sv.average ? (sv.left_average / sv.average) * 100 : sv.left_average, 60)} style:font-weight={700}>{money(sv.left_average, { compact: true, sign: true })}</dd></div>
             <div><dt>{t("dash.neededGross")}</dt><dd class="num">{money(sv.needed_gross, { compact: true })}</dd></div>
           </dl>
         {/if}
@@ -147,13 +148,13 @@
     <section class="card">
       <div class="tiles">
         <div><span class="label">{t("ins.owed")}</span><span class="figure num">{money(db.total, { cents: false })}</span></div>
-        <div><span class="label">{t("dash.interestMo")}</span><span class="figure num">{money(db.monthly_interest, { cents: false })}</span></div>
-        {#if db.utilization != null}<div><span class="label">{t("dash.utilization")}</span><span class="figure num {db.utilization > 30 ? 'bad' : ''}">{pct1(db.utilization)}</span></div>{/if}
+        <div><span class="label">{t("dash.interestMo")}</span><span class="figure num" style:color={toneColor(-db.monthly_interest, 15000)}>{money(db.monthly_interest, { cents: false })}</span></div>
+        {#if db.utilization != null}<div><span class="label">{t("dash.utilization")}</span><span class="figure num" style:color={toneColor(30 - db.utilization, 30)}>{pct1(db.utilization)}</span></div>{/if}
         {#if db.payoff_months}<div><span class="label">{t("dash.debtFree")}</span><span class="figure num">{t("dash.months", { n: db.payoff_months })}</span></div>{/if}
       </div>
       <ul class="list">
         {#each db.debts as x}
-          <li><span class="grow"><div class="strong">{x.name}</div><div class="sub">{t("dash.aprMin", { apr: x.apr, min: money(x.min_payment, { compact: true }) })}{#if x.utilization != null} · {pct1(x.utilization)} {t("dash.used")}{/if}</div></span><span class="num">{money(x.balance)}</span></li>
+          <li><span class="grow"><div class="strong">{x.name}</div><div class="sub">{t("dash.aprMin", { apr: x.apr, min: money(x.min_payment, { compact: true }) })}{#if x.utilization != null}&nbsp;· {pct1(x.utilization)} {t("dash.used")}{/if}</div></span><span class="num">{money(x.balance)}</span></li>
         {/each}
       </ul>
       {#if db.payoff_months}<p class="faint small">{t("dash.payoffPlan", { extra: money(db.extra, { compact: true }), interest: money(db.payoff_interest, { compact: true }) })}</p>{/if}
@@ -171,11 +172,11 @@
 
   <section class="card tiles-card">
     <div class="tiles">
-      <div><span class="label">{t("stats.savingsRate")}</span><span class="figure num">{pct1(d.stats.savings_rate)}</span><span class="hint">{t("hint.savingsRate")}</span></div>
+      <div><span class="label">{t("stats.savingsRate")}</span><span class="figure num" style:color={toneColor(d.stats.savings_rate - 10, 20)}>{pct1(d.stats.savings_rate)}</span><span class="hint">{t("hint.savingsRate")}</span></div>
       <div><span class="label">{t("stats.daily")}</span><span class="figure num">{money(d.stats.daily_spend, { cents: false })}</span><span class="hint">{t("hint.daily")}</span></div>
-      <div><span class="label">{t("stats.runway")}</span><span class="figure num">{d.stats.runway_months == null ? "–" : t("dash.months", { n: d.stats.runway_months })}</span><span class="hint">{t("hint.runway")}</span></div>
+      <div><span class="label">{t("stats.runway")}</span><span class="figure num" style:color={d.stats.runway_months == null ? undefined : toneColor(d.stats.runway_months - 3, 3)}>{d.stats.runway_months == null ? "–" : t("dash.months", { n: d.stats.runway_months })}</span><span class="hint">{t("hint.runway")}</span></div>
       <div><span class="label">{t("stats.fixed")}</span><span class="figure num">{pct1(d.stats.fixed_share)}</span><span class="hint">{t("hint.fixed")}</span></div>
-      <div><span class="label">{t("stats.stability")}</span><span class="figure num">{pct1(d.stats.income_stability)}</span><span class="hint">{t("hint.stability")}</span></div>
+      <div><span class="label">{t("stats.stability")}</span><span class="figure num" style:color={toneColor(d.stats.income_stability - 70, 30)}>{pct1(d.stats.income_stability)}</span><span class="hint">{t("hint.stability")}</span></div>
       <div><span class="label">{t("stats.fi")}</span><span class="figure num">{pct1(d.stats.fi_progress)}</span><span class="hint">{t("hint.fi")}</span></div>
       {#if d.stats.best_month}<div><span class="label">{t("stats.best")}</span><span class="figure num">{monthName(d.stats.best_month.month)}</span><span class="hint">{t("hint.best")}</span></div>{/if}
       {#if d.stats.worst_month}<div><span class="label">{t("stats.worst")}</span><span class="figure num">{monthName(d.stats.worst_month.month)}</span><span class="hint">{t("hint.worst")}</span></div>{/if}
@@ -189,7 +190,7 @@
         {#each d.tips as tp (tp.id)}
           <li class="top">
             <span class="grow"><div class="strong">{tp.title}</div><div class="sub">{tp.detail}</div></span>
-            {#if tp.saves > 0}<span class="num good small nowrap">{t("dash.upTo", { amount: money(tp.saves, { compact: true, cents: false }) })}</span>{/if}
+            {#if tp.saves > 0}<span class="num small nowrap" style:color={toneColor(tp.saves, 200000)} style:font-weight={toneWeight(tp.saves, 200000)}>{t("dash.upTo", { amount: money(tp.saves, { compact: true, cents: false }) })}</span>{/if}
             {#if tp.url}<button class="btn" onclick={() => openExternal(tp.url)}>{t("dash.learn")}</button>{/if}
             <button class="icon-btn" title={t("dash.hideTip")} aria-label={t("dash.hideTip")} onclick={() => dismiss(tp.id)}><Icon name="close" /></button>
           </li>
@@ -202,10 +203,10 @@
     <h2 class="group">{t("dash.inflation")}</h2>
     <section class="card">
       <div class="tiles">
-        <div><span class="label">{t("infl.all")}</span><span class="figure num">{pct1(d.inflation.all)}</span></div>
-        <div><span class="label">{t("infl.food")}</span><span class="figure num">{pct1(d.inflation.food)}</span></div>
-        <div><span class="label">{t("infl.shelter")}</span><span class="figure num">{pct1(d.inflation.shelter)}</span></div>
-        <div><span class="label">{t("infl.energy")}</span><span class="figure num">{pct1(d.inflation.energy)}</span></div>
+        <div><span class="label">{t("infl.all")}</span><span class="figure num" style:color={toneColor(d.inflation.all - 2.5, 10, false)}>{pct1(d.inflation.all)}</span></div>
+        <div><span class="label">{t("infl.food")}</span><span class="figure num" style:color={toneColor(d.inflation.food - 2.5, 10, false)}>{pct1(d.inflation.food)}</span></div>
+        <div><span class="label">{t("infl.shelter")}</span><span class="figure num" style:color={toneColor(d.inflation.shelter - 2.5, 10, false)}>{pct1(d.inflation.shelter)}</span></div>
+        <div><span class="label">{t("infl.energy")}</span><span class="figure num" style:color={toneColor(d.inflation.energy - 2.5, 10, false)}>{pct1(d.inflation.energy)}</span></div>
       </div>
       <div class="row wrap">
         <span class="faint small">{d.inflation.name} · {t("dash.yearOver", { month: d.inflation.month })}</span>
@@ -235,9 +236,8 @@
   .ring span { width: 90px; height: 90px; border-radius: 50%; background: var(--card); display: grid; place-items: center; font-size: 32px; font-weight: 700; }
   .big-label { font-size: 15px; font-weight: 600; }
   .status { font-size: 12px; font-weight: 600; color: var(--text-2); }
-  .bar.thin { display: block; height: 4px; margin: 6px 0 4px; }
-  .status.good { color: var(--good); } .status.warn { color: var(--warn); } .status.bad { color: var(--bad); }
-  .bar > i.bad { background: var(--bad); } .bar > i.warn { background: var(--warn); } .bar > i.good { background: var(--good); }
+  .bar.thin { display: block; height: 5px; margin: 6px 0 4px; }
+  .status { font-weight: 650; }
   .pri { width: 6px; height: 6px; border-radius: 50%; margin-top: 7px; flex: none; background: var(--text-3); }
   .pri.p1 { background: var(--bad); } .pri.p2 { background: var(--warn); }
   .pairs { display: grid; gap: 8px; margin: 12px 0; }

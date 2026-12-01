@@ -156,6 +156,12 @@
           <button class="btn primary" onclick={() => (updateInfo ? go("settings") : install())}>{ui.updateReady ? t("update.reload") : t("update.view")}</button>
         </div>
       {/if}
+      {#if ui.settings.sample_data}
+        <div class="banner sample row" role="status">
+          <Icon name="info" /> <span class="grow"><b>{t("sample.title")}</b> {t("sample.body")}</span>
+          <button class="btn" onclick={() => { ui.settingsSection = "security"; go("settings"); }}>{t("sample.clear")}</button>
+        </div>
+      {/if}
       {#if section && section.views.length > 1}
         <div class="tabs" role="tablist" aria-label={t("sec." + section.id)}>
           {#each section.views as v}
@@ -218,6 +224,8 @@
   .tabs button { border: 0; background: none; padding: 8px 12px 10px; font-size: 14px; font-weight: 550; color: var(--text-2); border-bottom: 2px solid transparent; margin-bottom: -0.5px; }
   .tabs button:hover { color: var(--text); }
   .tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+  .banner.sample { background: color-mix(in srgb, var(--warn) 14%, transparent); border: 0.5px solid color-mix(in srgb, var(--warn) 40%, transparent); align-items: center; gap: 10px; }
+  .banner.sample .grow { flex: 1; min-width: 0; }
   .banner { background: var(--accent-soft); border-radius: 10px; padding: 8px 12px; margin-bottom: 14px; color: var(--text); }
   .tabbar { display: none; }
   .shield { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--bg); }
