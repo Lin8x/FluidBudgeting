@@ -314,6 +314,7 @@
   .part :global(b) { font-weight: 650; }
   .stack { display: flex; gap: 2px; height: 26px; margin: 14px 0 4px; }
   .seg.period { flex-wrap: wrap; max-width: 100%; }
+  @media (max-width: 760px) { .seg.period { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; justify-self: stretch; } .seg.period button { flex: none; } }
   .seg-b { all: unset; flex-basis: 0; min-width: 3px; cursor: pointer; }
   .seg-b:first-child { border-radius: 6px 0 0 6px; } .seg-b:last-child { border-radius: 0 6px 6px 0; }
   .seg-b:hover, .seg-b:focus-visible { filter: brightness(1.1); outline: 2px solid var(--text); outline-offset: 1px; }

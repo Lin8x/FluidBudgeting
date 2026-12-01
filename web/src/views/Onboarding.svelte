@@ -1,58 +1,161 @@
 <script lang="ts">
+  // First-run intro. A new vault walks through: welcome, fingerprint/face unlock, about you,
+  // connecting banks, picking a budget split, then a short tour. Sample-data vaults (and
+  // "Replay intro" in Settings) get just the welcome and the tour.
   import { call } from "../lib/core";
   import { t } from "../lib/i18n";
   import { ui, refresh, toast } from "../lib/state.svelte";
   import { connectSimplefin, refreshPrices } from "../lib/automation";
-  import { kind } from "../lib/platform";
+  import { biometricAvailable, biometricEnroll, biometricName, kind } from "../lib/platform";
   import Icon from "../components/Icon.svelte";
 
-  let step = $state(0);
-  let token = $state("");
+  const short = ui.settings.sample_data || ui.onboardingReplay;
+  let bioOk = $state(false);
+  biometricAvailable().then((ok) => (bioOk = ok && !localStorage.getItem("fb.bio")));
+  const steps = $derived(short ? ["welcome", "tour"] : ["welcome", ...(bioOk ? ["unlock"] : []), "about", "connect", "split", "tour"]);
+  let i = $state(0);
+  const step = $derived(steps[Math.min(i, steps.length - 1)]);
+  const next = () => (i = Math.min(i + 1, steps.length - 1));
+
+  // ---- unlock ----
   let busy = $state(false);
-  let prices = $state(true);
-  let currency = $state(ui.currency);
-  let states = $state<any[]>([]);
-  let metros = $state<any[]>([]);
-  let about = $state({ job_title: "", state: "", metro: "", household: 1, children: 0, income: "" });
-  call("economy").then((e) => {
-    states = e.states;
-    metros = e.metros;
+  async function enrollBio() {
+    busy = true;
+    try {
+      const { token } = await call<{ token: string }>("unlock_token");
+      localStorage.setItem("fb.bio", await biometricEnroll(token));
+      toast(t("bioOn"));
+      next();
+    } catch (e: any) {
+      if (e?.name !== "NotAllowedError") toast(e?.message ?? String(e), "error");
+    } finally {
+      busy = false;
+      localStorage.setItem("fb.bioAsked", "1");
+    }
+  }
+
+  // ---- about you ----
+  let places = $state<{ states: any[]; cities: any[] }>({ states: [], cities: [] });
+  call("places").then((p) => (places = p));
+  let about = $state({ age: "", state: "", metro: "", household: 1, children: 0, income: "" });
+  const cities = $derived(places.cities.filter((c) => c.state === about.state));
+  $effect(() => {
+    if (about.state && !cities.some((c) => c.id === "m:" + about.metro)) about.metro = (cities.find((c) => c.main) ?? cities[0])?.id.slice(2) ?? "";
   });
   async function saveAbout(e: Event) {
     e.preventDefault();
-    const value = { ...about, household: Number(about.household) || 1, children: Number(about.children) || 0, income: Math.round(parseFloat(String(about.income).replace(/[^0-9.]/g, "") || "0") * 100) };
+    const prev = ui.settings.profile ?? {};
+    const value = {
+      ...prev,
+      state: about.state,
+      metro: about.metro,
+      age: Number(about.age) || 0,
+      household: Number(about.household) || 1,
+      children: Number(about.children) || 0,
+      income: Math.round(parseFloat(String(about.income).replace(/[^0-9.]/g, "") || "0") * 100),
+    };
     await call("set_setting", { key: "profile", value });
-    step = 2;
+    next();
   }
 
+  // ---- connect ----
+  let token = $state("");
   async function connect(e: Event) {
     e.preventDefault();
     busy = true;
     try {
       await connectSimplefin(token);
       toast(t("sf.done"));
-      step = 1;
+      next();
     } catch (err: any) {
       toast(err.message, "error");
     } finally {
       busy = false;
     }
   }
-  async function finish() {
-    await call("set_setting", { key: "auto_prices", value: prices });
-    await call("set_setting", { key: "currency", value: currency });
-    ui.currency = currency;
+
+  // ---- split ----
+  let presets = $state<any[]>([]);
+  let split = $state("50_30_20");
+  call("transfers", {}).then((r) => (presets = r.presets));
+  async function saveSplit() {
+    const p = presets.find((x) => x.id === split);
+    if (p) await call("set_setting", { key: "split", value: { needs: p.needs, wants: p.wants, save: p.save } });
+    next();
+  }
+
+  // ---- finish ----
+  let prices = $state(ui.settings.auto_prices !== false);
+  let currency = $state(ui.currency);
+  const TOUR = [
+    ["overview", "home"],
+    ["transactions", "activity"],
+    ["target", "plan"],
+    ["accounts", "wealth"],
+    ["sparkle", "insights"],
+  ];
+  async function finish(openAutomate = false) {
+    if (!short) {
+      await call("set_setting", { key: "auto_prices", value: prices });
+      await call("set_setting", { key: "currency", value: currency });
+      ui.currency = currency;
+      if (prices) refreshPrices().catch(() => {});
+    }
+    localStorage.setItem("fb.bioAsked", "1");
     ui.settings = await call("settings");
-    if (prices) refreshPrices().catch(() => {});
     ui.onboarding = false;
+    ui.onboardingReplay = false;
+    if (openAutomate) ui.view = "transfers";
     refresh();
   }
 </script>
 
 <div class="scrim" role="dialog" aria-modal="true" aria-labelledby="ob-title">
   <div class="card ob">
-    {#if step === 0}
-      <Icon name="bank" size={32} />
+    <div class="top">
+      <div class="dots" aria-label={t("ob.stepOf", { n: i + 1, total: steps.length })}>
+        {#each steps as s, k (s)}<i class:on={k <= i}></i>{/each}
+      </div>
+      <button class="btn plain skip" onclick={() => finish()}>{t("ob.skipAll")}</button>
+    </div>
+
+    {#if step === "welcome"}
+      <span class="badge"><Icon name="sparkle" size={28} /></span>
+      <h1 id="ob-title">{t("ob.welcomeTitle")}</h1>
+      <p class="muted">{t(short && ui.settings.sample_data ? "ob.welcomeSample" : "ob.welcomeText")}</p>
+      <ul class="points">
+        <li><Icon name="lock" /><span><b>{t("ob.p1")}</b> {t("ob.p1t")}</span></li>
+        <li><Icon name="sync" /><span><b>{t("ob.p2")}</b> {t("ob.p2t")}</span></li>
+        <li><Icon name="target" /><span><b>{t("ob.p3")}</b> {t("ob.p3t")}</span></li>
+      </ul>
+      <button class="btn primary big" onclick={next}>{t("ob.letsGo")}</button>
+    {:else if step === "unlock"}
+      <span class="badge"><Icon name="fingerprint" size={28} /></span>
+      <h1 id="ob-title">{t("bio.title", { name: biometricName() })}</h1>
+      <p class="muted">{t("bio.text")}</p>
+      <button class="btn primary big" onclick={enrollBio} disabled={busy}>{t("bio.turnOn", { name: biometricName() })}</button>
+      <button class="btn plain" onclick={() => { localStorage.setItem("fb.bioAsked", "1"); next(); }}>{t("bio.notNow")}</button>
+    {:else if step === "about"}
+      <span class="badge"><Icon name="user" size={28} /></span>
+      <h1 id="ob-title">{t("ob.aboutTitle")}</h1>
+      <p class="muted">{t("ob.aboutText")}</p>
+      <form class="stack" onsubmit={saveAbout}>
+        <div class="two">
+          <label class="field"><span>{t("prof.state")}</span><select bind:value={about.state}><option value="">{t("prof.choose")}</option>{#each places.states as st (st.code)}<option value={st.code}>{st.name}</option>{/each}</select></label>
+          <label class="field"><span>{t("prof.metro")}</span><select bind:value={about.metro} disabled={!about.state}>{#each cities as c (c.id)}<option value={c.id.slice(2)}>{c.name}</option>{/each}<option value="">{t("prof.elsewhere")}</option></select></label>
+        </div>
+        <div class="three">
+          <label class="field"><span>{t("prof.age")}</span><input type="number" min="14" max="110" inputmode="numeric" bind:value={about.age} /></label>
+          <label class="field"><span>{t("prof.household")}</span><input type="number" min="1" bind:value={about.household} /></label>
+          <label class="field"><span>{t("prof.children")}</span><input type="number" min="0" bind:value={about.children} /></label>
+        </div>
+        <label class="field"><span>{t("prof.income")}</span><input type="text" inputmode="decimal" bind:value={about.income} placeholder={t("prof.incomeHint")} /></label>
+        <p class="faint small">{t("prof.privacy")}</p>
+        <button class="btn primary big">{t("ob.next")}</button>
+      </form>
+      <button class="btn plain" onclick={next}>{t("ob.skip")}</button>
+    {:else if step === "connect"}
+      <span class="badge"><Icon name="bank" size={28} /></span>
       <h1 id="ob-title">{t("ob.connectTitle")}</h1>
       <p class="muted">{t("ob.connectText")}</p>
       <ol class="steps"><li>{@html t("sf.step1")}</li><li>{t("sf.step2")}</li><li>{t("sf.step3")}</li></ol>
@@ -61,47 +164,65 @@
         <button class="btn primary big" disabled={!token || busy}>{busy ? t("connecting") : t("connect")}</button>
       </form>
       {#if kind === "web"}<p class="warn small">{t("sf.webNote")}</p>{/if}
-      <p class="faint small">{t("sf.privacy")}</p>
-      <button class="btn plain" onclick={() => (step = 1)}>{t("ob.skipBank")}</button>
-    {:else if step === 1}
-      <Icon name="user" size={32} />
-      <h1 id="ob-title">{t("ob.aboutTitle")}</h1>
-      <p class="muted">{t("ob.aboutText")}</p>
-      <form class="stack" onsubmit={saveAbout}>
-        <label class="field"><span>{t("prof.job")}</span><input type="text" bind:value={about.job_title} placeholder={t("prof.jobHint")} /></label>
-        <label class="field"><span>{t("prof.state")}</span><select bind:value={about.state}><option value="">{t("prof.choose")}</option>{#each states as st}<option value={st.code}>{st.name}</option>{/each}</select></label>
-        {#if metros.some((m) => m.state === about.state)}
-          <label class="field"><span>{t("prof.metro")}</span><select bind:value={about.metro}><option value="">{t("prof.elsewhere")}</option>{#each metros.filter((m) => m.state === about.state) as m}<option value={m.id}>{m.name}</option>{/each}</select></label>
-        {/if}
-        <div class="two">
-          <label class="field"><span>{t("prof.household")}</span><input type="number" min="1" bind:value={about.household} /></label>
-          <label class="field"><span>{t("prof.children")}</span><input type="number" min="0" bind:value={about.children} /></label>
-        </div>
-        <label class="field"><span>{t("prof.income")}</span><input type="text" inputmode="decimal" bind:value={about.income} placeholder={t("prof.incomeHint")} /></label>
-        <p class="faint small">{t("prof.privacy")}</p>
-        <button class="btn primary big">{t("ob.next")}</button>
-      </form>
-      <button class="btn plain" onclick={() => (step = 2)}>{t("ob.skip")}</button>
+      <p class="faint small">{t("ob.connectLater")}</p>
+      <button class="btn plain" onclick={next}>{t("ob.skipBank")}</button>
+    {:else if step === "split"}
+      <span class="badge"><Icon name="piggy" size={28} /></span>
+      <h1 id="ob-title">{t("ob.splitTitle")}</h1>
+      <p class="muted">{t("ob.splitText")}</p>
+      <div class="choices" role="radiogroup" aria-label={t("ob.splitTitle")}>
+        {#each presets as p (p.id)}
+          <label class="choice" class:on={split === p.id}><input type="radio" name="split" value={p.id} bind:group={split} /><span><b>{p.name}</b><small>{p.about}</small></span></label>
+        {/each}
+      </div>
+      <button class="btn primary big" onclick={saveSplit}>{t("ob.next")}</button>
     {:else}
-      <Icon name="investments" size={32} />
-      <h1 id="ob-title">{t("ob.autoTitle")}</h1>
-      <label class="line"><span>{t("prices.auto")}<small>{t("prices.help")}</small></span><input class="switch" type="checkbox" bind:checked={prices} /></label>
-      <label class="line"><span>{t("currency")}</span><select bind:value={currency}>{#each ["USD", "EUR", "GBP", "CAD", "AUD", "JPY", "CHF", "INR", "MXN", "BRL"] as c}<option>{c}</option>{/each}</select></label>
-      <p class="muted small">{t("ob.more")}</p>
-      <button class="btn primary big" onclick={finish}>{t("ob.start")}</button>
+      <span class="badge"><Icon name="check" size={28} /></span>
+      <h1 id="ob-title">{t("ob.tourTitle")}</h1>
+      <ul class="tour">
+        {#each TOUR as [icon, id] (id)}<li><span class="ti"><Icon name={icon} size={18} /></span><span><b>{t("sec." + id)}</b><small>{t("ob.tour." + id)}</small></span></li>{/each}
+      </ul>
+      {#if !short}
+        <label class="line"><span>{t("prices.auto")}<small>{t("prices.help")}</small></span><input class="switch" type="checkbox" bind:checked={prices} /></label>
+        <label class="line"><span>{t("currency")}</span><select bind:value={currency}>{#each ["USD", "EUR", "GBP", "CAD", "AUD", "JPY", "CHF", "INR", "MXN", "BRL"] as c}<option>{c}</option>{/each}</select></label>
+      {/if}
+      <button class="btn primary big" onclick={() => finish()}>{t("ob.start")}</button>
+      {#if !short}<button class="btn plain" onclick={() => finish(true)}>{t("ob.openAutomate")}</button>{/if}
     {/if}
   </div>
 </div>
 
 <style>
-  .scrim { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(0,0,0,.3); backdrop-filter: blur(6px); padding: 16px; }
-  .ob { width: min(480px, 100%); display: grid; gap: 12px; padding: 26px; max-height: 100%; overflow: auto; }
-  .ob > :global(svg) { color: var(--accent); }
+  .scrim { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(0,0,0,.35); backdrop-filter: blur(6px); padding: 16px; }
+  .ob { width: min(500px, 100%); display: grid; gap: 12px; padding: 22px 26px 24px; max-height: 100%; overflow: auto; grid-template-columns: minmax(0, 1fr); }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .dots { display: flex; gap: 5px; }
+  .dots i { width: 22px; height: 4px; border-radius: 2px; background: var(--track); }
+  .dots i.on { background: var(--accent); }
+  .skip { font-size: 13px; padding: 0 4px; height: 28px; }
+  .badge { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: var(--accent-soft); color: var(--accent); }
+  h1 { margin: 0; font-size: 22px; }
   p { margin: 0; }
   .small { font-size: 12px; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .steps { margin: 0; padding-left: 18px; color: var(--text-2); display: grid; gap: 4px; }
+  .points, .tour { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .points li { display: grid; grid-template-columns: 20px 1fr; gap: 10px; align-items: start; line-height: 1.45; }
+  .points :global(svg) { color: var(--accent); margin-top: 2px; }
+  .tour li { display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: center; }
+  .tour span:last-child, .choice span { display: grid; gap: 1px; }
+  .tour small, .choice small { color: var(--text-2); font-size: 12.5px; line-height: 1.35; }
+  .ti { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: var(--track); color: var(--text-2); }
+  .choices { display: grid; gap: 6px; }
+  .choice { display: grid; grid-template-columns: 18px 1fr; gap: 10px; align-items: start; padding: 10px 12px; border-radius: 10px; border: 0.5px solid var(--line); cursor: pointer; }
+  .choice.on { border-color: var(--accent); box-shadow: 0 0 0 1.5px var(--accent) inset; background: var(--accent-soft); }
+  .choice input { margin-top: 3px; }
   .line { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   .line span { display: grid; }
   .line small { color: var(--text-2); font-size: 11.5px; }
+  @media (max-width: 420px) {
+    .ob { padding: 18px; }
+    .two, .three { grid-template-columns: 1fr 1fr; }
+  }
 </style>

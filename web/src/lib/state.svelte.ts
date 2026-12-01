@@ -1,6 +1,6 @@
 // App-wide UI state (Svelte 5 runes).
 
-export type View = "overview" | "insights" | "goals" | "economy" | "moving" | "portfolio" | "spending" | "transactions" | "budgets" | "accounts" | "investments" | "forecast" | "apps" | "settings";
+export type View = "overview" | "insights" | "goals" | "economy" | "moving" | "portfolio" | "transfers" | "spending" | "transactions" | "budgets" | "accounts" | "investments" | "forecast" | "apps" | "settings";
 
 export const ui = $state({
   ready: false,
@@ -23,6 +23,9 @@ export const ui = $state({
   settings: {} as Record<string, any>,
   sidebar: true,
   onboarding: false,
+  onboardingReplay: false,
+  /** Offer biometric unlock after this unlock. */
+  bioPrompt: false,
   /** Settings section to open next (deep links from suggestions). */
   settingsSection: "" as string,
   /** Category filter to open Transactions with (from a click elsewhere). */
@@ -60,7 +63,7 @@ export type Section = "home" | "activity" | "plan" | "wealth" | "insights" | "se
 export const SECTIONS: { id: Section; icon: string; views: { id: View; feature?: string[] }[] }[] = [
   { id: "home", icon: "overview", views: [{ id: "overview" }] },
   { id: "activity", icon: "transactions", views: [{ id: "spending" }, { id: "transactions" }] },
-  { id: "plan", icon: "target", views: [{ id: "budgets" }, { id: "goals", feature: ["goals", "comparisons"] }] },
+  { id: "plan", icon: "target", views: [{ id: "budgets" }, { id: "goals", feature: ["goals", "comparisons"] }, { id: "transfers", feature: ["transfers"] }] },
   { id: "wealth", icon: "accounts", views: [{ id: "accounts" }, { id: "investments", feature: ["investments"] }, { id: "portfolio", feature: ["portfolio"] }, { id: "forecast", feature: ["net_worth"] }, { id: "apps" }] },
   { id: "insights", icon: "sparkle", views: [{ id: "insights" }, { id: "economy", feature: ["inflation", "salary_check", "benefits"] }, { id: "moving", feature: ["moving"] }] },
   { id: "settings", icon: "settings", views: [{ id: "settings" }] },

@@ -3,7 +3,7 @@
   import * as core from "./lib/core";
   import { ui, refresh, setHide, toast, SECTIONS, sectionOf, featureOn, type View, type Section } from "./lib/state.svelte";
   import { t } from "./lib/i18n";
-  import { isMac, onPrivacyChange, isTauri } from "./lib/platform";
+  import { isMac, onPrivacyChange, isTauri, biometricAvailable } from "./lib/platform";
   import { runAuto, startAuto, stopAuto } from "./lib/automation";
   import { install, maybeAutoCheck, registerServiceWorker } from "./lib/updates";
   import Icon from "./components/Icon.svelte";
@@ -18,7 +18,9 @@
   import Goals from "./views/Goals.svelte";
   import Economy from "./views/Economy.svelte";
   import Moving from "./views/Moving.svelte";
+  import BioPrompt from "./components/BioPrompt.svelte";
   import Portfolio from "./views/Portfolio.svelte";
+  import Transfers from "./views/Transfers.svelte";
   import Insights from "./views/Insights.svelte";
   import Apps from "./views/Apps.svelte";
   import Settings from "./views/Settings.svelte";
@@ -69,6 +71,7 @@
     startAuto();
     bump();
     refresh();
+    if (!ui.onboarding && !localStorage.getItem("fb.bio") && !localStorage.getItem("fb.bioAsked") && (await biometricAvailable())) ui.bioPrompt = true;
   }
 
   function go(v: View) {
@@ -160,8 +163,8 @@
       {/if}
       {#if ui.settings.sample_data}
         <div class="banner sample row" role="status">
-          <Icon name="info" /> <span class="grow"><b>{t("sample.title")}</b> {t("sample.body")}</span>
-          <button class="btn" onclick={() => { ui.settingsSection = "security"; go("settings"); }}>{t("sample.clear")}</button>
+          <Icon name="info" /> <span class="grow"><b>{t("sample.title")}</b> <span class="long">{t("sample.body")}</span></span>
+          <button class="btn" onclick={() => { ui.settingsSection = "security"; go("settings"); }}><span class="long">{t("sample.clear")}</span><span class="short">{t("sample.clearShort")}</span></button>
         </div>
       {/if}
       {#if section && section.views.length > 1}
@@ -184,6 +187,7 @@
         {:else if ui.view === "economy"}<Economy />
         {:else if ui.view === "moving"}<Moving />
         {:else if ui.view === "portfolio"}<Portfolio />
+        {:else if ui.view === "transfers"}<Transfers />
         {:else if ui.view === "apps"}<Apps />
         {:else}<Settings onlock={lockNow} />{/if}
       {/key}
@@ -195,7 +199,7 @@
       {/each}
     </nav>
   </div>
-  {#if ui.onboarding}<Onboarding />{/if}
+  {#if ui.onboarding}<Onboarding />{:else if ui.bioPrompt}<BioPrompt />{/if}
 {/if}
 
 {#if ui.shielded && !ui.locked}
@@ -230,6 +234,13 @@
   .tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
   .banner.sample { background: color-mix(in srgb, var(--warn) 14%, transparent); border: 0.5px solid color-mix(in srgb, var(--warn) 40%, transparent); align-items: center; gap: 10px; }
   .banner.sample .grow { flex: 1; min-width: 0; }
+  .banner.sample .short { display: none; }
+  @media (max-width: 760px) {
+    .banner.sample { padding: 6px 8px 6px 12px; font-size: 13px; }
+    .banner.sample .long { display: none; }
+    .banner.sample .short { display: inline; }
+    .banner.sample .btn { height: 28px; font-size: 12.5px; }
+  }
   .banner { background: var(--accent-soft); border-radius: 10px; padding: 8px 12px; margin-bottom: 14px; color: var(--text); }
   .tabbar { display: none; }
   .shield { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--bg); }

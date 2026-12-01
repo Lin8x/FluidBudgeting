@@ -29,6 +29,9 @@ try {
   await page.check(".sample input[type=checkbox]");
   await page.click("button.primary.big");
   await page.waitForSelector("[data-nw]", { timeout: 60_000 });
+  // A new vault opens the intro; check it renders, then skip it.
+  await page.waitForSelector('[aria-labelledby="ob-title"]', { timeout: 10_000 });
+  await page.getByRole("button", { name: "Skip intro" }).click();
   const realNet = (await page.textContent("[data-nw]")).trim();
   console.log("real net worth:", realNet);
 

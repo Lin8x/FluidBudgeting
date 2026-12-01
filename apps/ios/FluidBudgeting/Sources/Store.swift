@@ -106,6 +106,23 @@ final class Store: ObservableObject {
         defer { persist() }
         try core?.unlock(pass: pass, now: Fmt.nowMs())
         didUnlock()
+        offerBiometricsIfUseful()
+    }
+
+    /// Asked once after a passphrase unlock, when the device has Face ID or Touch ID.
+    @Published var offerBiometrics = false
+
+    func offerBiometricsIfUseful() {
+        guard !biometricsEnabled, !onboarding, !UserDefaults.standard.bool(forKey: "bioAsked") else { return }
+        var err: NSError?
+        if LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &err) { offerBiometrics = true }
+    }
+
+    var biometryName: String {
+        let ctx = LAContext()
+        var err: NSError?
+        _ = ctx.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &err)
+        return ctx.biometryType == .touchID ? "Touch ID" : (ctx.biometryType == .opticID ? "Optic ID" : "Face ID")
     }
 
     func unlockWithBiometrics() async throws {

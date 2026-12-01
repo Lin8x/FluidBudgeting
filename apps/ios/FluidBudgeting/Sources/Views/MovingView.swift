@@ -38,21 +38,26 @@ struct MovingView: View {
     }
 }
 
+/// A state, then a city in it.
 private struct PlacePicker: View {
     let title: String
     let places: J
     @Binding var selection: String
 
+    private var cities: [J] { places.cities.array }
+    private var state: String { cities.first { $0.id == selection }?.state.string ?? "" }
+
     var body: some View {
-        Picker(title, selection: $selection) {
-            if selection.isEmpty { Text("Choose…").tag("") }
-            SwiftUI.Section("Cities") {
-                ForEach(places.metros.array) { p in Text("\(p.name.string), \(p.state.string)").tag(p.id) }
-            }
-            SwiftUI.Section("States") {
-                ForEach(places.states.array) { p in Text(p.name.string).tag(p.id) }
-            }
+        Picker("\(title): state", selection: Binding(get: { state }, set: { st in
+            if let first = cities.first(where: { $0.state.string == st && $0.main.bool }) ?? cities.first(where: { $0.state.string == st }) { selection = first.id }
+        })) {
+            if state.isEmpty { Text("Choose…").tag("") }
+            ForEach(Array(places.states.array.enumerated()), id: \.offset) { _, s in Text(s.name.string).tag(s.code.string) }
         }
+        Picker("\(title): city", selection: $selection) {
+            ForEach(cities.filter { $0.state.string == state }) { c in Text(c.name.string).tag(c.id) }
+        }
+        .disabled(state.isEmpty)
     }
 }
 

@@ -294,6 +294,7 @@ impl App {
                     v.get("salary").and_then(|x| x.as_i64()),
                     v.get("pay").and_then(|x| x.as_str()).unwrap_or("same"),
                 )),
+                "transfers" => Some(crate::transfers::plan(l, &today, v)),
                 "economy" => Some(crate::advice::economy(l, &today, v.get("salary").and_then(|x| x.as_i64()))),
                 "goals" => Some(json!(crate::goals::all(l, &today))),
                 "compare" => Some(crate::goals::compare(l, &today, v.get("period").and_then(|x| x.as_str()).unwrap_or("month"))),

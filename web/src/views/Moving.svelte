@@ -28,6 +28,17 @@
     }, (err) => (r = { error: String(err?.message ?? err) }));
   });
   const perMonth = (v: number) => (v === 0 ? t("move.sameAsNow") : `${signed(v)} ${t("move.aMonth")}`);
+  const stateOf = (id: string) => places?.cities?.find((c: any) => c.id === id)?.state ?? "";
+  const citiesIn = (st: string) => (places?.cities ?? []).filter((c: any) => c.state === st);
+  function setSide(key: string, id: string) {
+    if (key === "from") from = id;
+    else to = id;
+  }
+  // Picking a state jumps to its largest listed city; the city list then narrows the choice.
+  async function pickState(key: string, st: string) {
+    const r = await call<any>("moving", { from: key === "from" ? "st:" + st : from, to: key === "to" ? "st:" + st : to });
+    setSide(key, key === "from" ? r.from.id : r.to.id);
+  }
   const signed = (v: number) => (v === 0 ? "—" : (v > 0 ? "+" : "−") + money(Math.abs(v), { cents: false }));
   const facts = $derived(
     r?.from
@@ -47,22 +58,26 @@
 
 <section class="card controls">
   <div class="grid cols-2">
-    <label class="field"><span>{t("move.from")}</span>
-      <select bind:value={from}>
-        {#if places}
-          <optgroup label={t("move.cities")}>{#each places.metros as p}<option value={p.id}>{p.name}, {p.state}</option>{/each}</optgroup>
-          <optgroup label={t("move.states")}>{#each places.states as p}<option value={p.id}>{p.name}</option>{/each}</optgroup>
-        {/if}
-      </select>
-    </label>
-    <label class="field"><span>{t("move.to")}</span>
-      <select bind:value={to}>
-        {#if places}
-          <optgroup label={t("move.cities")}>{#each places.metros as p}<option value={p.id}>{p.name}, {p.state}</option>{/each}</optgroup>
-          <optgroup label={t("move.states")}>{#each places.states as p}<option value={p.id}>{p.name}</option>{/each}</optgroup>
-        {/if}
-      </select>
-    </label>
+    {#each [{ key: "from", label: t("move.from") }, { key: "to", label: t("move.to") }] as side (side.key)}
+      {@const cur = side.key === "from" ? from : to}
+      {@const st = stateOf(cur)}
+      <fieldset class="place">
+        <legend>{side.label}</legend>
+        <div class="two">
+          <label class="field"><span>{t("move.state")}</span>
+            <select value={st} onchange={(e) => pickState(side.key, (e.currentTarget as HTMLSelectElement).value)}>
+              {#if !st}<option value="">{t("prof.choose")}</option>{/if}
+              {#each places?.states ?? [] as x (x.code)}<option value={x.code}>{x.name}</option>{/each}
+            </select>
+          </label>
+          <label class="field"><span>{t("move.city")}</span>
+            <select value={cur} onchange={(e) => setSide(side.key, (e.currentTarget as HTMLSelectElement).value)} disabled={!st}>
+              {#each citiesIn(st) as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
+            </select>
+          </label>
+        </div>
+      </fieldset>
+    {/each}
   </div>
   <div class="row wrap opts">
     <div class="seg" role="group" aria-label={t("move.payLabel")}>
@@ -136,6 +151,10 @@
 
 <style>
   .controls { display: grid; gap: 12px; margin-bottom: 16px; }
+  .place { border: 0; padding: 0; margin: 0; min-width: 0; }
+  .place legend { font-weight: 650; font-size: 13.5px; margin-bottom: 6px; padding: 0; }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 8px; }
+  .two select { width: 100%; }
   .opts { gap: 12px; align-items: center; }
   .field.inline input { width: 220px; max-width: 100%; }
   :global(.mv-lead) { font-size: 17px; line-height: 1.5; margin: 0 0 14px; }

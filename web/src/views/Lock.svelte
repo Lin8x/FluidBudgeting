@@ -1,6 +1,6 @@
 <script lang="ts">
   import * as core from "../lib/core";
-  import { biometricAvailable, biometricUnlock } from "../lib/platform";
+  import { biometricAvailable, biometricUnlock, biometricName } from "../lib/platform";
   import { t } from "../lib/i18n";
   import { ui, toast } from "../lib/state.svelte";
   import Icon from "../components/Icon.svelte";
@@ -37,8 +37,7 @@
       if (creating) {
         await core.create(pass, sample);
         ui.hasVault = true;
-        ui.onboarding = !sample;
-        if (sample) toast(t("lock.demoNote"));
+        ui.onboarding = true;
       } else {
         await core.unlock(pass);
       }
@@ -89,7 +88,7 @@
       <Icon name={creating ? "lock" : "unlock"} />{creating ? t("lock.create") : t("lock.unlock")}
     </button>
     {#if !creating && bio}
-      <button type="button" class="btn big" onclick={tryBio}><Icon name="fingerprint" />{t("lock.bio")}</button>
+      <button type="button" class="btn big" onclick={tryBio}><Icon name="fingerprint" />{t("lock.bioWith", { name: biometricName() })}</button>
     {/if}
     {#if creating}
       <label class="row sample"><input type="checkbox" bind:checked={sample} /> {t("lock.demo")}</label>

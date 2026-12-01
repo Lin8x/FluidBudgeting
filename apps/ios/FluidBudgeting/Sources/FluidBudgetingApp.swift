@@ -51,6 +51,15 @@ struct RootView: View {
         }
         .tint(.accentColor)
         .animation(.easeInOut(duration: 0.15), value: store.shielded)
+        .alert("Unlock with \(store.biometryName)?", isPresented: $store.offerBiometrics) {
+            Button("Use \(store.biometryName)") {
+                UserDefaults.standard.set(true, forKey: "bioAsked")
+                Task { do { try await store.enableBiometrics() } catch { store.show(describe(error)) } }
+            }
+            Button("Not now", role: .cancel) { UserDefaults.standard.set(true, forKey: "bioAsked") }
+        } message: {
+            Text("Skip typing your passphrase next time. Your passphrase still works.")
+        }
     }
 }
 
@@ -103,7 +112,7 @@ struct LockButton: View {
 }
 
 enum AppSection: String, CaseIterable, Identifiable, Hashable {
-    case overview, insights, goals, spending, transactions, budgets, accounts, investments, portfolio, forecast, economy, moving, apps, settings
+    case overview, insights, goals, spending, transactions, budgets, accounts, investments, portfolio, forecast, economy, moving, transfers, apps, settings
     var id: String { rawValue }
 
     /// The phone tab bar holds five; the rest live under More.
@@ -125,6 +134,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .goals: "Goals"
         case .economy: "Economy"
         case .moving: "Moving"
+        case .transfers: "Automate your split"
         case .apps: "Bank apps"
         case .settings: "More"
         }
@@ -144,6 +154,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .goals: "flag"
         case .economy: "globe.americas"
         case .moving: "box.truck"
+        case .transfers: "arrow.triangle.branch"
         case .apps: "arrow.up.forward.app"
         case .settings: "ellipsis.circle"
         }
@@ -163,6 +174,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .goals: GoalsView()
         case .economy: EconomyView()
         case .moving: MovingView()
+        case .transfers: TransfersView()
         case .apps: LinkedAppsView()
         case .settings: MoreView()
         }

@@ -34,6 +34,7 @@ pub mod snaptrade;
 pub mod store;
 pub mod sync;
 pub mod tips;
+pub mod transfers;
 pub mod vault;
 
 pub use app::App;
@@ -65,6 +66,7 @@ pub const FEATURES: &[(&str, &str)] = &[
     ("portfolio", "Portfolio plan from your profile"),
     ("invest_ideas", "Investment ideas for your accounts"),
     ("market_news", "News about what you own"),
+    ("transfers", "Automatic transfer guides for your budget split"),
 ];
 
 /// Features that stay off until turned on, because they reach the network with your ticker symbols.

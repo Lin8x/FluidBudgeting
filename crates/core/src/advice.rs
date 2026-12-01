@@ -398,8 +398,10 @@ pub fn apply_standard_budgets(l: &mut Ledger, now_ms: u64, today: &str) -> usize
     let n = f.months.max(1);
     let needs_total: i64 = f.needs.max(1);
     let wants_total: i64 = f.wants.max(1);
-    let needs_cap = f.income / 2;
-    let wants_cap = f.income * 3 / 10;
+    // Follow the split you picked on the Transfers screen (50/30/20 unless you changed it).
+    let (needs_pct, wants_pct, _) = crate::transfers::split_of(l);
+    let needs_cap = f.income * needs_pct as i64 / 100;
+    let wants_cap = f.income * wants_pct as i64 / 100;
     let mut added = 0;
     for b in &s.by_category {
         if existing.contains(&b.category) || b.amount <= 0 {

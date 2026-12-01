@@ -143,6 +143,16 @@ export async function notify(title: string, body: string): Promise<void> {
 // Browsers and desktop: a passkey with the WebAuthn PRF extension derives a key that
 // wraps the unlock token (Touch ID, Windows Hello, or a phone).
 
+/** What this device calls its biometric unlock, for buttons and prompts. */
+export function biometricName(): string {
+  const ua = navigator.userAgent;
+  if (isAndroid) return "fingerprint or face unlock";
+  if (/iPhone|iPad/i.test(ua)) return "Face ID or Touch ID";
+  if (/Mac/i.test(ua)) return "Touch ID";
+  if (/Windows/i.test(ua)) return "Windows Hello";
+  return "your fingerprint or face";
+}
+
 export async function biometricAvailable(): Promise<boolean> {
   if (isTauri && isAndroid) {
     try {

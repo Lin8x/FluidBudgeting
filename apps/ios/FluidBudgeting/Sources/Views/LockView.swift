@@ -48,7 +48,7 @@ struct LockView: View {
             .disabled(busy || pass.isEmpty || wait > 0)
 
             if !creating && store.biometricsEnabled {
-                Button { Task { await bio() } } label: { Label("Unlock with Face ID", systemImage: "faceid") }
+                Button { Task { await bio() } } label: { Label("Unlock with \(store.biometryName)", systemImage: store.biometryName == "Touch ID" ? "touchid" : "faceid") }
             }
             Spacer()
             Text("No account. No tracking. Your data stays encrypted on your devices.")

@@ -505,7 +505,11 @@ pub(crate) fn costs_for(area: &str) -> ([i64; 7], [i64; 7]) {
         "west" => (1_900, 2_700, 1.08),
         "midwest" => (1_150, 1_600, 0.94),
         "south" => (1_350, 1_850, 0.96),
-        _ => (1_500, 2_100, 1.0),
+        // Any other listed city: its own two-bedroom rent and price level.
+        city => match crate::moving::METRO_DATA.iter().find(|m| m.0 == city) {
+            Some(m) => ((m.4 as f64 * 0.85).round() as i64, (m.4 as f64 * 1.15).round() as i64, m.3 / 100.0),
+            None => (1_500, 2_100, 1.0),
+        },
     };
     let mut avg = base_avg.map(|x| (x as f64 * factor).round() as i64);
     let mut high = base_high.map(|x| (x as f64 * factor).round() as i64);

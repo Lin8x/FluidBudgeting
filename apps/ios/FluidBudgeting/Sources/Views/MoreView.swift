@@ -9,8 +9,8 @@ struct MoreView: View {
     var body: some View {
         List {
             SwiftUI.Section {
-                ForEach([AppSection.insights, .spending, .goals, .economy, .moving, .investments, .portfolio, .forecast, .apps].filter { s in
-                    let f = s == .moving ? "moving" : s == .portfolio ? "portfolio" : ""
+                ForEach([AppSection.insights, .spending, .goals, .transfers, .economy, .moving, .investments, .portfolio, .forecast, .apps].filter { s in
+                    let f = s == .moving ? "moving" : s == .portfolio ? "portfolio" : s == .transfers ? "transfers" : ""
                     return f.isEmpty || store.settings["features"][f].isNil || store.settings["features"][f].bool
                 }) { s in
                     NavigationLink { s.view } label: { Label(s.title, systemImage: s.icon) }

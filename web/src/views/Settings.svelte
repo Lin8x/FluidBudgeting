@@ -16,8 +16,17 @@
   let { onlock }: { onlock: () => void } = $props();
 
   const SECTIONS = ["general", "profile", "features", "security", "connections", "sync", "backup", "data", "updates", "diagnostics"] as const;
-  let section = $state<(typeof SECTIONS)[number]>((SECTIONS as readonly string[]).includes(ui.settingsSection) ? (ui.settingsSection as any) : "connections");
+  const ICONS: Record<string, string> = { general: "settings", profile: "user", features: "toggle", security: "shield", connections: "bank", sync: "cloud", backup: "download", data: "import", updates: "sync", diagnostics: "info" };
+  const deepLink = (SECTIONS as readonly string[]).includes(ui.settingsSection);
+  let section = $state<(typeof SECTIONS)[number]>(deepLink ? (ui.settingsSection as any) : "connections");
   ui.settingsSection = "";
+  // Phones show the list of sections first, then one section with a back button.
+  let picking = $state(!deepLink);
+  function open(id: (typeof SECTIONS)[number]) {
+    section = id;
+    picking = false;
+    document.getElementById("main")?.scrollTo(0, 0);
+  }
   let s = $derived(ui.settings);
   let busy = $state("");
 
@@ -47,8 +56,8 @@
   let profIncome = $state("");
   $effect(() => {
     if (section !== "profile") return;
-    call("economy").then((e) => {
-      geo = { states: e.states, metros: e.metros };
+    Promise.all([call("economy"), call("places")]).then(([e, pl]) => {
+      geo = { states: pl.states, metros: pl.cities.map((c: any) => ({ ...c, id: c.id.slice(2) })) };
       prof = { ...e.profile, household: s.profile?.household || "", children: e.profile.children ?? "", age: e.profile.age || "" };
       profIncome = e.profile.income ? String(Math.round(e.profile.income / 100)) : "";
     });
@@ -279,19 +288,26 @@
 
 <header class="vh"><h1>{t("nav.settings")}</h1></header>
 
-<div class="layout">
+<div class="layout" class:picking>
   <nav class="sub" aria-label={t("nav.settings")}>
     {#each SECTIONS as id}
-      <button aria-current={section === id ? "page" : undefined} onclick={() => (section = id)}>{t("set." + id)}</button>
+      <button aria-current={section === id ? "page" : undefined} onclick={() => open(id)}><span class="ic"><Icon name={ICONS[id]} size={17} /></span><span class="lbl">{t("set." + id)}</span><span class="chev"><Icon name="chevron" size={14} /></span></button>
     {/each}
+    <div class="phone-actions">
+      <button onclick={() => setHide(!ui.hideAmounts)}><span class="ic"><Icon name={ui.hideAmounts ? "eye" : "eyeoff"} size={17} /></span><span class="lbl">{ui.hideAmounts ? t("showAmounts") : t("hideAmounts")}</span></button>
+      <button onclick={onlock}><span class="ic"><Icon name="lock" size={17} /></span><span class="lbl">{t("lockNow")}</span></button>
+    </div>
   </nav>
 
   <div class="pane">
+    <button class="btn plain back" onclick={() => (picking = true)}><Icon name="back" size={16} />{t("nav.settings")}</button>
+    <h2 class="pane-title">{t("set." + section)}</h2>
     {#if section === "general"}
       <section class="card stack">
         <div class="line"><span>{t("theme")}</span><div class="seg">{#each ["system", "light", "dark"] as th}<button aria-pressed={ui.theme === th} onclick={() => setTheme(th as any)}>{t("theme." + th)}</button>{/each}</div></div>
         <div class="line"><span>{t("currency")}</span><select value={s.currency} onchange={(e) => set("currency", (e.currentTarget as HTMLSelectElement).value)}>{#each ["USD", "EUR", "GBP", "CAD", "AUD", "JPY", "CHF", "INR", "MXN", "BRL", "SEK", "NOK", "DKK", "PLN", "NZD", "SGD", "HKD", "ZAR"] as c}<option>{c}</option>{/each}</select></div>
         <label class="line"><span>{t("hideAmounts")}<small>{t("hideAmountsHelp")}</small></span><input class="switch" type="checkbox" checked={ui.hideAmounts} onchange={(e) => setHide((e.currentTarget as HTMLInputElement).checked)} /></label>
+        <div class="line"><span>{t("ob.replay")}<small>{t("ob.replayHelp")}</small></span><button class="btn" onclick={() => { ui.onboardingReplay = true; ui.onboarding = true; }}>{t("ob.replayBtn")}</button></div>
         <label class="line"><span>{t("budgetAlerts")}</span><input class="switch" type="checkbox" checked={s.budget_alerts !== false} onchange={(e) => set("budget_alerts", (e.currentTarget as HTMLInputElement).checked)} /></label>
         <div class="line"><span>{t("language")}</span><span class="muted">English</span></div>
         <p class="faint small">{t("shortcuts")}</p>
@@ -608,5 +624,24 @@
   .notes pre { white-space: pre-wrap; font: 12px/1.5 var(--font); color: var(--text-2); max-height: 220px; overflow: auto; }
   .fp { font: 11.5px var(--mono); word-break: break-all; text-align: right; }
   .presets .btn { height: 26px; font-size: 12px; }
-  @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } .sub { position: static; display: flex; overflow-x: auto; } .sub button { white-space: nowrap; } }
+  .ic, .chev, .phone-actions, .back, .pane-title { display: none; }
+  @media (max-width: 760px) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    .layout.picking .pane, .layout:not(.picking) .sub { display: none; }
+    .sub { position: static; background: var(--card); border-radius: var(--radius); border: 0.5px solid var(--line); box-shadow: var(--shadow); padding: 4px 0; gap: 0; }
+    .sub button { display: flex; align-items: center; gap: 12px; padding: 0 14px; min-height: 50px; border-radius: 0; font-size: 15px; border-bottom: 0.5px solid var(--line); }
+    .sub button[aria-current="page"] { background: none; color: var(--text); }
+    .sub .ic { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); flex: none; }
+    .sub .lbl { flex: 1; min-width: 0; }
+    .sub .chev { display: block; color: var(--text-3); }
+    .phone-actions { display: grid; margin-top: 10px; border-top: 6px solid var(--bg); }
+    .phone-actions button:last-child { border-bottom: 0; }
+    .back { display: inline-flex; justify-self: start; padding-left: 0; gap: 4px; }
+    .pane-title { display: block; font-size: 22px; margin: -4px 0 2px; }
+    .line { flex-wrap: wrap; }
+    .line > span:first-child { min-width: 0; flex: 1 1 160px; }
+    .line select { max-width: 100%; }
+    .pane :global(form.row), .pane :global(.row:has(> input)) { flex-wrap: wrap; }
+    .pane :global(.row > input) { min-width: 0; flex: 1 1 160px; }
+  }
 </style>
