@@ -30,7 +30,7 @@ struct MovingView: View {
                 }
                 Query(cmd: "moving", args: args) { r in
                     MovingResult(r: r)
-                        .onAppear { if from.isEmpty { from = r.from.id.string } }
+                        .onAppear { if from.isEmpty { from = r.from.id } }
                 }
             }
         }
@@ -47,10 +47,10 @@ private struct PlacePicker: View {
         Picker(title, selection: $selection) {
             if selection.isEmpty { Text("Choose…").tag("") }
             SwiftUI.Section("Cities") {
-                ForEach(places.metros.array) { p in Text("\(p.name.string), \(p.state.string)").tag(p.id.string) }
+                ForEach(places.metros.array) { p in Text("\(p.name.string), \(p.state.string)").tag(p.id) }
             }
             SwiftUI.Section("States") {
-                ForEach(places.states.array) { p in Text(p.name.string).tag(p.id.string) }
+                ForEach(places.states.array) { p in Text(p.name.string).tag(p.id) }
             }
         }
     }
@@ -79,17 +79,21 @@ private struct MovingResult: View {
                     ForEach(Array(r.why.array.enumerated()), id: \.offset) { _, w in md(w.string).font(.subheadline) }
                 }
             }
-            SwiftUI.Section {
-                Fact(label: "Price level (U.S. = 100)", now: String(format: "%.1f", r.from.price.double), there: String(format: "%.1f", r.to.price.double))
-                Fact(label: "Two-bedroom rent", now: Fmt.money(r.from.rent.int, compact: false), there: Fmt.money(r.to.rent.int, compact: false))
-                Fact(label: "State and local income tax", now: pct(r.from.income_tax.double), there: pct(r.to.income_tax.double))
-                Fact(label: "Sales tax", now: "\(r.from.sales_tax.double)%", there: "\(r.to.sales_tax.double)%")
-                Fact(label: "Property tax", now: "\(r.from.property_tax.double)%", there: "\(r.to.property_tax.double)%")
-            } header: {
-                Text("\(r.from.name.string) → \(r.to.name.string)")
-            } footer: {
-                Text(r.sources.string)
-            }
+            facts
+        }
+    }
+
+    private var facts: some View {
+        SwiftUI.Section {
+            Fact(label: "Price level (U.S. = 100)", now: String(format: "%.1f", r.from.price.double), there: String(format: "%.1f", r.to.price.double))
+            Fact(label: "Two-bedroom rent", now: Fmt.money(r.from.rent.int, compact: false), there: Fmt.money(r.to.rent.int, compact: false))
+            Fact(label: "State and local income tax", now: pct(r.from.income_tax.double), there: pct(r.to.income_tax.double))
+            Fact(label: "Sales tax", now: "\(r.from.sales_tax.double)%", there: "\(r.to.sales_tax.double)%")
+            Fact(label: "Property tax", now: "\(r.from.property_tax.double)%", there: "\(r.to.property_tax.double)%")
+        } header: {
+            Text("\(r.from.name.string) → \(r.to.name.string)")
+        } footer: {
+            Text(r.sources.string)
         }
     }
 
