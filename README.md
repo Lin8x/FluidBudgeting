@@ -368,7 +368,8 @@ Spending, budgets, subscriptions, net worth, investments and forecasts; automati
 ./scripts/dev.sh            # the web app at http://localhost:5173 (also: desktop, server, android, ios)
 ./scripts/build.sh desktop  # or: web, server, android, ios, docker, all
 ./scripts/test.sh           # all the tests (--e2e drives a real browser)
-./scripts/release.sh        # waits for green CI, then makes a signed tag and starts a release
+./scripts/release.sh        # waits for green CI, tags, and watches until the release is live
+./scripts/release-status.sh # where the latest release is: each build job, and the link once it's live
 ```
 
 There's also a command line tool, `fluidbudgeting-cli`, for scripts and exports. See [docs/api.md](docs/api.md).

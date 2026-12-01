@@ -20,11 +20,28 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      enabled: ${{ steps.enabled.outputs.on }}
     steps:
+      # Pages must be switched on once in the repository settings. Until it is, skip quietly
+      # instead of failing (a red X here used to make every release look broken).
+      - id: enabled
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" >/dev/null 2>&1; then
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "on=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::GitHub Pages is off, so the web app and AltStore source weren't deployed. Turn it on in Settings > Pages > Source: GitHub Actions."
+          fi
       - uses: actions/checkout@v4
+        if: steps.enabled.outputs.on == 'true'
         with: { ref: main }
       - uses: ./.github/actions/setup
+        if: steps.enabled.outputs.on == 'true'
       - name: Build the PWA from the latest release tag (main when there is none)
+        if: steps.enabled.outputs.on == 'true'
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           tag="$(gh release view --json tagName -q .tagName 2>/dev/null || true)"
@@ -34,6 +51,7 @@ jobs:
           mkdir -p site && cp -r web/dist/. site/
           git checkout -q main
       - name: AltStore source and update feeds
+        if: steps.enabled.outputs.on == 'true'
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           mkdir -p site/updates
@@ -55,12 +73,16 @@ jobs:
           git checkout -q -- packaging/nix/release.json 2>/dev/null || true
           touch site/.nojekyll
       - uses: actions/configure-pages@v5
+        if: steps.enabled.outputs.on == 'true'
       - uses: actions/upload-pages-artifact@v3
+        if: steps.enabled.outputs.on == 'true'
         with: { path: site }
 
   deploy:
     needs: build
+    if: needs.build.outputs.enabled == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
     steps:
       - id: d

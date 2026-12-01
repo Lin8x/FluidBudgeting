@@ -16,8 +16,10 @@ env:
 jobs:
   desktop:
     name: Desktop (${{ matrix.name }})
+    timeout-minutes: 60
     strategy:
-      fail-fast: true
+      # One stuck platform mustn't cancel the others; publish ships whatever finished.
+      fail-fast: false
       matrix:
         include:
           - { name: linux-x86_64, os: ubuntu-22.04 }
@@ -43,6 +45,7 @@ jobs:
 
   android:
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     env:
       ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -67,6 +70,7 @@ jobs:
 
   ios:
     runs-on: macos-15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ env.TAG }}" }
@@ -83,6 +87,7 @@ jobs:
       matrix:
         os: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ env.TAG }}" }
@@ -96,7 +101,11 @@ jobs:
   publish:
     name: Sign and publish the release
     needs: [desktop, android, ios, web-server]
+    # Publish even if a platform failed or timed out, so a tag always becomes a release.
+    # Re-running the failed jobs later adds the missing files to the same release.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     permissions:
       contents: write      # create the release
       id-token: write      # cosign keyless signing (GitHub OIDC)
@@ -107,9 +116,20 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { pattern: "dist-*", path: dist, merge-multiple: true }
       - name: Checksums and updater manifest
+        env: { NEEDS: "${{ toJSON(needs) }}" }
         run: |
           pip install --quiet git-cliff
           git-cliff --latest --strip all > notes.md || echo "See CHANGELOG.md" > notes.md
+          missing=""
+          for j in desktop android ios web-server; do
+            r="$(jq -r --arg j "$j" '.[$j].result' <<< "$NEEDS")"
+            [ "$r" = success ] || missing="$missing $j"
+          done
+          if [ -n "$missing" ]; then
+            echo "::warning::Publishing without:$missing"
+            printf '\n> Some downloads are still on the way (%s). They will be added to this release shortly.\n' "${missing# }" >> notes.md
+          fi
+          ls dist/* >/dev/null 2>&1 || { echo "::error::No build finished, nothing to publish"; exit 1; }
           scripts/release-assets.py "$TAG" --dist dist --notes notes.md
       - name: SBOM (SPDX)
         uses: anchore/sbom-action@v0
@@ -140,8 +160,12 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           pre=""; case "$TAG" in *-*) pre="--prerelease" ;; esac
-          gh release view "$TAG" >/dev/null 2>&1 && gh release upload "$TAG" dist/* --clobber \
-            || gh release create "$TAG" dist/* $pre --title "FluidBudgeting ${TAG#v}" --notes-file notes.md --verify-tag
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --notes-file notes.md
+          else
+            gh release create "$TAG" dist/* $pre --title "FluidBudgeting ${TAG#v}" --notes-file notes.md --verify-tag
+          fi
       - name: Render store manifests
         run: scripts/render-manifests.py "$TAG" dist/SHA256SUMS --dist dist --out dist/manifests
       - uses: actions/upload-artifact@v4
@@ -150,6 +174,7 @@ jobs:
   docker:
     name: Docker image (multi-arch, cosign, SBOM)
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     permissions:
       contents: read
       packages: write
@@ -191,7 +216,7 @@ jobs:
 
   stores:
     name: Publish to package managers
-    needs: publish
+    needs: [publish, desktop, android, ios, web-server]  # package managers only get complete releases
     runs-on: ubuntu-24.04
     permissions:
       contents: write   # commit the Scoop bucket and Nix pins back to main
@@ -259,7 +284,7 @@ jobs:
 
   snap:
     name: Snap Store
-    needs: publish
+    needs: [publish, desktop, android, ios, web-server]  # package managers only get complete releases
     runs-on: ubuntu-24.04
     if: ${{ !contains(github.ref_name, '-') }}
     env:

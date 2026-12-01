@@ -3,14 +3,16 @@
 #   1. syncs with origin and waits until CI on that commit is green,
 #   2. sets up SSH commit/tag signing with your existing GitHub SSH key if needed,
 #   3. bumps the version everywhere and regenerates CHANGELOG.md with git-cliff,
-#   4. makes a signed commit and tag and pushes them, which starts the release workflow.
+#   4. makes a signed commit and tag and pushes them, which starts the release workflow,
+#   5. watches that workflow and tells you when the release is live on the Releases page.
 #
 #   scripts/release.sh [1.2.3 | major | minor | patch]   (default: picked from the commits;
 #                                                          the first release uses the current version)
-#   --no-wait   don't wait for CI        --no-push   stop after tagging locally
+#   --no-wait   don't wait for CI first   --no-push   stop after tagging locally
+#   --detach    don't watch the release build after pushing
 source "$(dirname "$0")/lib.sh"
-wait_ci=1; push=1; want=""
-for a in "$@"; do case "$a" in --no-wait) wait_ci=0 ;; --no-push) push=0 ;; -*) die "unknown option $a" ;; *) want="$a" ;; esac; done
+wait_ci=1; push=1; watch=1; want=""
+for a in "$@"; do case "$a" in --no-wait) wait_ci=0 ;; --no-push) push=0 ;; --detach) watch=0 ;; -*) die "unknown option $a" ;; *) want="$a" ;; esac; done
 need git node pnpm cargo
 
 [ -z "$(git status --porcelain)" ] || { git status --short; die "You have uncommitted changes (above). Commit or stash them, then run this again."; }
@@ -118,7 +120,11 @@ git tag -v "v$next" >/dev/null 2>&1 && say "Tag signature verified" || warn "Cou
 if [ $push = 1 ]; then
   git push --atomic --quiet origin main "v$next"
   say "Pushed v$next. The release builds here: https://github.com/$repo/actions/workflows/release.yml"
-  say "When it finishes: https://github.com/$repo/releases/tag/v$next"
+  if [ $watch = 1 ]; then
+    scripts/release-status.sh "v$next" --wait || exit 1
+  else
+    say "Check on it any time with: scripts/release-status.sh v$next"
+  fi
 else
   say "Tagged v$next locally. Push with: git push --atomic origin main v$next"
 fi
