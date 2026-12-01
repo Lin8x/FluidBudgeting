@@ -1,6 +1,6 @@
 // App-wide UI state (Svelte 5 runes).
 
-export type View = "overview" | "insights" | "goals" | "economy" | "spending" | "transactions" | "budgets" | "accounts" | "investments" | "forecast" | "apps" | "settings";
+export type View = "overview" | "insights" | "goals" | "economy" | "moving" | "spending" | "transactions" | "budgets" | "accounts" | "investments" | "forecast" | "apps" | "settings";
 
 export const ui = $state({
   ready: false,
@@ -27,6 +27,8 @@ export const ui = $state({
   settingsSection: "" as string,
   /** Category filter to open Transactions with (from a click elsewhere). */
   txnCategory: "" as string,
+  /** Destination to open the moving calculator with (from an Ask answer). */
+  moveTo: "" as string,
 });
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -60,7 +62,7 @@ export const SECTIONS: { id: Section; icon: string; views: { id: View; feature?:
   { id: "activity", icon: "transactions", views: [{ id: "spending" }, { id: "transactions" }] },
   { id: "plan", icon: "target", views: [{ id: "budgets" }, { id: "goals", feature: ["goals", "comparisons"] }] },
   { id: "wealth", icon: "accounts", views: [{ id: "accounts" }, { id: "investments", feature: ["investments"] }, { id: "forecast", feature: ["net_worth"] }, { id: "apps" }] },
-  { id: "insights", icon: "sparkle", views: [{ id: "insights" }, { id: "economy", feature: ["inflation", "salary_check", "benefits"] }] },
+  { id: "insights", icon: "sparkle", views: [{ id: "insights" }, { id: "economy", feature: ["inflation", "salary_check", "benefits"] }, { id: "moving", feature: ["moving"] }] },
   { id: "settings", icon: "settings", views: [{ id: "settings" }] },
 ];
 export function sectionOf(v: View): Section {

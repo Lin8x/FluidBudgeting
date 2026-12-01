@@ -24,6 +24,7 @@ pub mod hlc;
 pub mod import;
 pub mod ledger;
 pub mod model;
+pub mod moving;
 pub mod prices;
 pub mod reports;
 pub mod schedule;
@@ -59,6 +60,7 @@ pub const FEATURES: &[(&str, &str)] = &[
     ("health_score", "Financial health score"),
     ("net_worth", "Net worth and forecast"),
     ("investments", "Investments"),
+    ("moving", "Moving calculator"),
 ];
 
 pub fn feature(l: &ledger::Ledger, name: &str) -> bool {

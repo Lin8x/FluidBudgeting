@@ -4,10 +4,14 @@ import UIKit
 import UniformTypeIdentifiers
 
 struct MoreView: View {
+    @EnvironmentObject var store: Store
+
     var body: some View {
         List {
             SwiftUI.Section {
-                ForEach([AppSection.insights, .spending, .goals, .economy, .investments, .forecast, .apps]) { s in
+                ForEach([AppSection.insights, .spending, .goals, .economy, .moving, .investments, .forecast, .apps].filter { s in
+                    s != .moving || store.settings["features"]["moving"].isNil || store.settings["features"]["moving"].bool
+                }) { s in
                     NavigationLink { s.view } label: { Label(s.title, systemImage: s.icon) }
                 }
             }

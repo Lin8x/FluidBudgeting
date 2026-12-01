@@ -272,6 +272,15 @@ impl App {
                     d["conflicts"] = json!(l.store.conflicts.len());
                     Some(d)
                 }
+                "places" => Some(crate::moving::places()),
+                "moving" => Some(crate::moving::compare(
+                    l,
+                    &today,
+                    v.get("from").and_then(|x| x.as_str()).filter(|x| !x.is_empty()),
+                    v.get("to").and_then(|x| x.as_str()).unwrap_or(""),
+                    v.get("salary").and_then(|x| x.as_i64()),
+                    v.get("pay").and_then(|x| x.as_str()).unwrap_or("same"),
+                )),
                 "economy" => Some(crate::advice::economy(l, &today, v.get("salary").and_then(|x| x.as_i64()))),
                 "goals" => Some(json!(crate::goals::all(l, &today))),
                 "compare" => Some(crate::goals::compare(l, &today, v.get("period").and_then(|x| x.as_str()).unwrap_or("month"))),

@@ -431,7 +431,7 @@ const STD_MARRIED: f64 = 32_200.0;
 const SS_WAGE_BASE: f64 = 184_500.0;
 
 /// Rough effective state income tax rate on middle incomes, percent. Estimates only.
-fn state_rate(state: &str) -> f64 {
+pub(crate) fn state_rate(state: &str) -> f64 {
     match state {
         "AK" | "FL" | "NV" | "NH" | "SD" | "TN" | "TX" | "WA" | "WY" => 0.0,
         "CA" => 5.0,
@@ -492,7 +492,7 @@ pub fn take_home(gross_minor: i64, filing: &str, state: &str, children: u32) -> 
 /// phone+internet, personal+other). "Average" is a typical renter's budget; "higher end"
 /// is a comfortable one. Built from HUD Fair Market Rents, USDA food plans and the BLS
 /// Consumer Expenditure Survey, rounded. Estimates; tune them in Settings.
-fn costs_for(area: &str) -> ([i64; 7], [i64; 7]) {
+pub(crate) fn costs_for(area: &str) -> ([i64; 7], [i64; 7]) {
     let base_avg = [0, 430, 650, 360, 220, 140, 300];
     let base_high = [0, 560, 900, 560, 300, 190, 520];
     let (rent_avg, rent_high, factor) = match area {
@@ -516,7 +516,7 @@ fn costs_for(area: &str) -> ([i64; 7], [i64; 7]) {
 
 const COST_NAMES: [&str; 7] = ["Housing", "Food", "Transportation", "Health care", "Utilities", "Phone and internet", "Personal and other"];
 
-fn household_costs(costs: [i64; 7], adults: u32, children: u32) -> [i64; 7] {
+pub(crate) fn household_costs(costs: [i64; 7], adults: u32, children: u32) -> [i64; 7] {
     let extra_adults = adults.saturating_sub(1) as f64;
     let kids = children as f64;
     // Larger homes, more food and more health care per person; shared utilities.
@@ -661,7 +661,7 @@ const OCCUPATIONS: &[(&str, &str, i64)] = &[
 ];
 
 /// Rough wage level by state relative to the U.S. median.
-fn state_wage_factor(state: &str) -> f64 {
+pub(crate) fn state_wage_factor(state: &str) -> f64 {
     match state {
         "DC" => 1.35,
         "MA" | "CA" | "WA" | "NJ" | "CT" | "MD" | "NY" => 1.15,

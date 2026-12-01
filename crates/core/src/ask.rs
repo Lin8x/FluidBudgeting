@@ -251,8 +251,13 @@ fn answer(text: String, extra: Value) -> Value {
 
 pub fn ask(l: &Ledger, today: &str, raw: &str) -> Value {
     let q = normalize(raw);
+    let moving_to = (crate::feature(l, "moving") && has(&q, &["move", "moving", "moved", "relocate", "relocating", "live in", "living in"]))
+        .then(|| crate::moving::find(raw))
+        .flatten();
     let mut out = if q.is_empty() {
         help(l, today)
+    } else if let Some(to) = moving_to {
+        moving(l, today, &to)
     } else if has(&q, &["pending", "clearing", "hasnt cleared", "not posted"]) {
         pending(l, today)
     } else if has(&q, &["subscription", "subscriptions", "recurring", "memberships"]) {
@@ -285,6 +290,32 @@ pub fn ask(l: &Ledger, today: &str, raw: &str) -> Value {
     }
     out["question"] = json!(raw.trim());
     out
+}
+
+/// "What if I move to Austin?"
+fn moving(l: &Ledger, today: &str, to: &str) -> Value {
+    let r = crate::moving::compare(l, today, None, to, None, "same");
+    let mut text = r["headline"].as_str().unwrap_or("").to_string();
+    if let Some(first) = r["why"].as_array().and_then(|w| w.first()).and_then(|x| x.as_str()) {
+        text.push(' ');
+        text.push_str(first);
+    }
+    let rows: Vec<Value> = r["rows"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|x| {
+            let d = x["diff"].as_i64().unwrap_or(0);
+            json!([
+                x["name"],
+                cents(x["now"].as_i64().unwrap_or(0)),
+                cents(x["there"].as_i64().unwrap_or(0)),
+                if d == 0 { "—".to_string() } else { format!("{}{}", if d > 0 { "+" } else { "−" }, cents(d.abs())) }
+            ])
+        })
+        .collect();
+    let table = json!({"columns": ["Monthly", "Now", "There", "Change"], "rows": rows});
+    answer(text, json!({"table": table, "open": {"view": "moving", "to": to}}))
 }
 
 fn followups(q: &str) -> Vec<&'static str> {
@@ -687,6 +718,16 @@ mod tests {
         // 2026-11-29 is a Sunday.
         let r = parse_range("last week", "2026-11-29").unwrap();
         assert_eq!((r.from.as_str(), r.to.as_str()), ("2026-11-16", "2026-11-22"));
+    }
+
+    #[test]
+    fn answers_moving_questions() {
+        let l = ledger();
+        let a = ask(&l, "2026-11-29", "What if I move to Denver?");
+        assert!(a["answer"].as_str().unwrap().contains("to Denver"), "{}", a["answer"]);
+        assert_eq!(a["open"]["view"], "moving");
+        // "move" without a place falls through to the usual answers.
+        assert_ne!(ask(&l, "2026-11-29", "move money to savings")["open"]["view"], "moving");
     }
 
     #[test]

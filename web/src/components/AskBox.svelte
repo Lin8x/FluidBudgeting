@@ -29,6 +29,7 @@
   function open(o: any) {
     if (!o?.view) return;
     if (o.category) ui.txnCategory = o.category;
+    if (o.to) ui.moveTo = o.to;
     ui.view = o.view as View;
   }
 </script>
