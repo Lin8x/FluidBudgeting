@@ -530,6 +530,24 @@ pub fn suggestions(
             -f.saved * 12,
         );
     }
+    let (_, _, save_pct) = crate::transfers::split_of(l);
+    let automated = l.setting("transfers_done").and_then(|x| x.as_array().map(|a| !a.is_empty())).unwrap_or(false);
+    if crate::feature(l, "transfers") && f.income > 0 && f.saved >= 0 && !automated && f.savings_rate < save_pct as f64 {
+        let target = f.income * save_pct as i64 / 100;
+        add(
+            "automate",
+            2,
+            "repeat",
+            format!("Put your {save_pct}% savings on autopilot"),
+            format!(
+                "You saved {:.0}% last month. An automatic transfer of about {} a month on payday gets you to {save_pct}% without thinking about it.",
+                f.savings_rate,
+                money(target)
+            ),
+            "transfers",
+            (target - f.saved.max(0)).max(0) * 12,
+        );
+    }
     let high_apr: Vec<&Debt> = d.debts.iter().filter(|x| x.kind == "credit" && x.balance > 0 && x.apr >= 15.0).collect();
     if let Some(top) = high_apr.first() {
         let extra = (f.saved.max(0) / 2).max(5_000);

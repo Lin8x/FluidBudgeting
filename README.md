@@ -6,7 +6,7 @@
 
 **Take your money back.**
 
-A free budgeting app with no ads, no tracking, and no company reading your bank account.<br>It updates itself, stays hidden until you unlock it, and runs on every device you own.
+A free budgeting app with no ads, no tracking, and no company reading your bank account.<br>It updates itself, tells you what to do next, stays hidden until you unlock it, and runs on every device you own.
 
 <a href="https://github.com/Lin8x/FluidBudgeting/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Lin8x/FluidBudgeting?label=release&color=3bb85f&style=for-the-badge"></a> <a href="LICENSE"><img alt="Free and open source" src="https://img.shields.io/badge/free-open%20source-7b4fe0?style=for-the-badge"></a> <img alt="No ads, no tracking" src="https://img.shields.io/badge/no%20ads-no%20tracking-ff2d55?style=for-the-badge"><br><a href="https://github.com/Lin8x/FluidBudgeting/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/Lin8x/FluidBudgeting/total?label=downloads&style=flat-square"></a> <a href="https://github.com/Lin8x/FluidBudgeting/actions/workflows/ci.yml"><img alt="Tests" src="https://img.shields.io/github/actions/workflow/status/Lin8x/FluidBudgeting/ci.yml?label=tests&style=flat-square"></a> <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/github/license/Lin8x/FluidBudgeting?style=flat-square"></a>
 
@@ -17,54 +17,79 @@ A free budgeting app with no ads, no tracking, and no company reading your bank 
 </div>
 
 <br>
-
 <p align="center">
-  <img src="docs/images/fb-devices.svg" width="600" alt="One private budget on every device. A laptop and a phone show the same made-up budget: net worth $84,210, up $1,320 this month, with groceries at $412 of $600. It runs on Windows, Mac, Linux, Android, iPhone, iPad and any browser, synced end to end encrypted or kept on one device.">
+  <img src="docs/images/screenshot-overview.png" width="860" alt="The FluidBudgeting home screen on a computer: net worth, money spent this month, pending payments and card use, an Ask box, and a plain-language spending summary. Every name and number is made up.">
 </p>
 
-**Contents:** [Overview](#what-is-fluidbudgeting) · [Features](#features) · [Installation](#installation) ([Android](#android) · [Windows](#windows) · [Mac](#mac) · [Linux](#linux) · [iPhone and iPad](#iphone-and-ipad) · [Web](#web-app) · [Docker](#self-hosting)) · [Building from source](#building-from-source) · [Verifying downloads](#verifying-downloads) · [Self-hosting](#self-hosting) · [Documentation](#documentation) · [Contributing](#contributing) · [Security](#security) · [License](#license)
+**Contents:** [What it does](#what-it-does) · [Getting started](#getting-started) · [Privacy](#private-by-design) · [Automatic updates](#it-keeps-itself-up-to-date) · [Installation](#installation) ([Android](#android) · [Windows](#windows) · [Mac](#mac) · [Linux](#linux) · [iPhone and iPad](#iphone-and-ipad) · [Web](#web-app) · [Docker](#self-hosting)) · [For developers](#for-developers) · [Contributing](#contributing) · [Security](#security) · [License](#license)
 
 <br>
 
-# What is FluidBudgeting?
+# What it does
 
-Think of it as **a budget that keeps itself, and keeps quiet.**
+FluidBudgeting connects to your banks once, then keeps a budget up to date for you. It tells you where your money went, what to do next, and how to put the good habits on autopilot. It's organized the same way on every device:
 
-- **It shows where your money goes.** Your biggest payments, spending by category and by store, and budgets that tell you when you're ahead of pace.
-- **It knows what you're worth.** Bank accounts, cards, loans, investments, your home and your car, added up every day.
-- **It tells you what to do next.** A big dashboard with a financial health score, suggestions, the standards planners use (emergency fund, 50/30/20, housing and debt ratios), and ways to cut your biggest costs, from store brands to programs like SNAP when cutting isn't realistic.
-- **It knows where you live.** Local inflation for food, housing and energy, future price projections with assumptions you can change, a check of whether a salary covers average and higher-end costs in your area, and pay for your job title.
-- **It compares places.** Thinking of moving? See how take-home pay, rent, prices and taxes would change in 57 U.S. cities and every state, using your own spending.
-- **It helps you invest.** Look at any one account or several together, see your mix, fees and gains, get a starting plan from your age and goals, and spot concentration, idle cash or pricey funds. General education, not financial advice.
-- **It finds help you qualify for.** Federal and Florida benefits (more states coming), matched to your household and income, with links to apply.
-- **It tracks goals.** Save up, spend less, pay off a card or reach a net worth, plus this month against last month and last year in dollars and percent.
-- **It handles debt.** Credit cards and loans count as debt, with utilization, interest and a highest-rate-first payoff plan.
-- **It's yours to shape.** Every feature can be turned off. One-off random charges can be left out of your totals.
-- **It looks ahead.** It forecasts your net worth for the next 5 to 40 years, with a careful line, a likely line, and a hopeful line.
-- **It updates itself.** Banks, cards and investment prices refresh on their own. You connect once.
-- **It stays private.** Everything is encrypted on your device and hidden until you unlock it. There's even a decoy mode, built from your real spending with the vendors you pick left out.
+| | |
+|---|---|
+| 🏠 **Home** | Net worth, what you've spent against last month or last year, pending payments, card use, and an **Ask box** that answers questions like *"Why is my spending up?"* or *"How do I set up 50/30/20?"* in plain English. |
+| 🧾 **Activity** | Spending by category and by store, every transaction, subscriptions and bills, and what each one costs you a year. Fix a store's category once and every past and future payment follows. |
+| 🎯 **Plan** | Budgets that tell you when you're ahead of pace, goals (save up, spend less, pay off a card), and **Automate**: pick a split like 50/30/20 and get the exact amount to move each payday, with step-by-step guides for your bank, app or payroll system. |
+| 🏦 **Wealth** | Every account, card and loan, your investments with fees and mix, a **portfolio plan** from your age and goals, and a 5 to 40 year forecast. Buttons jump straight to your bank's app. |
+| ✨ **Insights** | A financial health score, suggestions ranked by how much they save, money standards (emergency fund, 50/30/20, housing and debt ratios), local inflation, a salary check for your job, benefits you may qualify for, and a **moving calculator** for about 200 U.S. cities. |
+
+Every feature can be turned off in **Settings → Features**.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/screenshot-automate.png" alt="The Automate screen: a 50/30/20 split of $6,292 a month take-home pay into $1,452 for needs, $871 for wants and $581 for savings per paycheck, a checklist of transfers to set up, and step-by-step bank instructions. Made-up numbers."></td>
+    <td width="50%"><img src="docs/images/screenshot-investments.png" alt="Investments for two accounts: market value, gain, fund fees, what stands out, and ideas like trimming a single stock that's 10% of the portfolio. Made-up holdings."></td>
+  </tr>
+  <tr>
+    <td><b>Automate your split.</b> Choose 50/30/20, 60/20/20, 70/20/10, 40/30/30, pay yourself first, or your own. FluidBudgeting works out each transfer from your real income and walks you through setting it up at Chase, Bank of America, Wells Fargo, Capital One, Ally, SoFi, Chime, Fidelity and 15 more, or by splitting your paycheck in ADP, Workday, Gusto or Paychex.</td>
+    <td><b>Understand your investments.</b> Look at one account or several together, see your mix, fees and gains, compare with a starting plan for your age, and spot concentration, idle cash or pricey funds. Headlines about what you own are optional. General education, not financial advice.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/screenshot-moving.png" alt="The moving calculator comparing Tampa, Florida with Austin, Texas: take-home pay, monthly costs and money left over each month, with a category-by-category table. Made-up spending."></td>
+    <td><img src="docs/images/screenshot-spending.png" alt="Spending by category for the month with a bar chart and a list of categories. Made-up numbers."></td>
+  </tr>
+  <tr>
+    <td><b>Thinking of moving?</b> Pick a city and state for where you live and where you might go. See how rent, prices, sales and income tax, and take-home pay would change, based on your own spending.</td>
+    <td><b>See where it goes.</b> Spending by category and store, compared with any earlier period, with one-off random charges left out if you like.</td>
+  </tr>
+</table>
 
 <br>
 
-# Hidden until you unlock it
+# Getting started
+
+<p align="center">
+  <img src="docs/images/screenshot-onboarding.png" width="220" alt="The welcome screen of the intro on a phone. Made-up data behind it.">
+  <img src="docs/images/screenshot-mobile.png" width="220" alt="The home screen on an Android phone. Made-up numbers.">
+  <img src="docs/images/screenshot-mobile-settings.png" width="220" alt="Settings on a phone: a list of sections with icons, plus Hide amounts and Lock now.">
+  <img src="docs/images/screenshot-mobile-automate.png" width="220" alt="The Automate screen on a phone in dark mode. Made-up numbers.">
+</p>
+
+1. **[Install it](#installation)** on any device and choose a passphrase. Want to look around first? Tick **Start with sample data** for a budget full of made-up numbers.
+2. **A short intro** walks you through the rest: turning on fingerprint, Face ID, Touch ID or Windows Hello, telling FluidBudgeting your city, age and income (so salary checks, local prices and the investing plan fit you), connecting your banks, and picking a budget split.
+3. **That's it.** Transactions, balances and prices refresh on their own. Open **Plan → Automate** when you're ready to set up automatic transfers. You can replay the intro from **Settings → General**.
+
+<br>
+
+# Private by design
 
 <p align="center">
   <img src="docs/images/fb-hidden.svg" width="600" alt="Hidden until you unlock it. Three phones. Locked: only a lock and a passphrase box, no names or numbers. With your passphrase: your real budget, net worth $84,210. With the decoy passphrase: believable fake numbers, net worth $3,940. From the outside nobody can tell a decoy exists. Made-up numbers.">
 </p>
 
-Your budget says a lot about you: where you live, where you shop, what you earn, and who you pay. So FluidBudgeting shows **nothing** until you unlock it. Not your numbers, and not even your account names.
+Your budget says a lot about you: where you live, where you shop, what you earn and who you pay. So FluidBudgeting shows **nothing** until you unlock it, not even your account names.
 
-- **Locked by default.** Unlock with your passphrase, Face ID, Touch ID, your fingerprint or a passkey.
+- **Locked by default.** Unlock with your passphrase, your fingerprint, Face ID, Touch ID, Windows Hello or a passkey. After your first unlock, FluidBudgeting offers to turn on whichever one your device has.
 - **Encrypted on your device** with Argon2id and AES-256-GCM. Readable data only exists in memory while it's unlocked.
 - **Locks itself** after a few idle minutes and when you switch apps. The app switcher and screen recordings show a blank screen.
-- **Hide amounts with one tap** (`Ctrl/⌘ Shift H`) when someone is looking over your shoulder.
+- **Hide amounts with one tap** (`Ctrl/⌘ Shift H`, or **Settings → Hide amounts** on a phone) when someone is looking over your shoulder.
 - **Wrong guesses get slower and slower.** You can also choose to erase everything after 5, 10 or 20 wrong tries.
-
-## Decoy mode
-
-Sometimes someone makes you open your phone. Set a **second passphrase** and it opens a believable, made-up budget instead, with different accounts and different numbers. Your real budget stays locked.
-
-From the outside, **nobody can tell a decoy exists.** Both are stored the same way, at the same size.
+- **Decoy mode.** Set a second passphrase and it opens a believable, made-up budget instead, built from your real spending with the stores you pick left out. From the outside, nobody can tell a decoy exists.
+- **No ads, no tracking, no telemetry, no account.** There's no company in the middle.
 
 <br>
 
@@ -80,89 +105,32 @@ A budget you have to type in by hand is a budget you stop using. FluidBudgeting 
 |---|---|---|
 | 🏦 Bank and card payments | [SimpleFIN Bridge](https://beta-bridge.simplefin.org/), every 4 hours | Connect once |
 | 📈 Robinhood, Fidelity, Schwab and other brokers | A free [SnapTrade Personal](https://snaptrade.com/personal) key, every 6 hours, read-only | Connect once |
-| 💰 Balances | The same sync | Nothing |
-| 📈 Investments | Live prices every hour (stocks, funds and crypto) | Add holdings once, or let your broker's sync bring them |
-| 📰 Headlines about what you own | Google News, each time you open Investments (off until you turn it on) | Turn it on once |
+| 📈 Investment prices | Live prices every hour (stocks, funds and crypto) | Nothing |
+| 📰 Headlines about what you own | Google News, when you open Investments (off until you turn it on) | Turn it on once |
 | 🏠 Home and car | Grows or loses value at the rate you pick | Set the rate once |
 | 🏷️ Categories | Learned from your fixes | Fix a store once |
 | 📊 Net worth history | A snapshot every day | Nothing |
-| 💾 Backups | On your schedule | Pick where they go |
+| 💾 Backups | Encrypted, on your schedule, to S3, B2, R2, WebDAV, Nextcloud, iCloud Drive and more | Pick where they go |
 | 📱 Your other devices | End-to-end encrypted sync | Scan a code once |
 
-**Bank sync is read-only.** It can see your money, never move it. SimpleFIN Bridge is a small paid service (about $15 a year) that works with most US and Canadian banks. Don't want it? Import the CSV, OFX, QFX or QIF file your bank already gives you. FluidBudgeting remembers each bank's format.
+**Bank sync is read-only.** It can see your money, never move it. SimpleFIN Bridge is a small paid service (about $15 a year) that works with most U.S. and Canadian banks. Don't want it? Import the CSV, OFX, QFX or QIF file your bank already gives you. FluidBudgeting remembers each bank's format.
 
 > [!NOTE]
 > **What leaves your device?** Bank sync talks to SimpleFIN directly, and broker sync talks to SnapTrade directly. Price updates and headlines (if you turn them on) send only ticker symbols, like `VTI`. Nothing else leaves your device unless you turn on sync or backups, and those are encrypted first.
 
 <br>
 
-# Fix a store once
-
-<p align="center">
-  <img src="docs/images/fb-vendors.svg" width="600" alt="Fix a vendor once. Corner Bean Coffee, 23 payments, moves from Shopping to Dining. All past payments change to Dining, and new ones from your bank land in Dining on their own. You can still override a single payment. Made-up vendor and amounts.">
-</p>
-
-Banks label things badly. When a coffee shop shows up as "Shopping", move it to **Dining** once. Every past payment follows, and so does every new one. You can still change a single payment by hand.
-
-FluidBudgeting also finds your **subscriptions and bills** and shows what each one costs you a year.
-
-<br>
-
-# See where you're headed
-
-<p align="center">
-  <img src="docs/images/fb-forecast.svg" width="600" alt="See where you're headed. A chart of net worth over the next 30 years with three labeled lines: optimistic, expected and conservative, all starting from $84K today with $1,000 a month added. Made-up numbers.">
-</p>
-
-Your **predicted assets** come from your real accounts: each one's growth rate and what you add every month. You get three lines, **conservative, expected and optimistic**, for anywhere from 5 to 40 years. Change a number and see what happens.
-
-<br>
-
-# Jump to your bank
-
-Every account has a button that opens your **bank's or broker's app**, or its website if the app isn't installed. Pay a bill, move money, and come right back. FluidBudgeting has presets for common banks, and you can add your own.
-
-<br>
-
-# Never lose your budget
-
-**Settings → Backups** saves compressed, encrypted backups on a schedule: hourly, daily, weekly or monthly. It keeps as many as you choose and cleans up the rest. If your computer was off, it catches up the next time it opens.
-
-| Where | From the apps | Through your own server |
-|---|---|---|
-| S3, Backblaze B2, Cloudflare R2, Wasabi, MinIO | ✓ | ✓ |
-| WebDAV, Nextcloud | ✓ | ✓ |
-| Any web address (HTTP PUT or POST) | ✓ | |
-| iCloud Drive or the Files app (iPhone) | ✓ | |
-| SFTP, FTP, SMB | | ✓ |
-| Google Drive, OneDrive, Dropbox | | ✓ |
-
-**Test connection** checks a destination before you rely on it. **Restore** shows you what's in a backup before it replaces anything.
-
-<br>
-
 # And a lot more
 
-- 🌗 **Light and dark themes** that follow your device.
+- 🌗 **Light and dark themes** that follow your device, and layouts made for phones, tablets and big screens.
 - ⌨️ **Keyboard shortcuts** for everything (`Ctrl/⌘ 1` to `9` to switch pages, `Ctrl/⌘ L` to lock).
 - 🔔 **Alerts** when you go over a budget or a big payment comes in.
+- 💳 **Debt planner** with utilization, interest and a highest-rate-first payoff plan.
+- 🎁 **Benefits finder** for federal and Florida programs (more states coming), with links to apply.
 - 💱 **Many currencies**, with one main currency for totals.
 - 📤 **Your data is yours:** export to JSON or CSV any time.
-- 🔗 **Linked devices** you can see and remove in one tap.
 - ♿ **Easy to read:** high contrast, screen reader labels, works without a mouse.
 - ✈️ **Works offline.** Changes sync when you're back online.
-
-<details>
-<summary><b>📸 See real screenshots</b></summary>
-<br>
-<p align="center">
-  <img src="docs/images/screenshot-overview.png" width="860" alt="FluidBudgeting overview with net worth, monthly spending and budgets (real capture with made-up numbers)">
-  <br><br>
-  <img src="docs/images/screenshot-spending.png" width="620" alt="Spending by category (real capture with made-up numbers)">
-  <img src="docs/images/screenshot-mobile.png" width="200" alt="FluidBudgeting on a phone (real capture with made-up numbers)">
-</p>
-<sub>Real captures. Every name and number is made up.</sub>
-</details>
 
 <br>
 
@@ -343,25 +311,9 @@ Open **[lin8x.github.io/FluidBudgeting](https://lin8x.github.io/FluidBudgeting/)
 
 <br>
 
-# A note from the person who made this
+# For developers
 
-I'm one person, not a company.
-
-I wanted a budgeting app that updated itself, worked on all my devices, and didn't hand my bank account to an advertiser. I couldn't find one I trusted. So I built it.
-
-**I used AI tools to help write the code**, and I want to be upfront about that. Here is why I think you can still trust it: every line is public. You don't have to take my word for anything. Anyone can read the code, test it, and tell me what is wrong, and I will fix it.
-
-There are no ads here and nothing to buy. I just think your money, and what it says about you, should belong to you.
-
-<br>
-
----
-
-<br>
-
-# Features
-
-Spending, budgets, subscriptions, net worth, investments and forecasts; automatic bank, card and price updates; encrypted, hidden-until-unlocked storage with a decoy; end-to-end encrypted sync; scheduled backups; links to your bank's app; on Windows, Mac, Linux, Android, iPhone, iPad and the web. [How it's built →](docs/architecture.md)
+Spending, budgets, investments and every calculation live in one Rust core (`crates/core`). The desktop and Android apps (Tauri), the web app (Svelte and WebAssembly) and the iPhone app (SwiftUI) all call the same core, so every device gives the same answers. [How it's built →](docs/architecture.md)
 
 ## Building from source
 
@@ -438,6 +390,26 @@ Found a security problem? Please report it privately, as described in [SECURITY.
 ## License
 
 FluidBudgeting is free and open source under the [Apache License 2.0](LICENSE).
+
+<br>
+
+---
+
+# A note from the person who made this
+
+I'm one person, not a company.
+
+I wanted a budgeting app that updated itself, worked on all my devices, and didn't hand my bank account to an advertiser. I couldn't find one I trusted. So I built it.
+
+**I used AI tools to help write the code**, and I want to be upfront about that. Here is why I think you can still trust it: every line is public. You don't have to take my word for anything. Anyone can read the code, test it, and tell me what is wrong, and I will fix it.
+
+There are no ads here and nothing to buy. I just think your money, and what it says about you, should belong to you.
+
+<br>
+
+---
+
+<br>
 
 <div align="center">
 <br>

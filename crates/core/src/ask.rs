@@ -258,6 +258,11 @@ pub fn ask(l: &Ledger, today: &str, raw: &str) -> Value {
         help(l, today)
     } else if let Some(to) = moving_to {
         moving(l, today, &to)
+    } else if crate::feature(l, "transfers")
+        && (has(&q, &["50 30 20", "503020", "split", "automatic transfer", "automatic transfers", "auto transfer", "autopilot", "automate"])
+            || (has(&q, &["transfer", "transfers"]) && has(&q, &["set up", "setup", "automatic", "recurring", "every payday"])))
+    {
+        transfers(l, today)
     } else if has(&q, &["pending", "clearing", "hasnt cleared", "not posted"]) {
         pending(l, today)
     } else if has(&q, &["subscription", "subscriptions", "recurring", "memberships"]) {
@@ -290,6 +295,26 @@ pub fn ask(l: &Ledger, today: &str, raw: &str) -> Value {
     }
     out["question"] = json!(raw.trim());
     out
+}
+
+/// "How do I set up 50/30/20?"
+fn transfers(l: &Ledger, today: &str) -> Value {
+    let p = crate::transfers::plan(l, today, &json!({}));
+    let (n, w, sv) = (p["split"]["needs"].as_i64().unwrap_or(50), p["split"]["wants"].as_i64().unwrap_or(30), p["split"]["save"].as_i64().unwrap_or(20));
+    let b = |i: usize| p["buckets"][i]["per_pay"].as_i64().unwrap_or(0);
+    let text = if p["income"].as_i64().unwrap_or(0) > 0 {
+        format!(
+            "With a {n}/{w}/{sv} split and pay {}, each paycheck is about {} for needs, {} for wants and {} for savings. Set up an automatic transfer of {} to savings the day after payday (or split your direct deposit at work), and the Automate screen walks you through it for your bank.",
+            p["freq_name"].as_str().unwrap_or("").to_lowercase(),
+            cents(b(0)),
+            cents(b(1)),
+            cents(b(2)),
+            cents(b(2))
+        )
+    } else {
+        format!("A {n}/{w}/{sv} split puts {n}% of take-home pay toward needs, {w}% toward wants and {sv}% into savings. Add your income and the Automate screen works out each transfer and shows how to set it up at your bank.")
+    };
+    answer(text, json!({"open": {"view": "transfers"}}))
 }
 
 /// "What if I move to Austin?"
@@ -728,6 +753,15 @@ mod tests {
         assert_eq!(a["open"]["view"], "moving");
         // "move" without a place falls through to the usual answers.
         assert_ne!(ask(&l, "2026-11-29", "move money to savings")["open"]["view"], "moving");
+    }
+
+    #[test]
+    fn answers_split_questions() {
+        let l = ledger();
+        let a = ask(&l, "2026-11-29", "How do I set up 50/30/20?");
+        assert_eq!(a["open"]["view"], "transfers", "{a}");
+        assert!(a["answer"].as_str().unwrap().contains("50/30/20"), "{}", a["answer"]);
+        assert_ne!(ask(&l, "2026-11-29", "How much did I spend on groceries?")["open"]["view"], "transfers");
     }
 
     #[test]
