@@ -79,17 +79,17 @@ pub const METRO_DATA: &[(&str, &str, &str, f64, i64)] = &[
     ("houston", "Houston", "TX", 98.0, 1_500),
     ("dc", "Washington, D.C.", "DC", 113.0, 2_300),
     ("philadelphia", "Philadelphia", "PA", 103.0, 1_800),
-    ("miami", "Miami / Fort Lauderdale / West Palm Beach", "FL", 110.0, 2_700),
+    ("miami", "Miami", "FL", 110.0, 2_700),
     ("atlanta", "Atlanta", "GA", 99.0, 1_800),
     ("boston", "Boston", "MA", 114.0, 3_000),
     ("phoenix", "Phoenix", "AZ", 101.0, 1_750),
-    ("sf", "San Francisco / Oakland", "CA", 125.0, 3_400),
-    ("riverside", "Riverside / San Bernardino", "CA", 105.0, 2_300),
+    ("sf", "San Francisco", "CA", 125.0, 3_400),
+    ("riverside", "Riverside", "CA", 105.0, 2_300),
     ("detroit", "Detroit", "MI", 95.0, 1_350),
     ("seattle", "Seattle", "WA", 116.0, 2_600),
     ("minneapolis", "Minneapolis–St. Paul", "MN", 102.0, 1_650),
     ("sandiego", "San Diego", "CA", 118.0, 3_000),
-    ("tampa", "Tampa / St. Petersburg / Clearwater", "FL", 100.0, 2_000),
+    ("tampa", "Tampa", "FL", 100.0, 2_000),
     ("denver", "Denver", "CO", 108.0, 2_100),
     ("baltimore", "Baltimore", "MD", 104.0, 1_800),
     ("stlouis", "St. Louis", "MO", 92.0, 1_250),
@@ -108,7 +108,7 @@ pub const METRO_DATA: &[(&str, &str, &str, f64, i64)] = &[
     ("cleveland", "Cleveland", "OH", 91.0, 1_200),
     ("sanjose", "San Jose", "CA", 128.0, 3_500),
     ("nashville", "Nashville", "TN", 99.0, 1_750),
-    ("virginiabeach", "Virginia Beach / Norfolk", "VA", 98.0, 1_650),
+    ("virginiabeach", "Virginia Beach", "VA", 98.0, 1_650),
     ("providence", "Providence", "RI", 101.0, 1_800),
     ("jacksonville", "Jacksonville", "FL", 97.0, 1_600),
     ("milwaukee", "Milwaukee", "WI", 94.0, 1_300),
@@ -153,7 +153,7 @@ pub const METRO_DATA: &[(&str, &str, &str, f64, i64)] = &[
     ("dover", "Dover", "DE", 95.0, 1_350),
     ("tallahassee", "Tallahassee", "FL", 94.0, 1_350),
     ("gainesville", "Gainesville", "FL", 95.0, 1_450),
-    ("fortmyers", "Fort Myers / Cape Coral", "FL", 99.0, 1_900),
+    ("fortmyers", "Fort Myers", "FL", 99.0, 1_900),
     ("pensacola", "Pensacola", "FL", 94.0, 1_450),
     ("sarasota", "Sarasota", "FL", 101.0, 2_000),
     ("savannah", "Savannah", "GA", 95.0, 1_550),
@@ -253,7 +253,7 @@ pub const METRO_DATA: &[(&str, &str, &str, f64, i64)] = &[
     ("stgeorge", "St. George", "UT", 98.0, 1_650),
     ("burlington", "Burlington", "VT", 104.0, 2_000),
     ("montpelier", "Montpelier", "VT", 98.0, 1_550),
-    ("arlington", "Arlington / Alexandria", "VA", 118.0, 2_700),
+    ("arlington", "Arlington", "VA", 118.0, 2_700),
     ("charlottesville", "Charlottesville", "VA", 101.0, 1_700),
     ("roanoke", "Roanoke", "VA", 90.0, 1_200),
     ("spokane", "Spokane", "WA", 97.0, 1_450),
@@ -365,6 +365,21 @@ pub fn find(text: &str) -> Option<String> {
     }
     for s in econ::STATES {
         cands.push((s.1.to_lowercase(), format!("st:{}", s.0)));
+    }
+    // Neighbouring cities that share a listed city's prices.
+    for (alias, id) in [
+        ("fort lauderdale", "miami"),
+        ("west palm beach", "miami"),
+        ("oakland", "sf"),
+        ("san bernardino", "riverside"),
+        ("st petersburg", "tampa"),
+        ("saint petersburg", "tampa"),
+        ("clearwater", "tampa"),
+        ("norfolk", "virginiabeach"),
+        ("cape coral", "fortmyers"),
+        ("alexandria", "arlington"),
+    ] {
+        cands.push((alias.into(), format!("m:{id}")));
     }
     cands.push(("nyc".into(), "m:nyc".into()));
     cands.push(("sf".into(), "m:sf".into()));
@@ -661,6 +676,7 @@ mod tests {
         assert_eq!(find("living in Fort Myers").as_deref(), Some("m:fortmyers"));
         assert_eq!(find("relocate to TX").as_deref(), Some("st:TX"));
         assert_eq!(find("how about san francisco").as_deref(), Some("m:sf"));
+        assert_eq!(find("moving to St. Petersburg, FL").as_deref(), Some("m:tampa"));
         assert_eq!(find("nowhere"), None);
     }
 
