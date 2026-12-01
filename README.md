@@ -34,6 +34,8 @@ Think of it as **a budget that keeps itself, and keeps quiet.**
 - **It knows what you're worth.** Bank accounts, cards, loans, investments, your home and your car, added up every day.
 - **It tells you what to do next.** A big dashboard with a financial health score, suggestions, the standards planners use (emergency fund, 50/30/20, housing and debt ratios), and ways to cut your biggest costs, from store brands to programs like SNAP when cutting isn't realistic.
 - **It knows where you live.** Local inflation for food, housing and energy, future price projections with assumptions you can change, a check of whether a salary covers average and higher-end costs in your area, and pay for your job title.
+- **It compares places.** Thinking of moving? See how take-home pay, rent, prices and taxes would change in 57 U.S. cities and every state, using your own spending.
+- **It helps you invest.** Look at any one account or several together, see your mix, fees and gains, get a starting plan from your age and goals, and spot concentration, idle cash or pricey funds. General education, not financial advice.
 - **It finds help you qualify for.** Federal and Florida benefits (more states coming), matched to your household and income, with links to apply.
 - **It tracks goals.** Save up, spend less, pay off a card or reach a net worth, plus this month against last month and last year in dollars and percent.
 - **It handles debt.** Credit cards and loans count as debt, with utilization, interest and a highest-rate-first payoff plan.
@@ -80,6 +82,7 @@ A budget you have to type in by hand is a budget you stop using. FluidBudgeting 
 | 📈 Robinhood, Fidelity, Schwab and other brokers | A free [SnapTrade Personal](https://snaptrade.com/personal) key, every 6 hours, read-only | Connect once |
 | 💰 Balances | The same sync | Nothing |
 | 📈 Investments | Live prices every hour (stocks, funds and crypto) | Add holdings once, or let your broker's sync bring them |
+| 📰 Headlines about what you own | Google News, each time you open Investments (off until you turn it on) | Turn it on once |
 | 🏠 Home and car | Grows or loses value at the rate you pick | Set the rate once |
 | 🏷️ Categories | Learned from your fixes | Fix a store once |
 | 📊 Net worth history | A snapshot every day | Nothing |
@@ -89,7 +92,7 @@ A budget you have to type in by hand is a budget you stop using. FluidBudgeting 
 **Bank sync is read-only.** It can see your money, never move it. SimpleFIN Bridge is a small paid service (about $15 a year) that works with most US and Canadian banks. Don't want it? Import the CSV, OFX, QFX or QIF file your bank already gives you. FluidBudgeting remembers each bank's format.
 
 > [!NOTE]
-> **What leaves your device?** Bank sync talks to SimpleFIN directly, and broker sync talks to SnapTrade directly. Price updates send only ticker symbols, like `VTI`. Nothing else leaves your device unless you turn on sync or backups, and those are encrypted first.
+> **What leaves your device?** Bank sync talks to SimpleFIN directly, and broker sync talks to SnapTrade directly. Price updates and headlines (if you turn them on) send only ticker symbols, like `VTI`. Nothing else leaves your device unless you turn on sync or backups, and those are encrypted first.
 
 <br>
 

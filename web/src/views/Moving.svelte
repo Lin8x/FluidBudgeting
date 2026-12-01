@@ -27,6 +27,7 @@
       if (!from && x?.from?.id) from = x.from.id;
     }, (err) => (r = { error: String(err?.message ?? err) }));
   });
+  const perMonth = (v: number) => (v === 0 ? t("move.sameAsNow") : `${signed(v)} ${t("move.aMonth")}`);
   const signed = (v: number) => (v === 0 ? "—" : (v > 0 ? "+" : "−") + money(Math.abs(v), { cents: false }));
   const facts = $derived(
     r?.from
@@ -78,14 +79,14 @@
   <p class="empty">{t("move.unknown")}</p>
 {:else if r}
   <section class="card">
-    <Md text={r.headline} cls="lead" />
+    <Md text={r.headline} cls="mv-lead" />
     <div class="tiles">
       <div class="tile"><span class="gl">{t("move.takeHome")}</span><b class="num">{money(r.take_home.there, { cents: false })}</b>
-        <span class="sub" style:color={toneColor(r.take_home.there - r.take_home.now, 50_000)}>{signed(r.take_home.there - r.take_home.now)} {t("move.aMonth")}</span></div>
+        <span class="sub" style:color={toneColor(r.take_home.there - r.take_home.now, 50_000)}>{perMonth(r.take_home.there - r.take_home.now)}</span></div>
       <div class="tile"><span class="gl">{t("move.costs")}</span><b class="num">{money(r.costs.there, { cents: false })}</b>
-        <span class="sub" style:color={toneColor(r.costs.there - r.costs.now, Math.max(1, r.costs.now * 0.25), false)}>{signed(r.costs.there - r.costs.now)} {t("move.aMonth")}</span></div>
+        <span class="sub" style:color={toneColor(r.costs.there - r.costs.now, Math.max(1, r.costs.now * 0.25), false)}>{perMonth(r.costs.there - r.costs.now)}</span></div>
       <div class="tile" style:--tone={toneColor(r.left.change, leftScale)}><span class="gl">{t("move.left")}</span><b class="num">{money(r.left.there, { cents: false })}</b>
-        <span class="sub" style:color={toneColor(r.left.change, leftScale)} style:font-weight={toneWeight(r.left.change, leftScale)}>{signed(r.left.change)} {t("move.aMonth")}</span></div>
+        <span class="sub" style:color={toneColor(r.left.change, leftScale)} style:font-weight={toneWeight(r.left.change, leftScale)}>{perMonth(r.left.change)}</span></div>
     </div>
     <p class="faint small">{r.basis === "yours" ? t("move.basisYours") : t("move.basisTypical")}{#if r.income.source === "none" && !salary} {t("move.noIncome")}{/if}</p>
   </section>
@@ -137,7 +138,7 @@
   .controls { display: grid; gap: 12px; margin-bottom: 16px; }
   .opts { gap: 12px; align-items: center; }
   .field.inline input { width: 220px; max-width: 100%; }
-  :global(.lead) { font-size: 17px; line-height: 1.5; margin: 0 0 14px; }
+  :global(.mv-lead) { font-size: 17px; line-height: 1.5; margin: 0 0 14px; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 10px; }
   .tile { display: grid; gap: 2px; padding: 12px 14px 12px 16px; border-radius: 10px; background: var(--track); position: relative; overflow: hidden; }
   .tile::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--tone, transparent); }

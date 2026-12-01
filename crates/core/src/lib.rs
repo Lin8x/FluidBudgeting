@@ -22,6 +22,7 @@ pub mod econ;
 pub mod goals;
 pub mod hlc;
 pub mod import;
+pub mod invest;
 pub mod ledger;
 pub mod model;
 pub mod moving;
@@ -61,10 +62,16 @@ pub const FEATURES: &[(&str, &str)] = &[
     ("net_worth", "Net worth and forecast"),
     ("investments", "Investments"),
     ("moving", "Moving calculator"),
+    ("portfolio", "Portfolio plan from your profile"),
+    ("invest_ideas", "Investment ideas for your accounts"),
+    ("market_news", "News about what you own"),
 ];
 
+/// Features that stay off until turned on, because they reach the network with your ticker symbols.
+pub const OFF_BY_DEFAULT: &[&str] = &["market_news"];
+
 pub fn feature(l: &ledger::Ledger, name: &str) -> bool {
-    l.setting("features").and_then(|f| f.get(name).and_then(|v| v.as_bool())).unwrap_or(true)
+    l.setting("features").and_then(|f| f.get(name).and_then(|v| v.as_bool())).unwrap_or(!OFF_BY_DEFAULT.contains(&name))
 }
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

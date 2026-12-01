@@ -18,6 +18,7 @@
   import Goals from "./views/Goals.svelte";
   import Economy from "./views/Economy.svelte";
   import Moving from "./views/Moving.svelte";
+  import Portfolio from "./views/Portfolio.svelte";
   import Insights from "./views/Insights.svelte";
   import Apps from "./views/Apps.svelte";
   import Settings from "./views/Settings.svelte";
@@ -182,6 +183,7 @@
         {:else if ui.view === "goals"}<Goals />
         {:else if ui.view === "economy"}<Economy />
         {:else if ui.view === "moving"}<Moving />
+        {:else if ui.view === "portfolio"}<Portfolio />
         {:else if ui.view === "apps"}<Apps />
         {:else}<Settings onlock={lockNow} />{/if}
       {/key}

@@ -152,6 +152,32 @@ pub fn generate(node: u64, now_ms: u64, seed: u64, profile: Profile) -> Ledger {
         l.put(now_ms, HOLDING, &h.id.clone(), &h);
     }
 
+    // The 401(k) holds index funds rather than a bare balance. Prices are fixed so the
+    // random sequence (and every number after it) stays the same.
+    let mut k401 = accounts[4].clone();
+    let k_total = k401.balance;
+    for (sym, name, share, price) in [
+        ("FXAIX", "Fidelity 500 Index Fund", 60, 228.40),
+        ("FTIHX", "Fidelity Total International Index Fund", 25, 16.10),
+        ("FXNAX", "Fidelity U.S. Bond Index Fund", 15, 10.55),
+    ] {
+        let value = k_total as f64 * share as f64 / 100.0 / 100.0;
+        let h = Holding {
+            id: new_id(),
+            account: k401.id.clone(),
+            symbol: sym.into(),
+            name: name.into(),
+            quantity: (value / price * 1000.0).round() / 1000.0,
+            price,
+            price_date: today.clone(),
+            cost_basis: (value * 100.0 * 0.82) as i64,
+            class: "fund".into(),
+        };
+        l.put(now_ms, HOLDING, &h.id.clone(), &h);
+    }
+    k401.balance = 0;
+    l.put(now_ms, ACCOUNT, &k401.id.clone(), &k401);
+
     // A year of activity.
     let start = date::parse(&date::add_months(&today, -12)).unwrap();
     let end = date::parse(&today).unwrap();

@@ -419,7 +419,7 @@ pub fn compare(l: &Ledger, today: &str, from_id: Option<&str>, to_id: &str, sala
     let tax_diff = th_there - th_now;
     if gross > 0 {
         let rate = |x: f64, pl: &Place| if x == 0.0 { format!("none in {}", pl.name) } else { format!("about {x}% in {}", pl.name) };
-        if from.state != to.state || gross_there != gross {
+        if (from.income_tax - to.income_tax).abs() > 0.01 || gross_there != gross {
             let s = if tax_diff.abs() < 1_000 {
                 "about the same".to_string()
             } else if tax_diff > 0 {

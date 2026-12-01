@@ -305,7 +305,7 @@ async fn pull(State(s): State<S>, h: HeaderMap, Query(q): Query<PullQ>) -> ApiRe
 
 // ---------- relay for browsers ----------
 
-const RELAY_HOSTS: &[&str] = &["simplefin.org", "stooq.com", "api.coingecko.com", "api.snaptrade.com"];
+const RELAY_HOSTS: &[&str] = &["simplefin.org", "stooq.com", "api.coingecko.com", "api.snaptrade.com", "news.google.com"];
 
 fn relay_allowed(url: &str) -> bool {
     let Some(rest) = url.strip_prefix("https://") else { return false };

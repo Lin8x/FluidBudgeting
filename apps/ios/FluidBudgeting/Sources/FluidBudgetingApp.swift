@@ -103,7 +103,7 @@ struct LockButton: View {
 }
 
 enum AppSection: String, CaseIterable, Identifiable, Hashable {
-    case overview, insights, goals, spending, transactions, budgets, accounts, investments, forecast, economy, moving, apps, settings
+    case overview, insights, goals, spending, transactions, budgets, accounts, investments, portfolio, forecast, economy, moving, apps, settings
     var id: String { rawValue }
 
     /// The phone tab bar holds five; the rest live under More.
@@ -120,6 +120,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .budgets: "Budgets"
         case .accounts: "Accounts"
         case .investments: "Investments"
+        case .portfolio: "Portfolio plan"
         case .forecast: "Forecast"
         case .goals: "Goals"
         case .economy: "Economy"
@@ -138,6 +139,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .budgets: "gauge.with.dots.needle.33percent"
         case .accounts: "building.columns"
         case .investments: "chart.line.uptrend.xyaxis"
+        case .portfolio: "chart.pie"
         case .forecast: "sparkles"
         case .goals: "flag"
         case .economy: "globe.americas"
@@ -156,6 +158,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .budgets: BudgetsView()
         case .accounts: AccountsView()
         case .investments: InvestmentsView()
+        case .portfolio: PortfolioView()
         case .forecast: ForecastView()
         case .goals: GoalsView()
         case .economy: EconomyView()

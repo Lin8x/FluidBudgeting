@@ -273,6 +273,19 @@ impl App {
                     Some(d)
                 }
                 "places" => Some(crate::moving::places()),
+                "invest" => {
+                    let ids: Vec<String> = v.get("accounts").and_then(|x| serde_json::from_value(x.clone()).ok()).unwrap_or_default();
+                    let mut a = crate::invest::analyze(l, &today, &ids);
+                    if crate::feature(l, "invest_ideas") {
+                        a["ideas"] = crate::invest::ideas(l, &today, &ids)["ideas"].clone();
+                    }
+                    Some(a)
+                }
+                "portfolio_plan" => {
+                    Some(crate::invest::plan(l, &today, v.get("risk").and_then(|x| x.as_str()), v.get("horizon").and_then(|x| x.as_u64()).map(|x| x as u32)))
+                }
+                "news_requests" => Some(if crate::feature(l, "market_news") { json!(crate::invest::news_requests(l)) } else { json!([]) }),
+                "news_digest" => Some(crate::invest::news_digest(&today, v.get("feeds").and_then(|x| x.as_array()).map(|x| x.as_slice()).unwrap_or(&[]))),
                 "moving" => Some(crate::moving::compare(
                     l,
                     &today,
@@ -683,6 +696,13 @@ fn settings(l: &Ledger) -> Value {
     m.insert("simplefin_connected".into(), json!(l.setting("simplefin_access").is_some_and(|v| !v.is_null())));
     m.insert("snaptrade_connected".into(), json!(l.setting("snaptrade_consumer_key").is_some_and(|v| !v.is_null())));
     m.insert("currency".into(), json!(l.base_currency()));
+    // Spell out the features that are off by default, so hosts can treat a missing key as "on".
+    let f = m.entry("features").or_insert_with(|| json!({}));
+    if let Some(f) = f.as_object_mut() {
+        for k in crate::OFF_BY_DEFAULT {
+            f.entry(k.to_string()).or_insert(json!(false));
+        }
+    }
     Value::Object(m)
 }
 

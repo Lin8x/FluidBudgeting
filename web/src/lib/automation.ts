@@ -90,6 +90,29 @@ export async function refreshPrices(): Promise<number> {
   return n;
 }
 
+// ---------- headlines about what you own (opt-in; only ticker symbols are sent) ----------
+
+let newsCache: { at: number; digest: any } | null = null;
+export async function fetchNews(force = false): Promise<any> {
+  if (!force && newsCache && Date.now() - newsCache.at < HOUR) return newsCache.digest;
+  const reqs = await call<{ symbol: string; url: string }[]>("news_requests");
+  const feeds = await Promise.all(
+    reqs.map(async (q) => {
+      try {
+        const r = await http({ url: q.url }, relay(), tok());
+        return r.status === 200 ? { symbol: q.symbol, body: r.body } : null;
+      } catch {
+        return null;
+      }
+    }),
+  );
+  const ok = feeds.filter(Boolean);
+  if (!ok.length && reqs.length) throw new Error(t("news.failed"));
+  const digest = await call("news_digest", { feeds: ok });
+  newsCache = { at: Date.now(), digest };
+  return digest;
+}
+
 // ---------- device sync (end-to-end encrypted) ----------
 
 // The device token lives inside the encrypted vault, like everything else.
