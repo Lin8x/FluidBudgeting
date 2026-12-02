@@ -45,6 +45,7 @@ fi
 if [ $android = 1 ]; then
   [ -n "${ANDROID_HOME:-}" ] || warn "Set ANDROID_HOME and NDK_HOME (Android Studio > SDK Manager)"
   [ -d apps/desktop/src-tauri/gen/android ] || tauri android init --ci
+  scripts/android-icons.sh
 fi
 if [ $ios = 1 ] && [ "$(uname -s)" = Darwin ]; then
   have xcodegen || brew install xcodegen

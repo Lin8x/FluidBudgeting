@@ -61,6 +61,7 @@ desktop() {
 android() {
   say "Android"
   [ -d apps/desktop/src-tauri/gen/android ] || tauri android init --ci
+  scripts/android-icons.sh
   scripts/android-signing.sh
   tauri android build --apk
   apk="$(ls apps/desktop/src-tauri/gen/android/app/build/outputs/apk/universal/release/*.apk | head -1)"
