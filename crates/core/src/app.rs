@@ -74,7 +74,7 @@ impl App {
         if guard.install_id == 0 {
             guard.install_id = u64::from_le_bytes(crate::vault::random());
         }
-        Ok(App { vault, unlocked: None, ledger: None, guard, node, dirty: false, params: KdfParams::default_for_platform() })
+        Ok(App { vault, unlocked: None, ledger: None, guard, node, dirty: false, params: KdfParams::current() })
     }
 
     /// Faster key derivation, for tests.
@@ -124,7 +124,13 @@ impl App {
             return Err(format!("Too many tries. Wait {} seconds.", (self.guard.wait_until_ms - now_ms).div_ceil(1000)));
         }
         match v.unlock(pass) {
-            Ok(u) => self.open(u, now_ms),
+            Ok(mut u) => {
+                // Older vaults and slots move to the current format while the passphrase is known.
+                if self.vault.as_mut().is_some_and(|v| v.upgrade(&mut u, pass)) {
+                    self.dirty = true;
+                }
+                self.open(u, now_ms)
+            }
             Err(e) => {
                 self.guard.fails += 1;
                 self.guard.wait_until_ms = now_ms + Guard::delay_ms(self.guard.fails);
@@ -146,7 +152,7 @@ impl App {
         if b.len() != 33 {
             return Err("Invalid unlock token".into());
         }
-        let u = Unlocked { slot: b[0] as usize & 1, key: b[1..].try_into().unwrap() };
+        let u = Unlocked { slot: b[0] as usize & 1, key: b[1..].try_into().unwrap(), legacy: false };
         self.open(u, now_ms)
     }
 
@@ -197,6 +203,20 @@ impl App {
                 l.set_setting(now_ms, "_auto_budgets_done", json!(true));
                 self.dirty = true;
             }
+        }
+        // Backups became encrypted by default. Anyone already backing up without a passphrase
+        // keeps working, with encryption shown as off so they can turn it on.
+        if l.setting("backup_unencrypted").is_none()
+            && l.setting("backup_pass").and_then(|p| p.as_str().map(|p| p.is_empty())).unwrap_or(true)
+            && l.setting("backup_targets").and_then(|t| t.as_array().map(|a| !a.is_empty())).unwrap_or(false)
+        {
+            l.set_setting(now_ms, "backup_unencrypted", json!(true));
+            self.dirty = true;
+        }
+        // No decoy and the real slot is current: stop trying old-format slots.
+        let real = !l.setting("_decoy").and_then(|v| v.as_bool()).unwrap_or(false);
+        if real && !l.setting("decoy_enabled").and_then(|v| v.as_bool()).unwrap_or(false) && self.vault.as_mut().is_some_and(|v| v.drop_legacy(&u)) {
+            self.dirty = true;
         }
         self.guard.fails = 0;
         self.guard.wait_until_ms = 0;
@@ -251,6 +271,10 @@ impl App {
     pub fn dispatch(&mut self, v: &Value, now: u64) -> Value {
         let name = s(v, "cmd");
         let today = v.get("today").and_then(|t| t.as_str()).map(String::from).unwrap_or_else(|| date::from_unix_ms(now));
+        // Works while locked too: the lock screen rates a new passphrase as you type.
+        if name == "pass_strength" {
+            return json!(crate::crypto::strength(s(v, "pass")));
+        }
         if self.ledger.is_none() {
             return err("Locked");
         }
@@ -350,7 +374,18 @@ impl App {
                     "links": l.store.list_json(LINK), "net_worth_history": l.store.list_json(SNAPSHOT),
                 })),
                 "export_csv" => Some(json!({"csv": export_csv(l)})),
-                "backup_create" => Some(json!({"data": crate::b64(&crate::backup::create(l, &today, v.get("passphrase").and_then(|p| p.as_str())))})),
+                "backup_create" => Some({
+                    // Encrypted by default: the passphrase given, else the saved backup passphrase.
+                    // Plain backups only when encryption was turned off in Settings.
+                    let saved = l.setting("backup_pass").and_then(|p| p.as_str().map(String::from)).filter(|p| !p.is_empty());
+                    let pass = v.get("passphrase").and_then(|p| p.as_str()).filter(|p| !p.is_empty()).map(String::from).or(saved);
+                    let plain_ok = l.setting("backup_unencrypted").and_then(|x| x.as_bool()).unwrap_or(false);
+                    match pass {
+                        Some(p) => json!({"data": crate::b64(&crate::backup::create(l, &today, Some(&p))), "encrypted": true}),
+                        None if plain_ok => json!({"data": crate::b64(&crate::backup::create(l, &today, None)), "encrypted": false}),
+                        None => err("Backups are encrypted. Set a backup passphrase in Settings → Backups (or turn encryption off there)."),
+                    }
+                }),
                 "backup_verify" => Some(match crate::unb64(s(v, "data")) {
                     Ok(b) => json!(crate::backup::verify(&b, v.get("passphrase").and_then(|p| p.as_str()))),
                     Err(e) => err(e),
@@ -818,6 +853,35 @@ mod tests {
 
     fn call(a: &mut App, v: Value) -> Value {
         serde_json::from_str(&a.call(&v.to_string(), 1_796_000_000_000)).unwrap()
+    }
+
+    #[test]
+    fn backups_are_encrypted_by_default() {
+        let mut a = app();
+        a.create("correct horse battery", 1, false).unwrap();
+        assert!(call(&mut a, json!({"cmd": "backup_create"}))["error"].is_string(), "no passphrase, no plain backup");
+        let r = call(&mut a, json!({"cmd": "backup_create", "passphrase": "tulip orbit kettle"}));
+        assert_eq!(r["encrypted"], true);
+        call(&mut a, json!({"cmd": "set_setting", "key": "backup_pass", "value": "tulip orbit kettle"}));
+        let r = call(&mut a, json!({"cmd": "backup_create"}));
+        assert!(crate::backup::is_encrypted(&crate::unb64(r["data"].as_str().unwrap()).unwrap()));
+        call(&mut a, json!({"cmd": "set_setting", "key": "backup_pass", "value": ""}));
+        call(&mut a, json!({"cmd": "set_setting", "key": "backup_unencrypted", "value": true}));
+        assert_eq!(call(&mut a, json!({"cmd": "backup_create"}))["encrypted"], false);
+        // The strength meter works on the lock screen.
+        a.lock();
+        assert_eq!(call(&mut a, json!({"cmd": "pass_strength", "pass": "password"}))["score"], 0);
+    }
+
+    #[test]
+    fn vault_is_saved_in_format_2() {
+        let mut a = app();
+        a.create("correct horse battery", 1, false).unwrap();
+        let b = a.take_vault_bytes().unwrap();
+        assert_eq!(&b[..8], b"FBVAULT2");
+        let mut a2 = App::new(Some(&b), None, 1).unwrap().with_params(KdfParams::insecure_test());
+        a2.unlock("correct horse battery", 5).unwrap();
+        assert!(a2.unlock_token().is_some());
     }
 
     #[test]

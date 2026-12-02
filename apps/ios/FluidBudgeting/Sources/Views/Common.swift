@@ -125,3 +125,29 @@ func isoDate(_ s: String) -> Date {
     f.locale = Locale(identifier: "en_US_POSIX")
     return f.date(from: String(s.prefix(10))) ?? Date()
 }
+
+/// How hard a new passphrase is to guess, worked out by the core.
+struct StrengthLabel: View {
+    @EnvironmentObject var store: Store
+    let pass: String
+    var body: some View {
+        if !pass.isEmpty {
+            let r = store.call("pass_strength", ["pass": pass])
+            let score = Int(r.score.int)
+            let names = ["Very weak", "Weak", "Okay", "Strong", "Very strong"]
+            let color: Color = score >= 3 ? .green : score == 2 ? .orange : .red
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 3) {
+                    ForEach(0..<4, id: \.self) { i in
+                        Capsule().fill(i < max(1, score) ? color : Color.secondary.opacity(0.25)).frame(width: 22, height: 4)
+                    }
+                    Text(names[min(max(score, 0), 4)]).font(.caption.bold()).foregroundStyle(color)
+                }
+                if !r.warning.string.isEmpty {
+                    Text(r.warning.string + " " + r.suggestion.string).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}

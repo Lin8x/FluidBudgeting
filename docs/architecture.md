@@ -3,7 +3,7 @@
 ```
                 ┌──────────────────────── fluidbudgeting-core (Rust) ────────────────────────┐
                 │ ledger · CRDT store (HLC, field-level LWW, tombstones, conflicts) · reports │
-                │ vault (Argon2id + AES-256-GCM, real + decoy compartments) · import/export   │
+                │ vault (Argon2id + XChaCha20-Poly1305, real + decoy)  · import/export        │
                 │ backups · schedules · SimpleFIN · prices · E2E sync batches                 │
                 └───────┬──────────────────┬──────────────────┬──────────────────┬───────────┘
                      WASM (wasm-bindgen)   native            UniFFI             native
@@ -23,7 +23,7 @@ network at all.
 * Every change becomes an operation with a **hybrid logical clock** timestamp (wall time plus a
   counter plus the device id), capped against clock skew.
 * Operations go into an **outbox** that survives restarts. When online, the outbox is sealed with
-  the household sync key (AES-256-GCM) and pushed to the server, which keeps a durable SQLite
+  the household sync key (see docs/crypto.md) and pushed to the server, which keeps a durable SQLite
   queue. Other devices pull and apply.
 * Merging is **per field, last writer wins** by HLC, so two devices editing different fields of
   the same transaction both win. Concurrent edits of the *same* field, and an edit racing a delete,

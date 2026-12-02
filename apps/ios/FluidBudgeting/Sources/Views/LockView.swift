@@ -32,6 +32,7 @@ struct LockView: View {
                     .onSubmit(go)
                 if creating {
                     SecureField("Confirm passphrase", text: $confirm).textContentType(.newPassword).onSubmit(go)
+                    StrengthLabel(pass: pass)
                     Toggle("Start with sample data", isOn: $sample).font(.subheadline)
                 }
             }

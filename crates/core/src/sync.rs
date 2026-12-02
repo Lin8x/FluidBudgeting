@@ -6,14 +6,32 @@
 
 use crate::store::Op;
 
+/// Batches are written in format 1 (AES-256-GCM) for one more release, because devices
+/// still on v0.6 or older can only read that, and a batch they can't read is skipped for
+/// good. This version already reads format 2 (the XChaCha20-Poly1305 envelope); the next
+/// release flips this switch.
+pub const WRITE_FORMAT_2: bool = false;
+const BATCH_CONTEXT: &[u8] = b"fluidbudgeting sync batch";
+
 /// Encrypt and compress a batch of ops with the household sync key.
 pub fn seal_batch(key: &[u8; 32], ops: &[Op]) -> Vec<u8> {
-    let json = serde_json::to_vec(ops).expect("serialize");
-    crate::seal(key, &crate::compress(&json))
+    seal_batch_as(key, ops, WRITE_FORMAT_2)
+}
+
+pub fn seal_batch_as(key: &[u8; 32], ops: &[Op], format_2: bool) -> Vec<u8> {
+    let z = crate::compress(&serde_json::to_vec(ops).expect("serialize"));
+    if format_2 {
+        crate::crypto::seal(&crate::crypto::subkey(key, "fluidbudgeting sync v2"), &z, BATCH_CONTEXT)
+    } else {
+        crate::crypto::legacy_seal(key, &z)
+    }
 }
 
 pub fn open_batch(key: &[u8; 32], data: &[u8]) -> Result<Vec<Op>, String> {
-    let z = crate::open_sealed(key, data).ok_or("A sync batch couldn't be decrypted (wrong sync key?)")?;
+    let v2 = crate::crypto::is_envelope(data)
+        .then(|| crate::crypto::open(&crate::crypto::subkey(key, "fluidbudgeting sync v2"), data, BATCH_CONTEXT).ok())
+        .flatten();
+    let z = v2.or_else(|| crate::crypto::legacy_open(key, data)).ok_or("A sync batch couldn't be decrypted (wrong sync key?)")?;
     let json = crate::decompress(&z)?;
     serde_json::from_slice(&json).map_err(|e| e.to_string())
 }
@@ -75,6 +93,10 @@ mod tests {
         assert!(!sealed.windows(6).any(|w| w == b"Secret"));
         assert_eq!(open_batch(&key, &sealed).unwrap(), ops);
         assert!(open_batch(&crate::vault::random(), &sealed).is_err());
+        let v2 = seal_batch_as(&key, &ops, true);
+        assert!(crate::crypto::is_envelope(&v2));
+        assert_eq!(open_batch(&key, &v2).unwrap(), ops);
+        assert!(open_batch(&crate::vault::random(), &v2).is_err());
         let code = link_code("https://budget.example.com:8443/x", &key);
         assert_eq!(parse_link_code(&code).unwrap(), ("https://budget.example.com:8443/x".to_string(), key));
     }

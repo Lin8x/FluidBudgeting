@@ -22,7 +22,7 @@ registering a device and are stored hashed on the server. All bodies are JSON.
 | `GET /v1/server/update` | Server version and whether an update is available |
 | `POST /v1/server/update` | Self-update (only with `FB_SELF_UPDATE=true`) |
 
-Requests are rate limited per client. Sync batch contents are AES-256-GCM sealed with a key the
+Requests are rate limited per client. Sync batch contents are encrypted (see [crypto.md](crypto.md)) with a key the
 server never sees; the API can't be used to read your data, only to move it between your devices.
 
 ## Command line
@@ -64,4 +64,4 @@ The command reference lives in [`crates/core/src/app.rs`](../crates/core/src/app
   FluidBudgeting JSON.
 * **Export:** JSON (everything, documented by `"format": "fluidbudgeting-export", "version": 1`)
   and CSV (transactions).
-* **Backups:** `.fbbackup` files (versioned, zstd-compressed, optional AES-256-GCM with Argon2id).
+* **Backups:** `.fbbackup` files (versioned, zstd-compressed, encrypted by default with XChaCha20-Poly1305 and Argon2id; see [crypto.md](crypto.md)).

@@ -4,6 +4,18 @@ labels:
   - traefik.http.routers.fluidbudgeting.rule=Host(`budget.example.com`)
   - traefik.http.routers.fluidbudgeting.entrypoints=websecure
   - traefik.http.routers.fluidbudgeting.tls.certresolver=letsencrypt
+  # TLS 1.3 only with post-quantum key exchange, using the "modern" options below.
+  - traefik.http.routers.fluidbudgeting.tls.options=modern@file
   - traefik.http.services.fluidbudgeting.loadbalancer.server.port=8080
   # Optional SSO via forward auth (Authelia, authentik, oauth2-proxy):
   # - traefik.http.routers.fluidbudgeting.middlewares=authelia@docker
+
+# In Traefik's dynamic file configuration (e.g. dynamic.yml, loaded with the file provider).
+# X25519MLKEM768 needs Traefik 3.4 or newer (Go 1.24); older versions: drop it from the list.
+# tls:
+#   options:
+#     modern:
+#       minVersion: VersionTLS13
+#       curvePreferences:
+#         - X25519MLKEM768
+#         - X25519

@@ -346,10 +346,18 @@ struct BackupSettings: View {
                 }
                 .disabled(targets.isEmpty)
             } footer: {
-                Text("Backups are compressed and, if you set a backup passphrase, encrypted with AES-256-GCM. Missed runs catch up the next time the app is open and unlocked.")
+                Text("Backups are compressed and encrypted with your backup passphrase (XChaCha20-Poly1305, Argon2id). Missed runs catch up the next time the app is open and unlocked. Older backups still restore.")
             }
             SwiftUI.Section {
-                SecureField("Backup passphrase (recommended)", text: Binding(get: { store.settings.backup_pass.string }, set: { store.setSetting("backup_pass", $0) }))
+                Toggle("Encrypt backups", isOn: Binding(get: { !store.settings.backup_unencrypted.bool }, set: { store.setSetting("backup_unencrypted", !$0) }))
+                SecureField("Backup passphrase", text: Binding(get: { store.settings.backup_pass.string }, set: { store.setSetting("backup_pass", $0) }))
+                StrengthLabel(pass: store.settings.backup_pass.string)
+            } footer: {
+                if store.settings.backup_unencrypted.bool {
+                    Text("Backups aren't encrypted. Anyone who gets a backup file can read your budget.").foregroundStyle(.red)
+                } else if store.settings.backup_pass.string.isEmpty {
+                    Text("Set a backup passphrase so backups can run. You'll need it to restore.")
+                }
             }
             if let message { Text(message) }
         }

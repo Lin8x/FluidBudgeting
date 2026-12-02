@@ -10,6 +10,7 @@
   import { RELEASE_KEY_FINGERPRINT, APK_CERT_SHA256, OFFICIAL_WEB_ORIGINS } from "../lib/release";
   import { ago } from "../lib/format";
   import Icon from "../components/Icon.svelte";
+  import Strength from "../components/Strength.svelte";
   import Sheet from "../components/Sheet.svelte";
   import qrcode from "qrcode-generator";
 
@@ -375,6 +376,7 @@
         <p class="muted">{t("decoyHelp")}</p>
         <form class="row wrap" onsubmit={setDecoy}>
           <input type="password" autocomplete="new-password" placeholder={t("decoyPass")} bind:value={decoyPass} aria-label={t("decoyPass")} />
+          <Strength pass={decoyPass} />
           <button class="btn primary" disabled={decoyPass.length < 4 || busy === "decoy"}>{decoyOn ? t("decoyChange") : t("decoyTurnOn")}</button>
           {#if decoyOn}<button type="button" class="btn" onclick={() => run("decoy", () => call("clear_decoy"), t("decoyOff")).then(() => (decoyOn = false))}>{t("decoyTurnOff")}</button>{/if}
         </form>
@@ -399,6 +401,7 @@
         <form class="stack" onsubmit={changePass}>
           <input type="password" autocomplete="current-password" placeholder={t("currentPass")} bind:value={pw.old} aria-label={t("currentPass")} />
           <input type="password" autocomplete="new-password" placeholder={t("newPass")} bind:value={pw.new} aria-label={t("newPass")} />
+          <Strength pass={pw.new} />
           <input type="password" autocomplete="new-password" placeholder={t("lock.confirm")} bind:value={pw.new2} aria-label={t("lock.confirm")} />
           <div><button class="btn primary" disabled={!pw.old || pw.new.length < 6}>{t("changePass")}</button></div>
         </form>
@@ -482,9 +485,13 @@
       <section class="card stack">
         <h2>{t("backup.title")}</h2>
         <div class="row wrap"><button class="btn primary" onclick={backupNow}><Icon name="download" />{t("backup.now")}</button><button class="btn" onclick={pickRestore}><Icon name="import" />{t("backup.restore")}</button></div>
+        <label class="line"><span>{t("backup.encrypt")}<small>{t("backup.encryptHelp")}</small></span><input class="switch" type="checkbox" checked={!s.backup_unencrypted} onchange={(e) => set("backup_unencrypted", !(e.currentTarget as HTMLInputElement).checked)} /></label>
+        {#if s.backup_unencrypted}<p class="warn small"><Icon name="warn" /> {t("backup.plainWarn")}</p>{/if}
+        {#if !s.backup_unencrypted && !s.backup_pass}<p class="warn small"><Icon name="key" /> {t("backup.needPass")}</p>{/if}
         <form class="row wrap" onsubmit={(e) => { e.preventDefault(); set("backup_pass", backupPass).then(() => { backupPass = ""; toast(t("saved")); }); }}>
           <input type="password" autocomplete="new-password" placeholder={s.backup_pass ? t("backup.passSet") : t("backup.pass")} bind:value={backupPass} aria-label={t("backup.pass")} />
           <button class="btn" disabled={backupPass.length < 8}>{t("save")}</button>
+          <Strength pass={backupPass} />
         </form>
         <p class="faint small">{t("backup.encNote")}</p>
       </section>

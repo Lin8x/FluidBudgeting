@@ -84,7 +84,7 @@ Every feature can be turned off in **Settings → Features**.
 Your budget says a lot about you: where you live, where you shop, what you earn and who you pay. So FluidBudgeting shows **nothing** until you unlock it, not even your account names.
 
 - **Locked by default.** Unlock with your passphrase, your fingerprint, Face ID, Touch ID, Windows Hello or a passkey. After your first unlock, FluidBudgeting offers to turn on whichever one your device has.
-- **Encrypted on your device** with Argon2id and AES-256-GCM. Readable data only exists in memory while it's unlocked.
+- **Encrypted on your device** with XChaCha20-Poly1305 and a 256 MiB Argon2id key stretch, using audited RustCrypto libraries. Readable data only exists in memory while it's unlocked. Backups are encrypted by default. [How it works →](docs/crypto.md)
 - **Locks itself** after a few idle minutes and when you switch apps. The app switcher and screen recordings show a blank screen.
 - **Hide amounts with one tap** (`Ctrl/⌘ Shift H`, or **Settings → Hide amounts** on a phone) when someone is looking over your shoulder.
 - **Wrong guesses get slower and slower.** You can also choose to erase everything after 5, 10 or 20 wrong tries.

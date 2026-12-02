@@ -16,6 +16,7 @@ pub mod backup;
 pub mod benefits;
 pub mod brief;
 pub mod categorize;
+pub mod crypto;
 pub mod date;
 pub mod decoy;
 pub mod econ;
@@ -94,30 +95,6 @@ pub fn decompress(data: &[u8]) -> Result<Vec<u8>, String> {
     let mut out = Vec::new();
     dec.read_to_end(&mut out).map_err(|e| e.to_string())?;
     Ok(out)
-}
-
-/// Argon2id key derivation for backups and sync keys (passphrase-based).
-pub fn kdf(pass: &str, salt: &[u8]) -> [u8; 32] {
-    let p = vault::KdfParams::default_for_platform();
-    let params = argon2::Params::new(p.m_kib, p.t, p.p, Some(32)).expect("params");
-    let mut out = [0u8; 32];
-    argon2::Argon2::new(argon2::Algorithm::Argon2id, argon2::Version::V0x13, params).hash_password_into(pass.as_bytes(), salt, &mut out).expect("argon2");
-    out
-}
-
-pub fn seal(key: &[u8; 32], plain: &[u8]) -> Vec<u8> {
-    use aes_gcm::aead::{Aead, KeyInit};
-    let nonce: [u8; 12] = vault::random();
-    let c = aes_gcm::Aes256Gcm::new(aes_gcm::Key::<aes_gcm::Aes256Gcm>::from_slice(key)).encrypt(aes_gcm::Nonce::from_slice(&nonce), plain).expect("aes-gcm");
-    [nonce.to_vec(), c].concat()
-}
-
-pub fn open_sealed(key: &[u8; 32], sealed: &[u8]) -> Option<Vec<u8>> {
-    use aes_gcm::aead::{Aead, KeyInit};
-    if sealed.len() < 28 {
-        return None;
-    }
-    aes_gcm::Aes256Gcm::new(aes_gcm::Key::<aes_gcm::Aes256Gcm>::from_slice(key)).decrypt(aes_gcm::Nonce::from_slice(&sealed[..12]), &sealed[12..]).ok()
 }
 
 pub fn b64(b: &[u8]) -> String {

@@ -4,6 +4,7 @@
   import { t } from "../lib/i18n";
   import { ui, toast } from "../lib/state.svelte";
   import Icon from "../components/Icon.svelte";
+  import Strength from "../components/Strength.svelte";
 
   let { onunlock }: { onunlock: () => void } = $props();
 
@@ -80,6 +81,7 @@
     {#if creating}
       <label class="sr-only" for="pass2">{t("lock.confirm")}</label>
       <input id="pass2" class="big" type="password" autocomplete="new-password" placeholder={t("lock.confirm")} bind:value={pass2} />
+      <Strength {pass} />
       <p class="faint small">{t("lock.createHint")}</p>
     {/if}
     {#if error}<p class="bad" role="alert">{error}</p>{/if}
