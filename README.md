@@ -12,7 +12,7 @@ A free budgeting app with no ads, no tracking, and no company reading your bank 
 
 <br>
 
-<a href="#windows"><img src="docs/images/get-windows.svg" height="56" alt="Get it for Windows"></a> <a href="#mac"><img src="docs/images/get-mac.svg" height="56" alt="Get it for macOS"></a> <a href="#linux"><img src="docs/images/get-linux.svg" height="56" alt="Get it for Linux"></a><br><a href="#android"><img src="docs/images/get-android.svg" height="56" alt="Get it for Android"></a> <a href="#iphone-and-ipad"><img src="docs/images/get-iphone.svg" height="56" alt="Use it on iPhone or iPad"></a> <a href="#web-app"><img src="docs/images/get-web.svg" height="56" alt="Open the web app"></a> <a href="#self-hosting"><img src="docs/images/get-docker.svg" height="56" alt="Run it with Docker"></a>
+<a href="#windows"><img src="docs/images/get-windows.svg" height="56" alt="Get it for Windows"></a> <a href="#mac"><img src="docs/images/get-mac.svg" height="56" alt="Get it for macOS"></a> <a href="#linux"><img src="docs/images/get-linux.svg" height="56" alt="Get it for Linux"></a><br><a href="#android"><img src="docs/images/get-android.svg" height="56" alt="Get it for Android"></a> <a href="#iphone-and-ipad"><img src="docs/images/get-iphone.svg" height="56" alt="Use it on iPhone or iPad"></a> <a href="#web-app"><img src="docs/images/get-web.svg" height="56" alt="Install the web app"></a> <a href="#self-hosting"><img src="docs/images/get-docker.svg" height="56" alt="Run it with Docker"></a>
 
 </div>
 
@@ -150,7 +150,7 @@ Free. No account. No ads. Pick your device to see the ways to install it. File n
   <a href="#mac"><img src="docs/images/get-mac.svg" height="60" alt="Get it for Mac"></a>
   <a href="#linux"><img src="docs/images/get-linux.svg" height="60" alt="Get it for Linux"></a>
   <a href="#iphone-and-ipad"><img src="docs/images/get-iphone.svg" height="60" alt="Use it on iPhone or iPad"></a>
-  <a href="#web-app"><img src="docs/images/get-web.svg" height="60" alt="Open the web app"></a>
+  <a href="#web-app"><img src="docs/images/get-web.svg" height="60" alt="Install the web app"></a>
   <a href="#self-hosting"><img src="docs/images/get-docker.svg" height="60" alt="Run it with Docker"></a>
 </p>
 
@@ -290,14 +290,35 @@ For iOS and iPadOS 17 or newer. The iPhone app is a real native app with Face ID
 - **With AltStore or SideStore:** add the source `https://lin8x.github.io/FluidBudgeting/altstore.json`, then install FluidBudgeting. Updates show up in AltStore.
 - **With your own Apple ID, in Xcode:** on a Mac, download [`FluidBudgeting-iOS-Xcode.zip`](https://github.com/Lin8x/FluidBudgeting/releases/latest/download/FluidBudgeting-iOS-Xcode.zip), fill in two lines in `Signing.xcconfig`, plug in your iPhone, and press **Run**. [Step by step](apps/ios/BUILD-iOS.md).
 - **Other sideloading tools:** use the unsigned [`FluidBudgeting.ipa`](https://github.com/Lin8x/FluidBudgeting/releases/latest/download/FluidBudgeting.ipa).
-- **As a web app, no install:** open the [web app](https://lin8x.github.io/FluidBudgeting/) in Safari and tap **Share → Add to Home Screen**.
+- **As a web app:** [host the web app](#web-app) yourself, open it in Safari and tap **Share → Add to Home Screen**.
 - **TestFlight and the App Store:** coming soon.
 
 Apple limits what apps can do in the background, so on iPhone your banks and prices refresh whenever you open the app.
 
 ## Web app
 
-Open **[lin8x.github.io/FluidBudgeting](https://lin8x.github.io/FluidBudgeting/)** in any modern browser, and install it from the address bar if you like. It runs entirely in your browser, and your data stays there, encrypted. For bank sync in the browser, you need your own [server](#self-hosting), because browsers can't reach SimpleFIN directly.
+FluidBudgeting also runs as an installable web app (a PWA) that you host yourself. It runs entirely in the browser, works offline once installed, and keeps your data encrypted in that browser.
+
+**1. Host it** (pick one). Browsers only install web apps from an `https://` address, or from `localhost`:
+
+- **With your FluidBudgeting server (recommended).** The [Docker server](#self-hosting) serves the web app at its own address. Put it behind HTTPS (ready-made [Caddy](deploy/proxy/Caddyfile), [nginx](deploy/proxy/nginx.conf) and [Traefik](deploy/proxy/traefik.yml) setups) and you get bank sync in the browser and syncing with your other devices too.
+- **Just the web app, on any web host.** Download [`FluidBudgeting-web.zip`](https://github.com/Lin8x/FluidBudgeting/releases/latest/download/FluidBudgeting-web.zip), unzip it, and put the files on any static HTTPS host: a NAS or home server, Caddy, nginx, or a static hosting service. It works from any folder, so `https://example.com/budget/` is fine.
+- **On one computer, to try it.** Unzip `FluidBudgeting-web.zip`, open a terminal in that folder, run `python3 -m http.server 8080 --bind 127.0.0.1`, and go to <http://localhost:8080>.
+
+**2. Install it.** Open your address, then:
+
+| Browser | How |
+|---|---|
+| Chrome or Edge on Windows, Mac, Linux or ChromeOS | Click the install icon at the right of the address bar (or **⋮ → Cast, save and share → Install page as app** in Chrome, **⋯ → Apps → Install this site as an app** in Edge) |
+| Chrome on Android | **⋮ → Add to Home screen → Install** |
+| Safari on iPhone or iPad | **Share → Add to Home Screen** |
+| Safari on Mac (macOS 14 or newer) | **File → Add to Dock** |
+| Firefox | Firefox on Android: **⋮ → Add to Home screen**. Desktop Firefox can't install web apps, so use it in a tab or install from Chrome or Edge |
+
+**3. Keep it updated.** When a new version comes out, replace the files with the new `FluidBudgeting-web.zip` (or update the Docker image). The installed app switches to the new version the next time it opens.
+
+> [!NOTE]
+> The web app stores your encrypted budget in that browser, for that address. Clearing the site's data in the browser deletes it, so set up [backups](#it-keeps-itself-up-to-date) or sync first. Bank sync in the browser needs your own server, because browsers can't reach SimpleFIN directly.
 
 ## Updating and uninstalling
 
