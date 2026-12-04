@@ -26,7 +26,7 @@ try {
   const DECOY = "1234-decoy";
   await page.fill("#pass", REAL);
   await page.fill("#pass2", REAL);
-  await page.check(".sample input[type=checkbox]");
+  await page.getByRole("radio", { name: /Sample data/ }).check();
   await page.click("button.primary.big");
   await page.waitForSelector("[data-nw]", { timeout: 60_000 });
   // A new vault opens the intro; check it renders, then skip it.
@@ -67,6 +67,15 @@ try {
   await page.waitForSelector("[data-nw]", { timeout: 60_000 });
   const again = (await page.textContent("[data-nw]")).trim();
   if (again !== realNet) fail(`real data changed after reload: ${again} vs ${realNet}`);
+
+  // One press leaves sample data and opens the full setup, with a working Back button.
+  await page.getByRole("button", { name: /Start my own budget|Start mine/ }).click();
+  await page.waitForSelector('[aria-labelledby="ob-title"]', { timeout: 10_000 });
+  await page.getByRole("button", { name: "Let's set it up" }).click();
+  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByRole("button", { name: "Let's set it up" }).waitFor({ timeout: 5_000 });
+  await page.getByRole("button", { name: "Skip intro" }).click();
+  if (await page.locator(".banner.sample").count()) fail("sample banner still shown after starting fresh");
   if (!process.exitCode) console.log("e2e passed");
 } catch (e) {
   fail(e.stack ?? String(e));

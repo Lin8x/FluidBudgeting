@@ -102,10 +102,130 @@ async fn http_request(req: HttpReq) -> Result<HttpRes, String> {
     Ok(HttpRes { status: res.status().as_u16(), body: res.text().await.map_err(|e| e.to_string())? })
 }
 
+/// Open an https link in the user's browser.
+///
+/// On Linux, `xdg-open` often fails from inside an AppImage (its bundled libraries leak into
+/// the child through LD_LIBRARY_PATH and friends) or on desktops without a configured default
+/// browser. So we try `xdg-open` with a clean environment, then the other common launchers and
+/// browsers. The web side copies the link to the clipboard if every one of them fails.
+// async: runs off the main thread, since trying launchers can take a few seconds.
+#[tauri::command(async)]
+fn open_link(app: AppHandle, url: String) -> Result<(), String> {
+    if !url.starts_with("https://") || url.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Err("Only https:// links can be opened".into());
+    }
+    #[cfg(all(target_os = "linux", not(target_os = "android")))]
+    {
+        let _ = &app;
+        linux_open::open(&url)
+    }
+    #[cfg(not(all(target_os = "linux", not(target_os = "android"))))]
+    {
+        use tauri_plugin_opener::OpenerExt;
+        app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
+    }
+}
+
+#[cfg(all(target_os = "linux", not(target_os = "android")))]
+mod linux_open {
+    use std::process::{Command, Stdio};
+    use std::time::{Duration, Instant};
+
+    /// Variables an AppImage (or a Flatpak/Snap wrapper) sets that break system programs.
+    const STRIP: &[&str] = &[
+        "LD_LIBRARY_PATH",
+        "LD_PRELOAD",
+        "GDK_PIXBUF_MODULE_FILE",
+        "GDK_PIXBUF_MODULEDIR",
+        "GIO_MODULE_DIR",
+        "GIO_EXTRA_MODULES",
+        "GTK_PATH",
+        "GTK_EXE_PREFIX",
+        "GTK_DATA_PREFIX",
+        "GTK_IM_MODULE_FILE",
+        "GSETTINGS_SCHEMA_DIR",
+        "PYTHONHOME",
+        "PYTHONPATH",
+        "PERLLIB",
+        "QT_PLUGIN_PATH",
+        "GST_PLUGIN_SYSTEM_PATH",
+        "GST_PLUGIN_SYSTEM_PATH_1_0",
+        "GST_PLUGIN_SCANNER",
+        "WEBKIT_EXEC_PATH",
+    ];
+
+    fn clean(cmd: &mut Command) {
+        for k in STRIP {
+            cmd.env_remove(k);
+        }
+        // Keep the user's own data dirs but drop the ones inside the AppImage mount.
+        if let Ok(appdir) = std::env::var("APPDIR") {
+            for k in ["XDG_DATA_DIRS", "PATH"] {
+                if let Ok(v) = std::env::var(k) {
+                    let kept: Vec<&str> = v.split(':').filter(|p| !p.is_empty() && !p.starts_with(&appdir)).collect();
+                    let fallback = if k == "PATH" { "/usr/local/bin:/usr/bin:/bin" } else { "/usr/local/share:/usr/share" };
+                    cmd.env(k, if kept.is_empty() { fallback.to_string() } else { kept.join(":") });
+                }
+            }
+        }
+    }
+
+    /// Launch and judge: exit 0 means it worked; a launcher still running after a moment
+    /// (a browser started directly) also counts; any other exit means try the next one.
+    fn attempt(program: &str, args: &[&str], url: &str) -> Result<(), String> {
+        let mut cmd = Command::new(program);
+        cmd.args(args).arg(url).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        clean(&mut cmd);
+        let mut child = cmd.spawn().map_err(|e| format!("{program}: {e}"))?;
+        let start = Instant::now();
+        loop {
+            match child.try_wait() {
+                Ok(Some(st)) if st.success() => return Ok(()),
+                Ok(Some(st)) => return Err(format!("{program}: {st}")),
+                Ok(None) if start.elapsed() > Duration::from_secs(4) => {
+                    // Reap it in the background so it doesn't linger as a zombie.
+                    std::thread::spawn(move || child.wait());
+                    return Ok(());
+                }
+                Ok(None) => std::thread::sleep(Duration::from_millis(50)),
+                Err(e) => return Err(format!("{program}: {e}")),
+            }
+        }
+    }
+
+    pub fn open(url: &str) -> Result<(), String> {
+        let mut tries: Vec<(String, Vec<&str>)> = vec![
+            ("xdg-open".into(), vec![]),
+            ("gio".into(), vec!["open"]),
+            ("kde-open".into(), vec![]),
+            ("kde-open5".into(), vec![]),
+            ("exo-open".into(), vec!["--launch", "WebBrowser"]),
+            ("gnome-open".into(), vec![]),
+        ];
+        // $BROWSER may be a colon-separated list of commands.
+        if let Ok(b) = std::env::var("BROWSER") {
+            for p in b.split(':').filter(|p| !p.is_empty() && !p.contains("%s")) {
+                tries.push((p.to_string(), vec![]));
+            }
+        }
+        for p in ["x-www-browser", "sensible-browser", "firefox", "google-chrome", "chromium", "chromium-browser", "brave-browser", "microsoft-edge"] {
+            tries.push((p.into(), vec![]));
+        }
+        let mut errors = Vec::new();
+        for (p, args) in &tries {
+            match attempt(p, args, url) {
+                Ok(()) => return Ok(()),
+                Err(e) => errors.push(e),
+            }
+        }
+        Err(format!("No browser could be opened ({})", errors.join("; ")))
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let mut b = tauri::Builder::default()
-        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_process::init())
         .plugin(fbnative::init());
@@ -125,6 +245,7 @@ pub fn run() {
         load_file,
         save_file,
         http_request,
+        open_link,
         update::install_info,
         update::update_check,
         update::update_download,

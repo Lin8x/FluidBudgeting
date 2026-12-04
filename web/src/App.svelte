@@ -3,8 +3,9 @@
   import * as core from "./lib/core";
   import { ui, refresh, setHide, toast, SECTIONS, sectionOf, featureOn, type View, type Section } from "./lib/state.svelte";
   import { t } from "./lib/i18n";
-  import { isMac, onPrivacyChange, isTauri, biometricAvailable } from "./lib/platform";
+  import { isMac, onPrivacyChange, isTauri, biometricAvailable, captureExternalLinks } from "./lib/platform";
   import { runAuto, startAuto, stopAuto } from "./lib/automation";
+  import { startFresh } from "./lib/sample";
   import { install, maybeAutoCheck, registerServiceWorker } from "./lib/updates";
   import Icon from "./components/Icon.svelte";
   import Lock from "./views/Lock.svelte";
@@ -120,8 +121,10 @@
     const online = () => (ui.online = navigator.onLine);
     addEventListener("offline", online);
     addEventListener("online", online);
+    const offLinks = captureExternalLinks();
     return () => {
       off();
+      offLinks();
       removeEventListener("offline", online);
       removeEventListener("online", online);
     };
@@ -164,7 +167,7 @@
       {#if ui.settings.sample_data}
         <div class="banner sample row" role="status">
           <Icon name="info" /> <span class="grow"><b>{t("sample.title")}</b> <span class="long">{t("sample.body")}</span></span>
-          <button class="btn" onclick={() => { ui.settingsSection = "security"; go("settings"); }}><span class="long">{t("sample.clear")}</span><span class="short">{t("sample.clearShort")}</span></button>
+          <button class="btn" onclick={startFresh}><span class="long">{t("sample.clear")}</span><span class="short">{t("sample.clearShort")}</span></button>
         </div>
       {/if}
       {#if section && section.views.length > 1}

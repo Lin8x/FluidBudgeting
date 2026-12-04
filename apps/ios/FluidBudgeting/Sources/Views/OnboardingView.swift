@@ -31,12 +31,30 @@ struct OnboardingView: View {
                 default: automatic
                 }
             }
+            .id(page)
+            .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
             .navigationTitle(["Welcome", "About you", "Connect your banks", "Split your pay", "Make it automatic"][min(page, 4)])
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Skip intro") { finish() } }
+                ToolbarItem(placement: .topBarLeading) {
+                    if page > 0 { Button { page -= 1 } label: { Label("Back", systemImage: "chevron.backward") }.labelStyle(.titleAndIcon) }
+                }
                 ToolbarItem(placement: .principal) { Text("Step \(page + 1) of 5").font(.caption).foregroundStyle(.secondary) }
+                ToolbarItem(placement: .topBarTrailing) { Button("Skip intro") { finish() } }
             }
         }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: page)
+        .onAppear(perform: prefill)
+    }
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Start from what's already saved, so About you never has to be typed twice.
+    private func prefill() {
+        let p = store.settings["profile"]
+        if state.isEmpty { state = p["state"].string }
+        if city.isEmpty, !p["metro"].string.isEmpty { city = "m:" + p["metro"].string }
+        if age.isEmpty, p["age"].int > 0 { age = String(p["age"].int) }
+        if income.isEmpty, p["income"].int > 0 { income = String(p["income"].int / 100) }
     }
 
     @ViewBuilder private var welcome: some View {

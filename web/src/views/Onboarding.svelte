@@ -7,15 +7,29 @@
   import { ui, refresh, toast } from "../lib/state.svelte";
   import { connectSimplefin, refreshPrices } from "../lib/automation";
   import { biometricAvailable, biometricEnroll, biometricName, kind } from "../lib/platform";
+  import { trySample } from "../lib/sample";
+  import { fly } from "svelte/transition";
+  import { cubicOut } from "svelte/easing";
   import Icon from "../components/Icon.svelte";
 
-  const short = ui.settings.sample_data || ui.onboardingReplay;
+  const short = $derived(!!ui.settings.sample_data || ui.onboardingReplay);
   let bioOk = $state(false);
   biometricAvailable().then((ok) => (bioOk = ok && !localStorage.getItem("fb.bio")));
   const steps = $derived(short ? ["welcome", "tour"] : ["welcome", ...(bioOk ? ["unlock"] : []), "about", "connect", "split", "tour"]);
   let i = $state(0);
   const step = $derived(steps[Math.min(i, steps.length - 1)]);
-  const next = () => (i = Math.min(i + 1, steps.length - 1));
+  // Slide forward or back; no motion when the system asks for less.
+  let dir = $state(1);
+  const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const slide = { x: () => (reduce ? 0 : dir * 48), duration: reduce ? 0 : 260 };
+  let body: HTMLElement | undefined = $state();
+  function go(to: number) {
+    dir = to >= i ? 1 : -1;
+    i = Math.max(0, Math.min(to, steps.length - 1));
+    body?.scrollTo({ top: 0 });
+  }
+  const next = () => go(i + 1);
+  const back = () => go(i - 1);
 
   // ---- unlock ----
   let busy = $state(false);
@@ -37,7 +51,16 @@
   // ---- about you ----
   let places = $state<{ states: any[]; cities: any[] }>({ states: [], cities: [] });
   call("places").then((p) => (places = p));
-  let about = $state({ age: "", state: "", metro: "", household: 1, children: 0, income: "" });
+  // Start from what's already saved, so About you never has to be typed twice.
+  const saved = ui.settings.profile ?? {};
+  let about = $state({
+    age: saved.age ? String(saved.age) : "",
+    state: saved.state ?? "",
+    metro: saved.metro ?? "",
+    household: saved.household || 1,
+    children: saved.children || 0,
+    income: saved.income ? String(saved.income / 100) : "",
+  });
   const cities = $derived(places.cities.filter((c) => c.state === about.state));
   $effect(() => {
     if (about.state && !cities.some((c) => c.id === "m:" + about.metro)) about.metro = (cities.find((c) => c.main) ?? cities[0])?.id.slice(2) ?? "";
@@ -110,14 +133,19 @@
   }
 </script>
 
-<div class="scrim" role="dialog" aria-modal="true" aria-labelledby="ob-title">
-  <div class="card ob">
-    <div class="top">
-      <div class="dots" aria-label={t("ob.stepOf", { n: i + 1, total: steps.length })}>
-        {#each steps as s, k (s)}<i class:on={k <= i}></i>{/each}
-      </div>
-      <button class="btn plain skip" onclick={() => finish()}>{t("ob.skipAll")}</button>
+<div class="screen" role="dialog" aria-modal="true" aria-labelledby="ob-title">
+  <header class="top">
+    <div class="side">
+      {#if i > 0}<button class="btn plain nav" onclick={back}><Icon name="back" />{t("back")}</button>{/if}
     </div>
+    <div class="dots" role="progressbar" aria-valuemin="1" aria-valuemax={steps.length} aria-valuenow={i + 1} aria-label={t("ob.stepOf", { n: i + 1, total: steps.length })}>
+      {#each steps as s, k (s)}<i class:on={k <= i}></i>{/each}
+    </div>
+    <div class="side end"><button class="btn plain nav" onclick={() => finish()}>{t("ob.skipAll")}</button></div>
+  </header>
+  <div class="body" bind:this={body}>
+  {#key step}
+  <div class="ob" in:fly={{ x: slide.x(), duration: slide.duration, easing: cubicOut, opacity: 0 }}>
 
     {#if step === "welcome"}
       <span class="badge"><Icon name="sparkle" size={28} /></span>
@@ -128,7 +156,8 @@
         <li><Icon name="sync" /><span><b>{t("ob.p2")}</b> {t("ob.p2t")}</span></li>
         <li><Icon name="target" /><span><b>{t("ob.p3")}</b> {t("ob.p3t")}</span></li>
       </ul>
-      <button class="btn primary big" onclick={next}>{t("ob.letsGo")}</button>
+      <button class="btn primary big" onclick={next}>{t(short ? "ob.next" : "ob.letsGo")}</button>
+      {#if !short && ui.settings.can_try_sample}<button class="btn plain" onclick={trySample}>{t("ob.trySample")}</button>{/if}
     {:else if step === "unlock"}
       <span class="badge"><Icon name="fingerprint" size={28} /></span>
       <h1 id="ob-title">{t("bio.title", { name: biometricName() })}</h1>
@@ -190,16 +219,28 @@
       {#if !short}<button class="btn plain" onclick={() => finish(true)}>{t("ob.openAutomate")}</button>{/if}
     {/if}
   </div>
+  {/key}
+  </div>
 </div>
 
 <style>
-  .scrim { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(0,0,0,.35); backdrop-filter: blur(6px); padding: 16px; }
-  .ob { width: min(500px, 100%); display: grid; gap: 12px; padding: 22px 26px 24px; max-height: 100%; overflow: auto; grid-template-columns: minmax(0, 1fr); }
-  .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .dots { display: flex; gap: 5px; }
-  .dots i { width: 22px; height: 4px; border-radius: 2px; background: var(--track); }
+  /* Full screen on every device: a top bar (Back, progress, Skip) and a centered column that scrolls. */
+  .screen {
+    position: fixed; inset: 0; z-index: 60; display: grid; grid-template-rows: auto minmax(0, 1fr);
+    background: radial-gradient(1200px 600px at 20% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent),
+      radial-gradient(900px 500px at 100% 100%, color-mix(in srgb, var(--series-3) 12%, transparent), transparent), var(--bg);
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding: 10px 14px; }
+  .side { display: flex; min-width: 0; }
+  .side.end { justify-content: flex-end; }
+  .nav { font-size: 14px; padding: 0 8px; height: 34px; gap: 4px; }
+  .dots { display: flex; gap: 6px; }
+  .dots i { width: 24px; height: 4px; border-radius: 2px; background: var(--track); transition: background-color 0.3s; }
   .dots i.on { background: var(--accent); }
-  .skip { font-size: 13px; padding: 0 4px; height: 28px; }
+  .body { overflow-y: auto; overflow-x: hidden; display: grid; padding: 8px 20px 32px; }
+  .ob { width: min(520px, 100%); margin: auto; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); padding: 12px 0 24px; }
+  @media (prefers-reduced-motion: reduce) { .dots i { transition: none; } }
   .badge { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: var(--accent-soft); color: var(--accent); }
   h1 { margin: 0; font-size: 22px; }
   p { margin: 0; }
@@ -222,7 +263,9 @@
   .line span { display: grid; }
   .line small { color: var(--text-2); font-size: 11.5px; }
   @media (max-width: 420px) {
-    .ob { padding: 18px; }
+    .body { padding: 4px 16px 24px; }
+    .nav { padding: 0 4px; }
+    .dots i { width: 16px; }
     .two, .three { grid-template-columns: 1fr 1fr; }
   }
 </style>
