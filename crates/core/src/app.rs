@@ -635,6 +635,33 @@ impl App {
                     Err(e) => err(e),
                 }
             }
+            "start_fresh" => {
+                // Leave sample data: an empty budget, keeping About you, features and preferences.
+                if !is_sample(l) {
+                    return err("This only clears sample data");
+                }
+                let mut fresh = Ledger::with_defaults(self.node, now);
+                carry_settings(l, &mut fresh, now);
+                *l = fresh;
+                json!({"ok": true})
+            }
+            "try_sample" => {
+                // Look around with sample data before adding anything real. Refused once the
+                // budget holds data of its own, so nothing real is ever replaced.
+                if decoy || is_sample(l) {
+                    return json!({"ok": true});
+                }
+                if !can_try_sample(l) {
+                    return err("Sample data is only available before you add your own accounts");
+                }
+                let seed = u64::from_le_bytes(crate::vault::random());
+                let mut sample = crate::decoy::generate(self.node, now, seed, crate::decoy::Profile::Modest);
+                carry_settings(l, &mut sample, now);
+                sample.set_setting(now, "sample_data", json!(true));
+                sample.store.outbox.clear();
+                *l = sample;
+                json!({"ok": true})
+            }
             "change_passphrase" => {
                 let (Some(vault), Some(u)) = (self.vault.as_mut(), self.unlocked.as_ref()) else { return err("Locked") };
                 match vault.unlock(s(v, "old")) {
@@ -719,6 +746,28 @@ fn sync_key(l: &Ledger) -> Option<[u8; 32]> {
     crate::unb64(l.setting("sync_key")?.as_str()?).ok()?.try_into().ok()
 }
 
+fn is_sample(l: &Ledger) -> bool {
+    l.setting("sample_data").and_then(|v| v.as_bool()).unwrap_or(false)
+}
+
+/// True while the budget has nothing of the user's own in it.
+fn can_try_sample(l: &Ledger) -> bool {
+    !is_sample(l) && l.store.live(ACCOUNT).next().is_none() && l.store.live(TXN).next().is_none() && l.store.live(HOLDING).next().is_none()
+}
+
+/// Settings that move with you between sample data and your own: About you, features and
+/// preferences. Internal markers (`_…`) and the sample flag stay behind.
+fn carry_settings(from: &Ledger, to: &mut Ledger, now: u64) {
+    for (id, e) in from.store.live(SETTING) {
+        if id.starts_with('_') || id == "sample_data" {
+            continue;
+        }
+        if let Some(f) = e.fields.get("value") {
+            to.set_setting(now, id, f.value.clone());
+        }
+    }
+}
+
 fn settings(l: &Ledger) -> Value {
     let mut m = Map::new();
     for (id, e) in l.store.live(SETTING) {
@@ -732,6 +781,7 @@ fn settings(l: &Ledger) -> Value {
     m.insert("simplefin_connected".into(), json!(l.setting("simplefin_access").is_some_and(|v| !v.is_null())));
     m.insert("snaptrade_connected".into(), json!(l.setting("snaptrade_consumer_key").is_some_and(|v| !v.is_null())));
     m.insert("currency".into(), json!(l.base_currency()));
+    m.insert("can_try_sample".into(), json!(can_try_sample(l)));
     // Spell out the features that are off by default, so hosts can treat a missing key as "on".
     let f = m.entry("features").or_insert_with(|| json!({}));
     if let Some(f) = f.as_object_mut() {
@@ -871,6 +921,46 @@ mod tests {
         // The strength meter works on the lock screen.
         a.lock();
         assert_eq!(call(&mut a, json!({"cmd": "pass_strength", "pass": "password"}))["score"], 0);
+    }
+
+    #[test]
+    fn sample_data_switches_keep_about_you() {
+        let now = 1_796_000_000_000;
+        let mut a = app();
+        a.create("correct horse battery", now, false).unwrap();
+        let profile = json!({"age": 31, "state": "WA", "job_title": "Nurse", "income": 7_200_000});
+        call(&mut a, json!({"cmd": "set_setting", "key": "profile", "value": profile}));
+        assert_eq!(call(&mut a, json!({"cmd": "settings"}))["can_try_sample"], true);
+        // Clearing is only for sample data, never your own.
+        assert!(call(&mut a, json!({"cmd": "start_fresh"}))["error"].is_string());
+
+        assert_eq!(call(&mut a, json!({"cmd": "try_sample"}))["ok"], true);
+        let st = call(&mut a, json!({"cmd": "settings"}));
+        assert_eq!(st["sample_data"], true);
+        assert_eq!(st["profile"], profile, "About you survives switching to sample data");
+        assert!(!a.ledger().unwrap().list::<Value>(ACCOUNT).is_empty());
+
+        assert_eq!(call(&mut a, json!({"cmd": "start_fresh"}))["ok"], true);
+        let st = call(&mut a, json!({"cmd": "settings"}));
+        assert!(st["sample_data"].is_null());
+        assert_eq!(st["profile"], profile, "…and back");
+        let l = a.ledger().unwrap();
+        assert!(l.list::<Value>(ACCOUNT).is_empty() && l.list::<Value>(TXN).is_empty());
+        assert!(!l.list::<Value>(CATEGORY).is_empty(), "default categories are back");
+
+        // Once there's real data, sample data can't replace it.
+        call(&mut a, json!({"cmd": "put", "kind": ACCOUNT, "value": {"name": "Checking", "kind": "checking"}}));
+        assert_eq!(call(&mut a, json!({"cmd": "settings"}))["can_try_sample"], false);
+        assert!(call(&mut a, json!({"cmd": "try_sample"}))["error"].is_string());
+
+        // A vault created with sample data clears in one step too, and survives a save.
+        let mut b = app();
+        b.create("correct horse battery", now, true).unwrap();
+        assert_eq!(call(&mut b, json!({"cmd": "start_fresh"}))["ok"], true);
+        let bytes = b.take_vault_bytes().unwrap();
+        let mut b2 = App::new(Some(&bytes), None, 1).unwrap().with_params(KdfParams::insecure_test());
+        b2.unlock("correct horse battery", now).unwrap();
+        assert!(b2.ledger().unwrap().list::<Value>(TXN).is_empty());
     }
 
     #[test]

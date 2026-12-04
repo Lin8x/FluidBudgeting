@@ -115,10 +115,55 @@ export async function http(req: HttpReq, relay?: string, relayToken = ""): Promi
 export async function openExternal(url: string): Promise<void> {
   if (!/^https:\/\//.test(url)) throw new Error("Only https:// links can be opened");
   if (isTauri) {
-    const { openUrl } = await import("@tauri-apps/plugin-opener");
-    return openUrl(url);
+    try {
+      // The shell tries several launchers on Linux (see open_link in src-tauri).
+      await invoke("open_link", { url });
+    } catch {
+      // No browser would open: hand the link over instead of a cryptic launcher error.
+      const copied = await copyText(url);
+      const [{ toast }, { t }] = await Promise.all([import("./state.svelte"), import("./i18n")]);
+      toast(t(copied ? "link.copied" : "link.failed", { url }), copied ? "info" : "error");
+    }
+    return;
   }
   window.open(url, "_blank", "noopener,noreferrer");
+}
+
+/** Copy text to the clipboard; true when it worked. */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Older webviews: the selection-based copy still works inside a click.
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.cssText = "position:fixed;opacity:0;pointer-events:none";
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch {}
+    ta.remove();
+    return ok;
+  }
+}
+
+/** In the desktop and Android apps, send clicks on outside https links (including ones in
+ *  translated text) through openExternal, so they open in the browser with the same fallbacks. */
+export function captureExternalLinks(): () => void {
+  if (!isTauri) return () => {};
+  const onClick = (e: MouseEvent) => {
+    if (e.defaultPrevented || e.button !== 0) return;
+    const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+    if (!a || !/^https:\/\//.test(a.href) || a.origin === location.origin) return;
+    e.preventDefault();
+    openExternal(a.href);
+  };
+  document.addEventListener("click", onClick);
+  return () => document.removeEventListener("click", onClick);
 }
 
 // ---------- notifications ----------

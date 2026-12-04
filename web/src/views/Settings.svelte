@@ -9,6 +9,7 @@
   import { PRESETS, testConnection, nextDue, type Target } from "../lib/backup";
   import { RELEASE_KEY_FINGERPRINT, APK_CERT_SHA256, OFFICIAL_WEB_ORIGINS } from "../lib/release";
   import { ago } from "../lib/format";
+  import { startFresh, trySample } from "../lib/sample";
   import Icon from "../components/Icon.svelte";
   import Strength from "../components/Strength.svelte";
   import Sheet from "../components/Sheet.svelte";
@@ -309,6 +310,11 @@
         <div class="line"><span>{t("currency")}</span><select value={s.currency} onchange={(e) => set("currency", (e.currentTarget as HTMLSelectElement).value)}>{#each ["USD", "EUR", "GBP", "CAD", "AUD", "JPY", "CHF", "INR", "MXN", "BRL", "SEK", "NOK", "DKK", "PLN", "NZD", "SGD", "HKD", "ZAR"] as c}<option>{c}</option>{/each}</select></div>
         <label class="line"><span>{t("hideAmounts")}<small>{t("hideAmountsHelp")}</small></span><input class="switch" type="checkbox" checked={ui.hideAmounts} onchange={(e) => setHide((e.currentTarget as HTMLInputElement).checked)} /></label>
         <div class="line"><span>{t("ob.replay")}<small>{t("ob.replayHelp")}</small></span><button class="btn" onclick={() => { ui.onboardingReplay = true; ui.onboarding = true; }}>{t("ob.replayBtn")}</button></div>
+        {#if s.sample_data}
+          <div class="line"><span>{t("sample.title")}<small>{t("sample.body")}</small></span><button class="btn" onclick={startFresh}>{t("sample.clear")}</button></div>
+        {:else if s.can_try_sample}
+          <div class="line"><span>{t("sample.try")}<small>{t("sample.tryHelp")}</small></span><button class="btn" onclick={trySample}>{t("sample.tryBtn")}</button></div>
+        {/if}
         <label class="line"><span>{t("budgetAlerts")}</span><input class="switch" type="checkbox" checked={s.budget_alerts !== false} onchange={(e) => set("budget_alerts", (e.currentTarget as HTMLInputElement).checked)} /></label>
         <div class="line"><span>{t("language")}</span><span class="muted">English</span></div>
         <p class="faint small">{t("shortcuts")}</p>

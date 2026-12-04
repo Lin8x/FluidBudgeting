@@ -198,7 +198,7 @@ final class Store: ObservableObject {
         var body = args
         body["cmd"] = cmd
         let out = J(string: core.call(cmd: jsonString(body), now: Fmt.nowMs()))
-        if Self.writes.contains(cmd) || ["set_setting", "set_decoy", "clear_decoy", "change_passphrase", "set_wipe_after", "sync_setup",
+        if Self.writes.contains(cmd) || ["set_setting", "start_fresh", "try_sample", "set_decoy", "clear_decoy", "change_passphrase", "set_wipe_after", "sync_setup",
                                          "sync_ack", "sync_pull_apply", "simplefin_connect", "simplefin_disconnect", "snaptrade_connect", "snaptrade_disconnect"].contains(cmd) {
             persist()
         }
@@ -212,6 +212,16 @@ final class Store: ObservableObject {
             Fmt.currency = settings["currency"].string.isEmpty ? "USD" : settings["currency"].string
         }
         return out
+    }
+
+    /// Leave sample data for an empty budget of your own (About you and preferences stay),
+    /// then walk through setup.
+    func startFresh() {
+        let r = call("start_fresh")
+        guard r["error"].string.isEmpty else { return }
+        settings = call("settings")
+        revision += 1
+        onboarding = true
     }
 
     func setSetting(_ key: String, _ value: Any) {

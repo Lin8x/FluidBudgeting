@@ -37,6 +37,8 @@
     try {
       if (creating) {
         await core.create(pass, sample);
+        // Load settings before the intro opens, so it knows whether this is sample data.
+        ui.settings = await core.call("settings");
         ui.hasVault = true;
         ui.onboarding = true;
       } else {
@@ -83,6 +85,10 @@
       <input id="pass2" class="big" type="password" autocomplete="new-password" placeholder={t("lock.confirm")} bind:value={pass2} />
       <Strength {pass} />
       <p class="faint small">{t("lock.createHint")}</p>
+      <div class="mode" role="radiogroup" aria-label={t("lock.startWith")}>
+        <label class:on={!sample}><input type="radio" name="mode" checked={!sample} onchange={() => (sample = false)} /><span><b>{t("lock.modeOwn")}</b><small>{t("lock.modeOwnHelp")}</small></span></label>
+        <label class:on={sample}><input type="radio" name="mode" checked={sample} onchange={() => (sample = true)} /><span><b>{t("lock.modeSample")}</b><small>{t("lock.modeSampleHelp")}</small></span></label>
+      </div>
     {/if}
     {#if error}<p class="bad" role="alert">{error}</p>{/if}
     {#if wait > 0}<p class="warn" role="status">{t("lock.wait", { s: Math.ceil(wait / 1000) })}</p>{/if}
@@ -91,9 +97,6 @@
     </button>
     {#if !creating && bio}
       <button type="button" class="btn big" onclick={tryBio}><Icon name="fingerprint" />{t("lock.bioWith", { name: biometricName() })}</button>
-    {/if}
-    {#if creating}
-      <label class="row sample"><input type="checkbox" bind:checked={sample} /> {t("lock.demo")}</label>
     {/if}
     <p class="faint small foot"><Icon name="shield" size={13} /> {t("lock.privacy")}</p>
   </form>
@@ -107,6 +110,11 @@
   h1 { font-size: 24px; }
   p { margin: 0; }
   .small { font-size: 12px; }
-  .sample { justify-content: center; color: var(--text-2); }
+  .mode { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; text-align: left; }
+  .mode label { display: grid; grid-template-columns: 16px 1fr; gap: 8px; align-items: start; padding: 10px; border-radius: 10px; border: 0.5px solid var(--line); cursor: pointer; }
+  .mode label.on { border-color: var(--accent); box-shadow: 0 0 0 1.5px var(--accent) inset; background: var(--accent-soft); }
+  .mode input { margin-top: 3px; }
+  .mode span { display: grid; gap: 2px; }
+  .mode small { color: var(--text-2); font-size: 11.5px; line-height: 1.35; }
   .foot { display: flex; gap: 6px; justify-content: center; align-items: center; margin-top: 8px; }
 </style>
