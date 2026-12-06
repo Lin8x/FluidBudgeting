@@ -351,6 +351,7 @@ Spending, budgets, investments and every calculation live in one Rust core (`cra
 ./scripts/test.sh           # all the tests (--e2e drives a real browser)
 ./scripts/release.sh        # waits for green CI, tags, and watches until the release is live
 ./scripts/release-status.sh # where the latest release is: each build job, and the link once it's live
+./scripts/mockup-status.sh  # which UI mockups in mockups/ are approved, drafts, current or stale
 ```
 
 There's also a command line tool, `fluidbudgeting-cli`, for scripts and exports. See [docs/api.md](docs/api.md).

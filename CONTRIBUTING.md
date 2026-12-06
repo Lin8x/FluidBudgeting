@@ -37,6 +37,8 @@ Use [Conventional Commits](https://www.conventionalcommits.org): `feat(web): ...
 * **Text** goes in `web/src/locales/en.json`; plain, friendly English.
 * **Accessibility:** keyboard reachable, labelled controls, WCAG AA contrast in light and dark.
 * **Dependencies:** prefer none; justify new ones in the PR.
+* **Mockups first.** New or reworked screens start as a clickable HTML mockup in `mockups/` that
+  the maintainer approves before the real screens are built. See [mockups/README.md](mockups/README.md).
 
 ## Releases (maintainers)
 
