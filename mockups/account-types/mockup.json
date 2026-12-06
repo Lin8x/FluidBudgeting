@@ -1,0 +1,25 @@
+{
+  "title": "Account types, net worth by type and advice from the account mix",
+  "artifact": "https://claude.ai/artifact/LycFzohNbhiZBcVoPXDWGr",
+  "status": "draft",
+  "approved_on": null,
+  "app_version": "0.7.1",
+  "commit": "87b659173b425134f1894d0aa8830ced0ad975b7",
+  "screens": [
+    "Wealth > Accounts: accounts grouped by type, type chips, emergency fund tag",
+    "Add / edit account sheet with the full type picker, purpose for cash, contributions for retirement and HSA, APR for debts",
+    "Review sheet for synced accounts whose type was guessed",
+    "Wealth > Net worth: split by type, tax treatment or access, after-tax estimate, 2026 contribution limits",
+    "Wealth > Advice: recommendations from the account mix",
+    "Home: net worth by type, Ask about your accounts, top moves",
+    "Empty state with no accounts"
+  ],
+  "sources": [
+    "web/src/views/Accounts.svelte",
+    "web/src/views/Overview.svelte",
+    "apps/ios/FluidBudgeting/Sources/Views/AccountsView.swift"
+  ],
+  "notes": [
+    "Draft 1, 2026-12-06: about 45 account types in 7 sections; emergency fund modelled as a purpose on a cash account rather than a type; advice in a Wealth tab plus top moves on Home."
+  ]
+}

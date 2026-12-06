@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Account types mockup</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="bar" aria-label="Mockup controls">
+  <span class="brand">
+    <svg width="22" height="22" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#1769e0"/><rect x="11" y="16" width="5" height="12" rx="2" fill="#fff"/><rect x="18" y="12" width="5" height="16" rx="2" fill="#fff"/><rect x="25" y="8" width="5" height="20" rx="2" fill="#fff"/><path d="M4 30c6-4 12 2 18-1s10-4 14-2v13H4z" fill="#2ed3a0"/></svg>
+    FluidBudgeting mockup <small>made-up data</small>
+  </span>
+  <span class="tag" id="status-tag">Draft 1</span>
+  <div class="seg" id="data-seg" role="group" aria-label="Sample data">
+    <button data-data="typed" aria-pressed="true">All typed</button>
+    <button data-data="untyped" aria-pressed="false">Just synced</button>
+    <button data-data="empty" aria-pressed="false">No accounts</button>
+  </div>
+  <span class="spacer"></span>
+  <div class="seg" id="device-seg" role="group" aria-label="Device">
+    <button data-device="desktop" aria-pressed="true">Desktop</button>
+    <button data-device="phone" aria-pressed="false">Phone</button>
+  </div>
+  <div class="seg" id="scheme-seg" role="group" aria-label="Appearance">
+    <button data-scheme="auto" aria-pressed="true">Auto</button>
+    <button data-scheme="light" aria-pressed="false">Light</button>
+    <button data-scheme="dark" aria-pressed="false">Dark</button>
+  </div>
+  <button class="btn small" id="restart">Start over</button>
+</header>
+
+<div class="wrap">
+  <div class="stage">
+    <div class="device" id="device" data-device="desktop" data-scheme="auto">
+      <div class="screen" id="screen"></div>
+    </div>
+  </div>
+  <aside class="notes" id="notes">
+    <h2>Account types: what to try</h2>
+    <ol>
+      <li><b>Wealth › Accounts</b>: every account shows its type. Click one, then <b>Type</b> to see the full list (cash, investing, workplace retirement, IRAs, health and education, property, debts).</li>
+      <li>Change a type, for example Savings to High-yield savings, or 401(k) to Roth 401(k). Net worth, the breakdown and the advice all update.</li>
+      <li>On a cash account pick <b>What it's for</b>. Marking one as <b>Emergency fund</b> is what the emergency fund advice counts.</li>
+      <li><b>Wealth › Net worth</b>: switch the bar between <b>Type</b>, <b>Tax</b> and <b>Access</b>, and try <b>After tax</b>.</li>
+      <li><b>Wealth › Advice</b>: suggestions from your mix, grouped by what to do first, then by dollars a year. <b>Try it</b> applies one so you can see the effect, with Undo.</li>
+      <li>Pick <b>Just synced</b> above: banks don't always say what an account is, so the app guesses from the name and asks you to confirm.</li>
+    </ol>
+    <h3>Decisions for you</h3>
+    <ul>
+      <li><b>Emergency fund is a purpose, not a type.</b> An emergency fund is usually a savings or high-yield account, so its type stays (for interest and access) and you tag what it's for. Say if you'd rather have it as its own type.</li>
+      <li><b>Where advice lives.</b> Here it's a Wealth tab plus the top move on Home. It could also join Insights.</li>
+    </ul>
+    <h3>Numbers used</h3>
+    <table>
+      <tr><td>401(k), 403(b), 457, TSP</td><td>$24,500 (2026), $25,500 (2027)</td></tr>
+      <tr><td>IRA (traditional + Roth)</td><td>$7,500 both years</td></tr>
+      <tr><td>HSA self-only</td><td>$4,400 (2026), $4,500 (2027)</td></tr>
+      <tr><td>Roth IRA phase-out, single</td><td>$153k to $168k (2026)</td></tr>
+      <tr><td>Top high-yield savings</td><td>about 4% APY</td></tr>
+      <tr><td>Average savings</td><td>0.57% APY</td></tr>
+    </table>
+    <p class="faint" style="margin-top:8px">Limits from IRS releases; savings rates from Bankrate, December 2026. Person and accounts are made up.</p>
+  </aside>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
