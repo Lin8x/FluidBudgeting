@@ -16,12 +16,20 @@
   ],
   "sources": [
     "web/src/views/Accounts.svelte",
+    "web/src/views/NetWorth.svelte",
+    "web/src/views/Advice.svelte",
+    "web/src/components/TypeBar.svelte",
+    "web/src/components/MixRec.svelte",
+    "web/src/lib/acct.ts",
     "web/src/views/Overview.svelte",
     "apps/ios/FluidBudgeting/Sources/Views/AccountsView.swift"
   ],
   "notes": [
     "Draft 1, 2026-12-06: about 45 account types in 7 sections; emergency fund modelled as a purpose on a cash account rather than a type; advice in a Wealth tab plus top moves on Home.",
     "Fixed in the mockup on 2026-12-06 at Dan's request: Save now closes the edit sheet.",
-    "Approved by Dan on 2026-12-06 (\"overall looks perfect lets add it in\"), with Save closing the sheet. Emergency fund stays a purpose tag on cash accounts; advice lives in a Wealth tab with top moves on Home."
-  ]
+    "Approved by Dan on 2026-12-06 (\"overall looks perfect lets add it in\"), with Save closing the sheet. Emergency fund stays a purpose tag on cash accounts; advice lives in a Wealth tab with top moves on Home.",
+    "Built 2026-12-06. Differences from the mockup: there's no Try it button in the real app (each suggestion opens the account instead); the tax rate for After tax is estimated from your income (federal plus state on the next dollar) unless set; on iOS the split and advice are lists in the Accounts screen rather than tabs, and there's no Home card yet."
+  ],
+  "checked_at": "f19b14d912609076b90e0a351800eeceefabc146",
+  "built": "2026-12-06: web (web, desktop, Android) has the type picker, confirm sheet, Net worth and Advice tabs and the Home card; iOS has the type picker, contribution fields, split by type/tax/access and an Advice screen."
 }
