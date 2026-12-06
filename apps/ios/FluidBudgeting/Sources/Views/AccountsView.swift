@@ -1,6 +1,7 @@
 import SwiftUI
 
 /// The account type list from the core, with labels and groups.
+@MainActor
 enum AcctTypes {
     static func catalog(_ store: Store) -> J { store.call("account_types") }
     static func label(_ store: Store, _ id: String) -> String {
