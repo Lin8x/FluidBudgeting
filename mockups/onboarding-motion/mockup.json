@@ -5,6 +5,7 @@
   "approved_on": "2026-12-06",
   "app_version": "0.7.1",
   "commit": "30b836fa32c8ff3de2de7e26364d8e829e42185a",
+  "checked_at": "568e5e656a80047ba0bb23ec37efb2492e625282",
   "screens": [
     "Create vault (lock screen, first run)",
     "Onboarding: welcome, Touch ID / Face ID, about you, bring in your money, split, first goal, all set",
