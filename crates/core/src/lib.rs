@@ -9,6 +9,7 @@
     clippy::field_reassign_with_default
 )]
 
+pub mod acct_types;
 pub mod advice;
 pub mod app;
 pub mod ask;
@@ -25,6 +26,7 @@ pub mod hlc;
 pub mod import;
 pub mod invest;
 pub mod ledger;
+pub mod mix;
 pub mod model;
 pub mod moving;
 pub mod prices;

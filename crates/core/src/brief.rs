@@ -337,7 +337,7 @@ pub fn net_worth_read(l: &Ledger, today: &str, days: i64) -> Value {
             }
         }
         accounts.push(
-            json!({"id": a.id, "name": a.name, "kind": a.kind, "group": g, "value": now, "change": now - past, "utilization": util, "limit": a.credit_limit}),
+            json!({"id": a.id, "name": a.name, "kind": a.kind, "subtype": crate::acct_types::effective(a).id, "group": g, "value": now, "change": now - past, "utilization": util, "limit": a.credit_limit}),
         );
     }
     let utilization = (card_limit > 0).then(|| (card_owed as f64 / card_limit as f64 * 1000.0).round() / 10.0);
@@ -395,12 +395,15 @@ pub fn net_worth_read(l: &Ledger, today: &str, days: i64) -> Value {
         }
     }
     let g = |k: &str| groups.get(k).map_or(json!({"value": 0, "change": 0}), |(v, c)| json!({"value": v, "change": c}));
+    // What you own split by account type (cash, investments, retirement, property).
+    let by = crate::reports::net_worth(l, today);
     json!({
         "net": net, "change": change, "days": days, "since": since,
         "headline": headline, "why": why,
         "accounts": accounts,
         "groups": {"cash": g("cash"), "cards": g("cards"), "investments": g("investments"), "loans": g("loans"), "property": g("property")},
         "card_owed": card_owed, "card_limit": card_limit, "utilization": utilization, "pending_cards": pending_cards,
+        "by_type": by.by_type, "needs_type": by.needs_type,
     })
 }
 

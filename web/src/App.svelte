@@ -13,6 +13,8 @@
   import Transactions from "./views/Transactions.svelte";
   import Budgets from "./views/Budgets.svelte";
   import Accounts from "./views/Accounts.svelte";
+  import NetWorth from "./views/NetWorth.svelte";
+  import Advice from "./views/Advice.svelte";
   import Investments from "./views/Investments.svelte";
   import Forecast from "./views/Forecast.svelte";
   import Goals from "./views/Goals.svelte";
@@ -199,6 +201,8 @@
         {:else if ui.view === "transactions"}<Transactions />
         {:else if ui.view === "budgets"}<Budgets />
         {:else if ui.view === "accounts"}<Accounts />
+        {:else if ui.view === "networth"}<NetWorth />
+        {:else if ui.view === "advice"}<Advice />
         {:else if ui.view === "investments"}<Investments />
         {:else if ui.view === "forecast"}<Forecast />
         {:else if ui.view === "goals"}<Goals />
@@ -249,7 +253,7 @@
   .tabbed :global(.vh > h1) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .tabbed :global(.vh) { justify-content: flex-end; }
   .tabs { display: flex; gap: 4px; margin-bottom: 18px; border-bottom: 0.5px solid var(--line-strong); }
-  .tabs button { border: 0; background: none; padding: 8px 12px 10px; font-size: 14px; font-weight: 550; color: var(--text-2); border-bottom: 2px solid transparent; margin-bottom: -0.5px; }
+  .tabs button { border: 0; background: none; padding: 8px 12px 10px; font-size: 14px; font-weight: 550; color: var(--text-2); border-bottom: 2px solid transparent; margin-bottom: -0.5px; white-space: nowrap; flex: none; }
   .tabs button:hover { color: var(--text); }
   .tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
   .banner.sample { background: color-mix(in srgb, var(--warn) 14%, transparent); border: 0.5px solid color-mix(in srgb, var(--warn) 40%, transparent); align-items: center; gap: 10px; }

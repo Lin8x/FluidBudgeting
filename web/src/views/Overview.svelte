@@ -14,6 +14,8 @@
   import PaceChart from "../components/PaceChart.svelte";
   import { toneColor, toneWeight } from "../lib/tone";
   import { countUp } from "../lib/motion";
+  import TypeBar from "../components/TypeBar.svelte";
+  import MixRec from "../components/MixRec.svelte";
   const whole = (v: number) => money(v, { cents: false });
 
   const PERIODS = ["month", "month_yoy", "30d", "3m", "ytd"];
@@ -25,12 +27,16 @@
   let allActions = $state(false);
   let showPending = $state(false);
   let hover = $state<any>(null);
+  let mix = $state<any>(null);
+  // The two suggestions from the account mix worth the most (or that need you first).
+  const topMoves = $derived(mix ? mix.recs.filter((r: any) => r.tier <= 2 && (r.gain > 0 || r.action === "review" || r.action === "tag_emergency")).slice(0, 2) : []);
 
   $effect(() => {
     ui.rev;
     const p = period;
     call("brief", { period: p }).then((r) => (b = r));
     call("pace", { period: p }).then((r) => (pace = r));
+    call("account_mix").then((m) => (mix = m)).catch(() => (mix = null));
   });
   $effect(() => {
     ui.rev;
@@ -225,6 +231,7 @@
       <span class="sr-only" data-nw>{money(nw.net)}</span>
       <Md text={nw.headline} cls="lead" />
       <Md text={nw.why} />
+      {#if nw.by_type?.length}<div class="bytype" aria-label={t("nw.byType")}><TypeBar slices={nw.by_type} lens="type" showPct={false} /></div>{/if}
       <div class="groups">
         {#each groups as g (g.id)}
           <div class="group">
@@ -251,6 +258,14 @@
         <p class="faint small">{t("brief.utilTotal", { pct: nw.utilization, limit: money(nw.card_limit, { cents: false }) })}</p>
       {/if}
     </section>
+
+    <!-- Top moves from the account mix -->
+    {#if topMoves.length}
+      <section class="part moves" aria-labelledby="h-moves">
+        <header class="ph"><p class="kicker" id="h-moves">{t("adv.top")}</p><button class="btn plain" onclick={() => go("advice")}>{t("adv.all")} <Icon name="chevron" size={12} /></button></header>
+        <div class="recs">{#each topMoves as r (r.id)}<MixRec {r} />{/each}</div>
+      </section>
+    {/if}
 
     <!-- What to do -->
     <section class="card part" aria-labelledby="h-do">
@@ -316,6 +331,10 @@
   .gear { display: none; }
   .small { font-size: 12px; }
   .part { padding: 22px 26px; }
+  .bytype { margin: 4px 0 14px; }
+  .moves { padding: 4px 0; }
+  .moves .ph { padding: 0 4px; }
+  .moves .recs { display: grid; gap: 10px; }
   .ph { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 8px; }
   .kicker { margin: 0; font-size: 12px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; color: var(--text-3); }
   .range { margin: 2px 0 0; color: var(--text-2); font-size: 13px; }

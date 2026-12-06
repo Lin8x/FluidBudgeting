@@ -45,6 +45,22 @@ pub struct Account {
     pub min_payment: i64,
     /// Credit cards and loans: day of the month the payment is due (1-31, 0 = unknown).
     pub due_day: u32,
+    /// Exact account type from `acct_types::TYPES` (hysa, roth_ira, k401, hsa, ...). Empty
+    /// means it hasn't been confirmed yet: a type is guessed from the name and `kind`.
+    pub subtype: String,
+    /// Cash accounts: what the money is for: spending, emergency, goal, general.
+    pub purpose: String,
+    /// Yearly interest rate paid, in percent (cash accounts).
+    pub apy: f64,
+    /// Retirement and HSA: money put in during `contributed_year`, in minor units. When it's
+    /// for another year it is ignored and contributions come from transactions instead.
+    pub contributed: i64,
+    pub contributed_year: i32,
+    /// Workplace plans: percent of pay you put in, and the employer match cap in percent.
+    pub contribution_pct: f64,
+    pub match_pct: f64,
+    /// HSA: whether the money is invested (false means it sits in HSA cash).
+    pub invested: bool,
 }
 
 impl Account {

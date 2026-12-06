@@ -346,7 +346,16 @@ impl App {
                 "debts" => Some(json!(crate::advice::debts(l, v.get("extra").and_then(|x| x.as_i64()).unwrap_or(0)))),
                 "survivability" => Some(crate::econ::survivability(l, &crate::econ::profile(l), v.get("salary").and_then(|x| x.as_i64()).unwrap_or(0))),
                 "decoy_vendors" => Some(json!({"vendors": vendors(l), "excluded": l.setting("decoy_exclude").unwrap_or(json!([]))})),
-                "net_worth" => Some(json!(reports::net_worth(l, &today))),
+                "net_worth" => Some({
+                    let mut nw = json!(reports::net_worth(l, &today));
+                    let rate = crate::mix::tax_rate(l, &today);
+                    nw["tax_rate"] = json!(rate);
+                    nw["after_tax"] = json!(nw["net"].as_i64().unwrap_or(0) - (nw["pre_tax"].as_i64().unwrap_or(0) as f64 * rate / 100.0).round() as i64);
+                    nw
+                }),
+                "account_types" => Some(crate::acct_types::catalog()),
+                "account_mix" => Some(crate::mix::mix(l, &today)),
+                "account_guesses" => Some(json!(crate::mix::guesses(l, &today))),
                 "spending" => Some(json!(reports::spending(l, s(v, "from"), s(v, "to"), v.get("top").and_then(|x| x.as_u64()).unwrap_or(10) as usize))),
                 "monthly" => Some(json!(reports::monthly(l, &today, v.get("n").and_then(|x| x.as_i64()).unwrap_or(12) as i32))),
                 "budgets" => Some(json!(reports::budgets(l, v.get("month").and_then(|m| m.as_str()).unwrap_or(date::month_of(&today)), &today))),
@@ -446,6 +455,12 @@ impl App {
                         if val.get("vendor").is_none_or(|x| x.as_str() == Some("")) {
                             val["vendor"] = json!(crate::categorize::vendor_key(p));
                         }
+                    }
+                }
+                if kind == ACCOUNT {
+                    // The exact type decides the broad kind the rest of the core uses.
+                    if let Some(k) = val.get("subtype").and_then(|t| t.as_str()).and_then(crate::acct_types::kind_of) {
+                        val["kind"] = json!(k);
                     }
                 }
                 let mut m = val.as_object().cloned().unwrap_or_default();
@@ -920,6 +935,13 @@ mod tests {
         assert!(b.unlock("my secret", now + 5).unwrap_err().contains("Wait"));
         b.unlock("my secret", now + 60_000).unwrap();
         assert!(call(&mut b, json!({"cmd":"overview"})).get("net_worth").is_some());
+        call(&mut b, json!({"cmd":"put","kind":"account","value":{"id":"rx","name":"Roth","kind":"checking","subtype":"roth_ira","balance":100}}));
+        let a = call(&mut b, json!({"cmd":"list","kind":"account"}));
+        let rx = a.as_array().unwrap().iter().find(|x| x["id"] == "rx").unwrap();
+        assert_eq!(rx["kind"], "retirement");
+        assert!(call(&mut b, json!({"cmd":"net_worth"})).get("after_tax").is_some());
+        assert!(call(&mut b, json!({"cmd":"account_mix"})).get("recs").is_some());
+        assert!(call(&mut b, json!({"cmd":"account_types"}))["types"].as_array().unwrap().len() > 30);
         b.lock();
         assert_eq!(call(&mut b, json!({"cmd":"list","kind":"account"}))["error"], "Locked");
     }

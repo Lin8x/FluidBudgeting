@@ -14,7 +14,23 @@ pub struct NetWorth {
     pub investments: i64,
     pub cash: i64,
     pub property: i64,
+    /// Money in pre-tax accounts (401(k), traditional IRA, ...): income tax is still owed on it.
+    pub pre_tax: i64,
+    /// What you own, split by account group, tax treatment and how fast it can be spent.
+    /// Each slice lists the account ids in it. Debts are in `liabilities`.
+    pub by_type: Vec<Slice>,
+    pub by_tax: Vec<Slice>,
+    pub by_access: Vec<Slice>,
+    /// Accounts whose type was guessed and not yet confirmed.
+    pub needs_type: usize,
     pub accounts: Vec<AccountValue>,
+}
+
+#[derive(Debug, Default, Serialize, PartialEq, Clone)]
+pub struct Slice {
+    pub key: String,
+    pub value: i64,
+    pub accounts: Vec<String>,
 }
 
 #[derive(Debug, Default, Serialize, PartialEq)]
@@ -22,8 +38,25 @@ pub struct AccountValue {
     pub id: String,
     pub name: String,
     pub kind: String,
+    /// The type it counts as (confirmed, or guessed when `needs_type`).
+    pub subtype: String,
+    pub group: String,
+    pub tax: String,
+    pub access: String,
+    pub purpose: String,
+    pub needs_type: bool,
     pub value: i64,
     pub estimated: bool,
+}
+
+fn add_slice(v: &mut Vec<Slice>, order: &[&str], key: &str, value: i64, id: &str) {
+    if !v.iter().any(|s| s.key == key) {
+        v.push(Slice { key: key.into(), ..Default::default() });
+        v.sort_by_key(|s| order.iter().position(|o| *o == s.key).unwrap_or(99));
+    }
+    let s = v.iter_mut().find(|s| s.key == key).unwrap();
+    s.value += value;
+    s.accounts.push(id.to_string());
 }
 
 pub fn net_worth(l: &Ledger, today: &str) -> NetWorth {
@@ -46,7 +79,30 @@ pub fn net_worth(l: &Ledger, today: &str) -> NetWorth {
         } else if !a.is_liability() {
             nw.cash += v;
         }
-        nw.accounts.push(AccountValue { estimated: a.is_estimated_asset() && a.growth_rate != 0.0, id: a.id, name: a.name, kind: a.kind, value: v });
+        let ty = crate::acct_types::effective(&a);
+        let needs = crate::acct_types::needs_type(&a);
+        if !a.is_liability() && v > 0 {
+            add_slice(&mut nw.by_type, &["cash", "investments", "retirement", "property"], ty.group, v, &a.id);
+            add_slice(&mut nw.by_tax, &["cash", "taxable", "pre_tax", "tax_free", "property"], ty.tax, v, &a.id);
+            add_slice(&mut nw.by_access, &["now", "days", "retirement", "hard"], ty.access, v, &a.id);
+            if ty.tax == "pre_tax" {
+                nw.pre_tax += v;
+            }
+        }
+        nw.needs_type += needs as usize;
+        nw.accounts.push(AccountValue {
+            estimated: a.is_estimated_asset() && a.growth_rate != 0.0,
+            purpose: crate::acct_types::purpose_of(&a).into(),
+            subtype: ty.id.into(),
+            group: ty.group.into(),
+            tax: ty.tax.into(),
+            access: ty.access.into(),
+            needs_type: needs,
+            id: a.id,
+            name: a.name,
+            kind: a.kind,
+            value: v,
+        });
     }
     nw.net = nw.assets + nw.liabilities;
     nw.accounts.sort_by(|a, b| b.value.abs().cmp(&a.value.abs()));

@@ -251,7 +251,9 @@ pub fn standards(l: &Ledger, today: &str, p: &Profile, f: &Flow, d: &DebtSummary
     let (months, why) = emergency_months(l, p);
     let essentials = if f.needs > 0 { f.needs } else { f.spent };
     let target = essentials * months as i64;
-    let have = liquid(l).max(0);
+    // The accounts you marked as your emergency fund, else all checking, savings and cash.
+    let tagged = crate::mix::emergency(l, today);
+    let have = if tagged.accounts.is_empty() { liquid(l).max(0) } else { tagged.held };
     let prog = if target > 0 { (have as f64 / target as f64 * 100.0).min(100.0) } else { 0.0 };
     out.push(Standard {
         id: "emergency",
