@@ -297,6 +297,10 @@ impl App {
                     Some(d)
                 }
                 "places" => Some(crate::moving::places()),
+                "onboarding_preview" => {
+                    let p: crate::econ::Profile = serde_json::from_value(v.get("profile").cloned().unwrap_or_default()).unwrap_or_default();
+                    Some(crate::econ::onboarding_preview(l, &p))
+                }
                 "invest" => {
                     let ids: Vec<String> = v.get("accounts").and_then(|x| serde_json::from_value(x.clone()).ok()).unwrap_or_default();
                     let mut a = crate::invest::analyze(l, &today, &ids);
@@ -871,6 +875,23 @@ mod tests {
         // The strength meter works on the lock screen.
         a.lock();
         assert_eq!(call(&mut a, json!({"cmd": "pass_strength", "pass": "password"}))["score"], 0);
+    }
+
+    #[test]
+    fn onboarding_preview_reads_the_typed_profile() {
+        let mut a = app();
+        a.create("correct horse battery", 1, false).unwrap();
+        let r = call(&mut a, json!({"cmd": "onboarding_preview", "profile": {"state": "NY", "metro": "nyc", "age": 30, "household": 1, "income": 9_000_000}}));
+        assert_eq!(r["place"], "New York City");
+        assert_eq!(r["rent"], 310_000);
+        assert!(r["take_home"].as_i64().unwrap() > 400_000);
+        assert!(r["salary"]["verdict"].is_string());
+        assert_eq!(r["stocks"].as_i64().unwrap() + r["bonds"].as_i64().unwrap(), 100);
+        // Blank income: no salary check, and nothing was saved.
+        let r = call(&mut a, json!({"cmd": "onboarding_preview", "profile": {"state": "TX"}}));
+        assert!(r["salary"].is_null() && r["rent"].is_null());
+        assert_eq!(r["place"], "Texas");
+        assert!(call(&mut a, json!({"cmd": "settings"}))["profile"].is_null());
     }
 
     #[test]

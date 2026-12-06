@@ -36,7 +36,7 @@
         <line x1={pad.l} x2={w - pad.r} y1={pad.t + g * (height - pad.t - pad.b)} y2={pad.t + g * (height - pad.t - pad.b)} stroke="var(--grid)" />
       {/each}
       <path d={area} fill="var(--series-1)" opacity={band ? 0.16 : 0.1} />
-      <path d={line} fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round" />
+      {#key line}<path class="ln" d={line} pathLength="1" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round" />{/key}
       {#each ticks as i}
         <text x={X(i)} y={height - 6} font-size="11" fill="var(--text-3)" text-anchor={i === 0 ? "start" : i === points.length - 1 ? "end" : "middle"}>{xfmt(points[i].x)}</text>
       {/each}
@@ -61,5 +61,7 @@
 <style>
   .lc { position: relative; width: 100%; }
   svg { display: block; touch-action: pan-y; }
+  .ln { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1100ms var(--ease-out) forwards; }
+  @media (prefers-reduced-motion: reduce) { .ln { stroke-dashoffset: 0; } }
   .t { position: absolute; top: 0; width: 150px; pointer-events: none; background: var(--window); border: 0.5px solid var(--line-strong); border-radius: 8px; box-shadow: var(--shadow); padding: 5px 8px; font-size: 12px; }
 </style>

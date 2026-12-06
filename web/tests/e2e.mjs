@@ -26,7 +26,7 @@ try {
   const DECOY = "1234-decoy";
   await page.fill("#pass", REAL);
   await page.fill("#pass2", REAL);
-  await page.check(".sample input[type=checkbox]");
+  await page.check(".kinds input[type=radio] >> nth=1");
   await page.click("button.primary.big");
   await page.waitForSelector("[data-nw]", { timeout: 60_000 });
   // A new vault opens the intro; check it renders, then skip it.

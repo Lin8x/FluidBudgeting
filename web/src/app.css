@@ -26,6 +26,14 @@
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
   --radius: 14px;
   --radius-s: 8px;
+  /* motion (approved in mockups/onboarding-motion): fast for press and hover, base for toggles
+     and fades, slow for screens, sheets and charts */
+  --t-fast: 120ms;
+  --t-base: 220ms;
+  --t-slow: 420ms;
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-spring: cubic-bezier(.3, 1.35, .45, 1);
+  --lift: 0 10px 30px rgba(20, 30, 60, 0.14);
   /* chart roles (validated palette, light) */
   --series-1: #257de0;
   --series-2: #f47230;
@@ -55,6 +63,7 @@
     --warn: #ffb340;
     --selection: rgba(61, 149, 255, 0.25);
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.25);
+    --lift: 0 10px 30px rgba(0, 0, 0, 0.45);
     --series-1: #338ced;
     --series-2: #e76624;
     --series-3: #00a888;
@@ -82,6 +91,7 @@
   --warn: #ffb340;
   --selection: rgba(61, 149, 255, 0.25);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.25);
+  --lift: 0 10px 30px rgba(0, 0, 0, 0.45);
   --series-1: #338ced;
   --series-2: #e76624;
   --series-3: #00a888;
@@ -137,7 +147,7 @@ label.field > span { font-weight: 550; }
 .seg button[aria-pressed="true"] { background: var(--card); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
 
 .switch { position: relative; width: 34px; height: 20px; flex: none; appearance: none; border-radius: 10px; background: var(--track); border: 0.5px solid var(--line-strong); transition: background .15s; margin: 0; }
-.switch::after { content: ""; position: absolute; top: 1.5px; left: 1.5px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: transform .15s; }
+.switch::after { content: ""; position: absolute; top: 1.5px; left: 1.5px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: transform var(--t-base) var(--ease-spring); }
 .switch:checked { background: var(--accent); border-color: transparent; }
 .switch:checked::after { transform: translateX(14px); }
 
@@ -181,14 +191,37 @@ table.data tr:hover td { background: var(--card-2); }
 table.data .r { text-align: right; }
 
 .empty { text-align: center; padding: 30px 10px; color: var(--text-2); }
-.empty svg { opacity: .5; }
+.empty > svg:not(.art) { opacity: .5; }
 
 .tip { position: fixed; pointer-events: none; z-index: 50; background: var(--window); color: var(--text); border: 0.5px solid var(--line-strong); box-shadow: var(--shadow); border-radius: 8px; padding: 6px 9px; font-size: 12px; }
 
 dialog.sheet { border: 0.5px solid var(--line-strong); border-radius: 14px; padding: 0; background: var(--window); color: var(--text); box-shadow: 0 20px 60px rgba(0,0,0,.3); width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 40px); }
+dialog.sheet[open] { animation: sheetIn var(--t-slow) var(--ease-spring) both; }
+dialog.sheet[open]::backdrop { animation: fadeIn var(--t-base) both; }
+@keyframes sheetIn { from { opacity: 0; transform: translateY(16px) scale(.98); } }
+@media (max-width: 760px) { @keyframes sheetIn { from { transform: translateY(100%); } } }
 dialog.sheet::backdrop { background: rgba(0,0,0,.25); backdrop-filter: blur(2px); }
 dialog.sheet form, dialog.sheet .body { padding: 20px; display: grid; gap: 12px; }
 dialog.sheet footer { display: flex; justify-content: flex-end; gap: 8px; padding-top: 6px; }
+
+/* Shared motion. Everything here turns off with Reduce motion (below). */
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes fadeIn { from { opacity: 0; } }
+@keyframes inFwd { from { opacity: 0; transform: translateX(36px); } }
+@keyframes inBack { from { opacity: 0; transform: translateX(-36px); } }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes pop { 0% { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+@keyframes grow { from { transform: scaleX(0); } }
+.confetti { position: fixed; z-index: 200; pointer-events: none; width: 8px; height: 12px; border-radius: 2px; }
+.skel { border-radius: 6px; background: linear-gradient(90deg, var(--track) 25%, var(--card-2) 50%, var(--track) 75%); background-size: 300% 100%; animation: shimmer 1.3s linear infinite; }
+.shake { animation: shake 360ms var(--ease-out); }
+.spinning { display: inline-grid; animation: spin .9s linear infinite; }
+.btn { transition: transform var(--t-fast) var(--ease-out), filter var(--t-fast), background var(--t-fast); }
+.btn:active { transform: scale(.97); }
+.bar > i { transform-origin: left; animation: grow 800ms var(--ease-out) both; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 @media (forced-colors: active) { .bar > i { background: Highlight; } .switch:checked { background: Highlight; } }

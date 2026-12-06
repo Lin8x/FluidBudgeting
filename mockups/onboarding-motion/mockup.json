@@ -1,10 +1,10 @@
 {
   "title": "Upgraded onboarding and motion around the app",
   "artifact": "https://claude.ai/artifact/HjtBaevRAFyfMPyx9kmhFo",
-  "status": "draft",
-  "approved_on": null,
+  "status": "approved",
+  "approved_on": "2026-12-06",
   "app_version": "0.7.1",
-  "commit": "dd4edb8e9ed82c62d78dd3bbcb680fc7ba898f2c",
+  "commit": "30b836fa32c8ff3de2de7e26364d8e829e42185a",
   "screens": [
     "Create vault (lock screen, first run)",
     "Onboarding: welcome, Touch ID / Face ID, about you, bring in your money, split, first goal, all set",
@@ -13,16 +13,20 @@
   ],
   "sources": [
     "web/src/views/Onboarding.svelte",
+    "web/src/components/ObPicture.svelte",
+    "web/src/components/Tour.svelte",
     "web/src/views/Lock.svelte",
     "web/src/views/Overview.svelte",
+    "web/src/components/EmptyArt.svelte",
+    "web/src/lib/motion.ts",
     "web/src/app.css",
     "web/src/App.svelte",
-    "apps/ios/FluidBudgeting/Sources/Views/OnboardingView.swift",
-    "apps/ios/FluidBudgeting/Sources/Views/LockView.swift",
-    "apps/ios/FluidBudgeting/Sources/Views/OverviewView.swift"
+    "apps/ios/FluidBudgeting/Sources/Views/OnboardingView.swift"
   ],
   "notes": [
     "Draft 1, 2026-12-06: proposed full-screen onboarding with a live picture per step, Back button, file import and add-by-hand options, custom split, a new first-goal step and a spotlight tour; plus motion tokens and app-wide motion on Home.",
-    "Not approved yet. Don't build the real screens until Dan approves."
-  ]
+    "Approved by Dan on 2026-12-06 (\"looks good! continue\") as published in draft 1, with no changes requested.",
+    "Built 2026-12-06. Differences from the mockup: the passphrase minimum stays at 6 characters (the core's rule); on iOS there is no guided tour yet, and Face ID is offered as a step when available."
+  ],
+  "built": "2026-12-06: web (web, desktop, Android) has the full flow, tour and motion; iOS has the new onboarding flow with its own SwiftUI pictures and motion."
 }

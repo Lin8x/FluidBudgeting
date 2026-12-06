@@ -24,6 +24,8 @@ export const ui = $state({
   sidebar: true,
   onboarding: false,
   onboardingReplay: false,
+  /** Show the guided tour (after onboarding). */
+  tour: false,
   /** Offer biometric unlock after this unlock. */
   bioPrompt: false,
   /** Settings section to open next (deep links from suggestions). */

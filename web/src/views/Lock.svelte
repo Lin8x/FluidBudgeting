@@ -14,6 +14,7 @@
   let busy = $state(false);
   let sample = $state(false);
   let wait = $state(0);
+  let shake = $state(0);
   let bio = $state(!!localStorage.getItem("fb.bio"));
   let input: HTMLInputElement | undefined = $state();
   const creating = $derived(!ui.hasVault);
@@ -26,12 +27,17 @@
     return () => clearInterval(id);
   });
 
+  function fail(msg: string) {
+    error = msg;
+    shake++;
+  }
+
   async function submit(e: Event) {
     e.preventDefault();
     error = "";
     if (creating) {
-      if (pass.length < 6) return (error = t("lock.tooShort"));
-      if (pass !== pass2) return (error = t("lock.mismatch"));
+      if (pass.length < 6) return fail(t("lock.tooShort"));
+      if (pass !== pass2) return fail(t("lock.mismatch"));
     }
     busy = true;
     try {
@@ -48,8 +54,8 @@
       const m = String(err?.message ?? err);
       if (m === "wiped") {
         ui.hasVault = false;
-        error = t("lock.wiped");
-      } else error = m === "Wrong passphrase" ? t("lock.wrong") : m;
+        fail(t("lock.wiped"));
+      } else fail(m === "Wrong passphrase" ? t("lock.wrong") : m);
       wait = core.status().wait_ms;
     } finally {
       busy = false;
@@ -72,7 +78,8 @@
 </script>
 
 <main class="lock">
-  <form class="panel" onsubmit={submit}>
+  {#key shake}
+  <form class="panel" class:shake={shake > 0} onsubmit={submit}>
     <img src="./icons/icon-192.png" alt="" width="72" height="72" />
     <h1>FluidBudgeting</h1>
     <p class="muted">{creating ? t("lock.createIntro") : t("lock.locked")}</p>
@@ -86,27 +93,40 @@
     {/if}
     {#if error}<p class="bad" role="alert">{error}</p>{/if}
     {#if wait > 0}<p class="warn" role="status">{t("lock.wait", { s: Math.ceil(wait / 1000) })}</p>{/if}
+    {#if creating}
+      <div class="kinds" role="radiogroup" aria-label={t("lock.startWith")}>
+        <label class="kind" class:on={!sample}><input type="radio" name="kind" checked={!sample} onchange={() => (sample = false)} /><span><b>{t("lock.own")}</b><small>{t("lock.ownText")}</small></span></label>
+        <label class="kind" class:on={sample}><input type="radio" name="kind" checked={sample} onchange={() => (sample = true)} /><span><b>{t("lock.sample")}</b><small>{t("lock.sampleText")}</small></span></label>
+      </div>
+    {/if}
     <button class="btn primary big" disabled={busy || wait > 0 || !pass}>
-      <Icon name={creating ? "lock" : "unlock"} />{creating ? t("lock.create") : t("lock.unlock")}
+      {#if busy}<span class="spinning"><Icon name="sync" /></span>{creating ? t("lock.creating") : t("lock.unlocking")}{:else}<Icon name={creating ? "lock" : "unlock"} />{creating ? t("lock.create") : t("lock.unlock")}{/if}
     </button>
     {#if !creating && bio}
       <button type="button" class="btn big" onclick={tryBio}><Icon name="fingerprint" />{t("lock.bioWith", { name: biometricName() })}</button>
     {/if}
-    {#if creating}
-      <label class="row sample"><input type="checkbox" bind:checked={sample} /> {t("lock.demo")}</label>
-    {/if}
     <p class="faint small foot"><Icon name="shield" size={13} /> {t("lock.privacy")}</p>
   </form>
+  {/key}
 </main>
 
 <style>
   .lock { height: 100%; display: grid; place-items: center; padding: 24px; background: radial-gradient(1200px 600px at 20% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent), radial-gradient(900px 500px at 100% 100%, color-mix(in srgb, var(--series-3) 14%, transparent), transparent), var(--bg); }
   .panel { width: min(360px, 100%); display: grid; gap: 12px; text-align: center; justify-items: center; }
   .panel > * { width: 100%; }
-  .panel img { width: 72px; border-radius: 18px; box-shadow: var(--shadow); }
+  .panel img { width: 72px; border-radius: 18px; box-shadow: var(--shadow); animation: pop 600ms var(--ease-spring) both; }
+  .panel > :global(*) { animation: rise var(--t-slow) var(--ease-out) both; }
+  .panel > :global(:nth-child(n + 3)) { animation-delay: 80ms; }
+  .panel.shake { animation: shake 360ms var(--ease-out); }
+  .panel.shake > :global(*) { animation: none; }
+  .kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; text-align: left; }
+  .kind { display: grid; grid-template-columns: 16px 1fr; gap: 8px; align-items: start; padding: 10px 12px; border-radius: 12px; border: 0.5px solid var(--line-strong); background: var(--card); cursor: pointer; transition: border-color var(--t-fast), box-shadow var(--t-base), background var(--t-base); }
+  .kind.on { border-color: var(--accent); box-shadow: 0 0 0 1.5px var(--accent) inset; background: var(--accent-soft); }
+  .kind input { margin: 2px 0 0; accent-color: var(--accent); }
+  .kind span { display: grid; gap: 1px; font-size: 13px; }
+  .kind small { color: var(--text-2); font-size: 12px; line-height: 1.35; }
   h1 { font-size: 24px; }
   p { margin: 0; }
   .small { font-size: 12px; }
-  .sample { justify-content: center; color: var(--text-2); }
   .foot { display: flex; gap: 6px; justify-content: center; align-items: center; margin-top: 8px; }
 </style>

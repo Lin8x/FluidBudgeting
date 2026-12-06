@@ -5,6 +5,7 @@
   import { ui, refresh, toast } from "../lib/state.svelte";
   import Sheet from "../components/Sheet.svelte";
   import Icon from "../components/Icon.svelte";
+  import EmptyArt from "../components/EmptyArt.svelte";
 
   let month = $state(new Date().toISOString().slice(0, 7));
   let list = $state<any[]>([]);
@@ -78,7 +79,7 @@
     {/each}
   </div>
 {:else}
-  <div class="empty card"><p>{t("noBudgets")}</p><button class="btn primary" onclick={() => edit()}>{t("addBudget")}</button></div>
+  <div class="empty card"><EmptyArt kind="cards" /><p>{t("noBudgets")}</p><button class="btn primary" onclick={() => edit()}>{t("addBudget")}</button></div>
 {/if}
 
 <Sheet bind:open title={draft.id ? t("editBudget") : t("addBudget")}>

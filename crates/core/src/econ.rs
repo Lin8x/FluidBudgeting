@@ -583,6 +583,32 @@ pub fn survivability(l: &Ledger, p: &Profile, gross_minor: i64) -> Value {
     })
 }
 
+/// What the first-run "About you" answers unlock, before they're saved: local rent and prices,
+/// whether the income covers local costs, take-home pay and an age-based investing mix.
+/// `p` is the profile as typed so far; nothing is stored.
+pub fn onboarding_preview(l: &Ledger, p: &Profile) -> Value {
+    let metro = crate::moving::METRO_DATA.iter().find(|m| m.0 == p.metro);
+    let place = match metro {
+        Some(m) => m.1.to_string(),
+        None if !p.state.is_empty() => state_name(&p.state),
+        None => String::new(),
+    };
+    let salary = (p.income > 0).then(|| survivability(l, p, p.income));
+    let age = if p.age > 0 { p.age } else { 35 };
+    let mix = crate::invest::target_mix(age, "balanced", 0);
+    let stocks: i32 = mix.iter().filter(|m| m.0.ends_with("stock")).map(|m| m.1).sum();
+    json!({
+        "place": place,
+        "rent": metro.map(|m| m.4 * 100),
+        "price_index": metro.map(|m| m.3),
+        "salary": salary,
+        "take_home": salary.as_ref().map(|s| s["take_home"]["monthly"].clone()),
+        "stocks": stocks,
+        "bonds": 100 - stocks,
+        "age_known": p.age > 0,
+    })
+}
+
 /// Gross income that yields `net_yearly` take-home (binary search on the tax model).
 pub fn gross_for_net(net_yearly: i64, filing: &str, state: &str, children: u32) -> i64 {
     let (mut lo, mut hi) = (0i64, 200_000_000i64);

@@ -6,6 +6,7 @@
   import { pickFile } from "../lib/platform";
   import Sheet from "../components/Sheet.svelte";
   import Icon from "../components/Icon.svelte";
+  import EmptyArt from "../components/EmptyArt.svelte";
 
   let q = $state("");
   let account = $state("");
@@ -118,7 +119,7 @@
     </table></div>
     {#if data.total > data.items.length}<div class="more"><button class="btn" onclick={() => (limit += 200)}>{t("showMore", { n: data.total - data.items.length })}</button></div>{/if}
   {:else}
-    <div class="empty"><p>{t("noTxns")}</p><button class="btn primary" onclick={choose}>{t("importFile")}</button></div>
+    <div class="empty"><EmptyArt kind="receipt" /><p>{t("noTxns")}</p><button class="btn primary" onclick={choose}>{t("importFile")}</button></div>
   {/if}
 </section>
 

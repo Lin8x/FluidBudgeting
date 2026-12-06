@@ -25,6 +25,7 @@
   import Apps from "./views/Apps.svelte";
   import Settings from "./views/Settings.svelte";
   import Onboarding from "./views/Onboarding.svelte";
+  import Tour from "./components/Tour.svelte";
 
   const nav = $derived(SECTIONS.map((s) => ({ ...s, views: s.views.filter((v) => !v.feature || v.feature.some(featureOn)) })).filter((s) => s.views.length));
   const section = $derived(nav.find((s) => s.id === sectionOf(ui.view)) ?? nav[0]);
@@ -44,6 +45,22 @@
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
   let hiddenAt = 0;
   let updateInfo = $state<{ version?: string } | null>(null);
+  let syncing = $state(false);
+  function syncNow() {
+    syncing = true;
+    runAuto(true)
+      .then(() => toast(t("synced")))
+      .finally(() => (syncing = false));
+  }
+  // The sidebar highlight slides to the current section.
+  let navEl = $state<HTMLElement>();
+  let pill = $state({ top: 0, h: 0 });
+  $effect(() => {
+    section?.id;
+    ui.sidebar;
+    const on = navEl?.querySelector<HTMLElement>('[aria-current="page"]');
+    pill = on ? { top: on.offsetTop, h: on.offsetHeight } : { top: 0, h: 0 };
+  });
 
   function lockNow() {
     core.lock();
@@ -98,7 +115,7 @@
       setHide(!ui.hideAmounts);
     } else if (e.key === "r" && !e.shiftKey) {
       e.preventDefault();
-      runAuto(true).then(() => toast(t("synced")));
+      syncNow();
     } else if (e.key === "\\") {
       e.preventDefault();
       ui.sidebar = !ui.sidebar;
@@ -138,9 +155,10 @@
   <div class="window" class:nosidebar={!ui.sidebar}>
     <aside class="sidebar" aria-label={t("nav.label")}>
       <div class="brand row"><img src="./icons/icon-192.png" alt="" width="22" height="22" /> <strong>FluidBudgeting</strong></div>
-      <nav>
+      <nav bind:this={navEl}>
+        {#if pill.h}<span class="pill" aria-hidden="true" style:top="{pill.top}px" style:height="{pill.h}px"></span>{/if}
         {#each nav as n, i}
-          <button class="item" aria-current={section?.id === n.id ? "page" : undefined} onclick={() => goSection(n.id)} title="{t('sec.' + n.id)} ({isMac ? '⌘' : 'Ctrl+'}{i + 1})">
+          <button class="item" data-tour={n.id} aria-current={section?.id === n.id ? "page" : undefined} onclick={() => goSection(n.id)} title="{t('sec.' + n.id)} ({isMac ? '⌘' : 'Ctrl+'}{i + 1})">
             <Icon name={n.icon} size={18} />{t("sec." + n.id)}
           </button>
         {/each}
@@ -149,7 +167,7 @@
       <div class="foot">
         {#if !ui.online}<span class="chip">{t("offline")}</span>{/if}
         <button class="icon-btn" onclick={() => setHide(!ui.hideAmounts)} title={t("hideAmounts")} aria-pressed={ui.hideAmounts}><Icon name={ui.hideAmounts ? "eyeoff" : "eye"} /></button>
-        <button class="icon-btn" onclick={() => runAuto(true).then(() => toast(t("synced")))} title={t("syncNow")}><Icon name="sync" /></button>
+        <button class="icon-btn" data-tour="sync" onclick={syncNow} title={t("syncNow")} aria-label={t("syncNow")} disabled={syncing}><span class:spinning={syncing}><Icon name="sync" /></span></button>
         <button class="icon-btn" onclick={lockNow} title="{t('lockNow')} ({isMac ? '⌘' : 'Ctrl+'}L)"><Icon name="lock" /></button>
       </div>
     </aside>
@@ -195,11 +213,11 @@
     <nav class="tabbar" aria-label={t("nav.label")}>
       {#each mobileNav as id}
         {@const n = SECTIONS.find((x) => x.id === id)!}
-        <button aria-current={section?.id === id ? "page" : undefined} onclick={() => goSection(id)}><Icon name={n.icon} size={22} /><span>{t("sec." + id)}</span></button>
+        <button data-tour={id} aria-current={section?.id === id ? "page" : undefined} onclick={() => goSection(id)}><Icon name={n.icon} size={22} /><span>{t("sec." + id)}</span></button>
       {/each}
     </nav>
   </div>
-  {#if ui.onboarding}<Onboarding />{:else if ui.bioPrompt}<BioPrompt />{/if}
+  {#if ui.onboarding}<Onboarding />{:else if ui.tour}<Tour />{:else if ui.bioPrompt}<BioPrompt />{/if}
 {/if}
 
 {#if ui.shielded && !ui.locked}
@@ -218,14 +236,16 @@
   .sidebar { display: flex; flex-direction: column; background: var(--sidebar); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border-right: 0.5px solid var(--line-strong); padding: 14px 10px 10px; min-width: 0; overflow: hidden; }
   .brand { padding: 4px 8px 14px; gap: 8px; font-size: 13.5px; }
   .brand img { border-radius: 6px; }
-  nav { display: grid; gap: 2px; }
+  nav { display: grid; gap: 2px; position: relative; }
+  .pill { position: absolute; left: 0; right: 0; border-radius: 8px; background: var(--accent-soft); transition: top var(--t-base) var(--ease-out), height var(--t-base) var(--ease-out); }
+  .item { position: relative; }
   .item { display: flex; align-items: center; gap: 11px; width: 100%; border: 0; background: none; padding: 8px 12px; border-radius: 8px; color: var(--text); text-align: left; font-weight: 520; font-size: 14px; }
   .item :global(svg) { color: var(--accent); }
   .item:hover { background: var(--line); }
-  .item[aria-current="page"] { background: var(--accent-soft); }
+  .item[aria-current="page"], .item[aria-current="page"]:hover { background: none; }
   .foot { display: flex; gap: 2px; align-items: center; padding: 6px 4px 0; border-top: 0.5px solid var(--line); }
   .content { overflow: auto; padding: 28px 36px 48px; min-width: 0; background: var(--bg); }
-  .content > :global(*) { max-width: 1180px; margin-left: auto; margin-right: auto; }
+  .content > :global(*) { max-width: 1180px; margin-left: auto; margin-right: auto; animation: rise var(--t-slow) var(--ease-out) both; }
   .tabbed :global(.vh > h1) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .tabbed :global(.vh) { justify-content: flex-end; }
   .tabs { display: flex; gap: 4px; margin-bottom: 18px; border-bottom: 0.5px solid var(--line-strong); }
@@ -245,6 +265,8 @@
   .tabbar { display: none; }
   .shield { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--bg); }
   .shield img { border-radius: 16px; opacity: .8; }
+  .toast { animation: toastIn var(--t-slow) var(--ease-spring) both; }
+  @keyframes toastIn { from { opacity: 0; transform: translate(-50%, 20px) scale(0.96); } }
   .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 90; background: var(--text); color: var(--window); padding: 9px 16px; border-radius: 10px; box-shadow: var(--shadow); max-width: min(520px, 90vw); font-weight: 520; }
   .toast.error { background: var(--bad); color: #fff; }
 
@@ -256,6 +278,7 @@
     .tabbar { display: flex; justify-content: space-around; border-top: 0.5px solid var(--line-strong); background: var(--sidebar); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); padding: 4px 0 calc(4px + env(safe-area-inset-bottom)); }
     .tabbar button { display: grid; justify-items: center; gap: 2px; border: 0; background: none; color: var(--text-3); font-size: 10.5px; padding: 4px 8px; min-width: 56px; min-height: 44px; }
     .tabbar button[aria-current="page"] { color: var(--accent); }
+    .tabbar button[aria-current="page"] :global(svg) { animation: pop 380ms var(--ease-spring); }
     .toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
   }
 </style>

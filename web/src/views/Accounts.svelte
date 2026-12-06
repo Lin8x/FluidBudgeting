@@ -6,6 +6,7 @@
   import { openExternal } from "../lib/platform";
   import Sheet from "../components/Sheet.svelte";
   import Icon from "../components/Icon.svelte";
+  import EmptyArt from "../components/EmptyArt.svelte";
   import LineChart from "../components/LineChart.svelte";
   import Expand from "../components/Expand.svelte";
 
@@ -95,7 +96,7 @@
       {/if}
     {/each}
   </div>
-  {#if !accounts.length}<div class="empty card"><p>{t("noAccounts")}</p><button class="btn primary" onclick={() => (ui.view = "settings")}>{t("connectBank")}</button></div>{/if}
+  {#if !accounts.length}<div class="empty card"><EmptyArt kind="coins" /><p>{t("noAccounts")}</p><button class="btn primary" onclick={() => (ui.view = "settings")}>{t("connectBank")}</button></div>{/if}
 {/if}
 
 <Sheet bind:open title={draft.id ? draft.name : t("addAccount")}>

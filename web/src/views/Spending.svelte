@@ -4,6 +4,7 @@
   import { t } from "../lib/i18n";
   import { ui, refresh, toast } from "../lib/state.svelte";
   import BarList from "../components/BarList.svelte";
+  import EmptyArt from "../components/EmptyArt.svelte";
 
   type Period = "month" | "last" | "3m" | "ytd" | "12m";
   let period = $state<Period>("month");
@@ -62,7 +63,7 @@
       {#if s.by_category.length}
         <BarList items={allCats ? s.by_category : s.by_category.slice(0, 8)} total={s.spent} onpick={(id) => (pickedCat = pickedCat === id ? "" : id)} />
         {#if s.by_category.length > 8}<button class="btn plain more" onclick={() => (allCats = !allCats)}>{allCats ? t("showLess") : t("showMore", { n: s.by_category.length - 8 })}</button>{/if}
-      {:else}<p class="empty">{t("noSpending")}</p>{/if}
+      {:else}<div class="empty"><EmptyArt kind="receipt" /><p>{t("noSpending")}</p></div>{/if}
     </section>
     <section class="card" aria-labelledby="byv">
       <header><h3 id="byv">{t("byVendor")}</h3><span class="faint">{t("moveHint")}</span></header>

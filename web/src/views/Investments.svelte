@@ -10,6 +10,7 @@
   import Sheet from "../components/Sheet.svelte";
   import { openExternal } from "../lib/platform";
   import Icon from "../components/Icon.svelte";
+  import EmptyArt from "../components/EmptyArt.svelte";
   import BarList from "../components/BarList.svelte";
 
   let holdings = $state<any[]>([]);
@@ -189,7 +190,7 @@
         </tbody>
       </table></div>
     {:else}
-      <div class="empty"><p>{t("noHoldings")}</p><button class="btn primary" onclick={() => edit()}>{t("addHolding")}</button></div>
+      <div class="empty"><EmptyArt kind="chart" /><p>{t("noHoldings")}</p><button class="btn primary" onclick={() => edit()}>{t("addHolding")}</button></div>
     {/if}
   </section>
   <section class="card" aria-labelledby="alloc">

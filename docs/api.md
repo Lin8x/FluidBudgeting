@@ -47,7 +47,7 @@ Every command the apps use is available through `call`: `list`, `put`, `patch`, 
 `overview`, `net_worth`, `spending`, `monthly`, `budgets`, `recurring`, `forecast`, `txns`,
 `vendors`, `move_vendor`, `set_txn_category`, `import`, `export_json`, `export_csv`,
 `backup_create`, `backup_verify`, `backup_restore`, `settings`, `set_setting`, `diagnostics`,
-`dashboard`, `economy` (`salary`), `goals`, `compare` (`period`: `month`, `last_month`,
+`dashboard`, `economy` (`salary`), `onboarding_preview` (`profile`: what a profile would unlock, without saving it), `goals`, `compare` (`period`: `month`, `last_month`,
 `month_yoy`, `ytd`), `stats`, `features`, `set_feature` (`id`, `on`), `debts` (`extra`),
 `survivability` (`salary`), `apply_standards`, `dismiss_tip` (`id`), `set_random` (`id`,
 `value`: `yes`, `no` or empty), `decoy_vendors`, and `set_decoy` (`pass`, `source`: `real` or

@@ -13,6 +13,8 @@
   import Expand from "../components/Expand.svelte";
   import PaceChart from "../components/PaceChart.svelte";
   import { toneColor, toneWeight } from "../lib/tone";
+  import { countUp } from "../lib/motion";
+  const whole = (v: number) => money(v, { cents: false });
 
   const PERIODS = ["month", "month_yoy", "30d", "3m", "ytd"];
   let period = $state<string>(PERIODS.includes(ui.settings.compare_period) ? ui.settings.compare_period : "month");
@@ -102,28 +104,32 @@
     <div class="glance">
       <button class="gt" onclick={() => go("accounts")} style:--tone={toneColor(nw.change, Math.max(10000, Math.abs(nw.net) * 0.02))}>
         <span class="gl">{t("brief.netWorth")}</span>
-        <span class="gv num">{money(nw.net, { cents: false })}</span>
+        <span class="gv num" use:countUp={{ value: nw.net, format: whole }}></span>
         <span class="gd">{#if nw.change}<span class="ar">{nw.change > 0 ? "▲" : "▼"}</span> {money(Math.abs(nw.change), { cents: false })}{:else}{t("brief.flat")}{/if} <span class="faint">{t("brief.thisWeek")}</span></span>
       </button>
       <button class="gt" onclick={() => go("spending")} style:--tone={spendTone(sp)}>
         <span class="gl">{t("brief.spent")}</span>
-        <span class="gv num">{money(sp.now, { cents: false })}</span>
+        <span class="gv num" use:countUp={{ value: sp.now, format: whole }}></span>
         <span class="gd">{#if sp.diff}<span class="ar">{sp.diff > 0 ? "▲" : "▼"}</span> {sp.pct != null ? Math.abs(Math.round(sp.pct)) + "%" : money(Math.abs(sp.diff), { cents: false })}{:else}{t("brief.flat")}{/if} <span class="faint">{t("brief.vsShort")} {sp.then_label}</span></span>
       </button>
       {#if sp.pending.total > 0}
         <button class="gt" onclick={() => go("transactions")} style:--tone="var(--warn)">
           <span class="gl">{t("brief.pendingTitle")}</span>
-          <span class="gv num">{money(sp.pending.total, { cents: false })}</span>
+          <span class="gv num" use:countUp={{ value: sp.pending.total, format: whole }}></span>
           <span class="gd"><span class="faint">{t("brief.projected", { amount: money(sp.pending.projected, { cents: false }) })}</span></span>
         </button>
       {/if}
       {#if nw.utilization != null}
         <button class="gt" onclick={() => go("accounts")} style:--tone={toneColor(30 - nw.utilization, 30)}>
           <span class="gl">{t("brief.cardUse")}</span>
-          <span class="gv num">{Math.round(nw.utilization)}%</span>
+          <span class="gv num" use:countUp={{ value: Math.round(nw.utilization), format: (v) => v + "%" }}></span>
           <span class="meter-g"><i style:width="{Math.min(100, nw.utilization)}%"></i><s></s></span>
         </button>
       {/if}
+    </div>
+  {:else}
+    <div class="glance" aria-busy="true" aria-label={t("loading")}>
+      {#each [0, 1, 2, 3] as k (k)}<div class="gt sk"><span class="skel" style="height:10px;width:50%"></span><span class="skel" style="height:22px;width:70%"></span><span class="skel" style="height:10px;width:40%"></span></div>{/each}
     </div>
   {/if}
 
@@ -292,7 +298,11 @@
   .gt { all: unset; box-sizing: border-box; text-align: left; justify-items: start; cursor: pointer; display: grid; gap: 2px; padding: 14px 16px 14px 18px; border-radius: var(--radius); background: var(--card); border: 0.5px solid var(--line); box-shadow: var(--shadow); position: relative; overflow: hidden; }
   .gt::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--tone, var(--line-strong)); }
   .gt::after { content: ""; position: absolute; inset: 0; background: linear-gradient(135deg, color-mix(in srgb, var(--tone, transparent) 10%, transparent), transparent 60%); pointer-events: none; }
-  .gt:hover { border-color: var(--line-strong); }
+  .gt:hover { border-color: var(--line-strong); transform: translateY(-1px); box-shadow: var(--lift); }
+  .gt { transition: transform var(--t-fast) var(--ease-out), box-shadow var(--t-base), border-color var(--t-fast); animation: rise var(--t-slow) var(--ease-out) both; }
+  .gt:nth-child(2) { animation-delay: 50ms; } .gt:nth-child(3) { animation-delay: 100ms; } .gt:nth-child(4) { animation-delay: 150ms; }
+  .gt.sk { gap: 8px; cursor: default; }
+  .brief > :global(.card) { animation: rise var(--t-slow) var(--ease-out) both; animation-delay: 120ms; }
   .gt:focus-visible { outline: 2px solid var(--accent); }
   .gl { font-size: 12px; font-weight: 600; color: var(--text-2); }
   .gv { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
@@ -300,7 +310,7 @@
   .gd .faint { font-weight: 500; }
   .gd .ar { font-size: 10px; }
   .meter-g { position: relative; display: block; justify-self: stretch; width: 100%; height: 7px; border-radius: 4px; background: var(--track); margin-top: 6px; }
-  .meter-g i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--tone); }
+  .meter-g i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--tone); transform-origin: left; animation: grow 800ms var(--ease-out) both; transition: width var(--t-slow) var(--ease-out); }
   .meter-g s { position: absolute; left: 30%; top: -3px; bottom: -3px; width: 1.5px; background: var(--text-3); }
   .period button { padding: 4px 12px; white-space: nowrap; }
   .gear { display: none; }
@@ -312,10 +322,11 @@
   .part :global(.lead) { font-size: 18px; line-height: 1.5; margin: 4px 0 12px; }
   .part :global(p) { line-height: 1.6; }
   .part :global(b) { font-weight: 650; }
-  .stack { display: flex; gap: 2px; height: 26px; margin: 14px 0 4px; }
+  .stack { display: flex; gap: 2px; height: 26px; margin: 14px 0 4px; transform-origin: left; animation: grow 800ms var(--ease-out) both; }
   .seg.period { flex-wrap: wrap; max-width: 100%; }
   @media (max-width: 760px) { .seg.period { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; justify-self: stretch; } .seg.period button { flex: none; } }
-  .seg-b { all: unset; flex-basis: 0; min-width: 3px; cursor: pointer; }
+  .seg-b { all: unset; flex-basis: 0; min-width: 3px; cursor: pointer; transition: flex-grow var(--t-slow) var(--ease-out), transform var(--t-fast), filter var(--t-fast); }
+  .seg-b:hover { transform: scaleY(1.2); }
   .seg-b:first-child { border-radius: 6px 0 0 6px; } .seg-b:last-child { border-radius: 0 6px 6px 0; }
   .seg-b:hover, .seg-b:focus-visible { filter: brightness(1.1); outline: 2px solid var(--text); outline-offset: 1px; }
   .stack-tip { font-size: 12.5px; margin: 0 0 6px; min-height: 18px; }

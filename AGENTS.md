@@ -39,7 +39,8 @@
     stands for (paths or globs), and short notes on the decisions the maintainer made
   * `mockups/README.md` lists all mockups and explains this process
 * Keep mockups current:
-  * when you build the real screen, list its files in `mockup.json`
+  * when you build the real screen, list its files in `mockup.json` and set `checked_at` to that
+    commit
   * if the real UI changes later, update the mockup to match (and republish it), or mark it
     `superseded` with a pointer to its replacement
 * `scripts/mockup-status.sh` shows which mockups are current and which are stale. Run it before

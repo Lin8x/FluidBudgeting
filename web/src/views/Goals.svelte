@@ -6,6 +6,8 @@
   import Sheet from "../components/Sheet.svelte";
   import Icon from "../components/Icon.svelte";
   import Delta from "../components/Delta.svelte";
+  import EmptyArt from "../components/EmptyArt.svelte";
+  import { milestone, confettiAt } from "../lib/motion";
 
   const KINDS = ["save", "spend_less", "pay_off", "net_worth", "invest"];
   const PERIODS = ["month", "last_month", "month_yoy", "ytd"];
@@ -22,7 +24,19 @@
 
   $effect(() => {
     ui.rev;
-    call("goals").then((g) => (goals = g));
+    call("goals").then((g) => {
+      goals = g;
+      // Celebrate a goal that crossed 50%, 75% or 100% since you last looked.
+      for (const x of g) {
+        if (x.archived || x.kind === "spend_less") continue;
+        const m = milestone(x.id, x.progress);
+        if (m) {
+          setTimeout(() => confettiAt(document.querySelector(`[data-goal="${x.id}"]`)), 500);
+          toast(m === 100 ? t("goals.reached", { name: x.name }) : t("goals.milestone", { pct: m, name: x.name }));
+          break;
+        }
+      }
+    });
     call("list", { kind: "category" }).then((c) => (cats = c.sort((a: any, b: any) => a.name.localeCompare(b.name))));
     call("list", { kind: "account" }).then((a) => (accounts = a));
   });
@@ -95,7 +109,7 @@
       </div>
     </section>
   {:else}
-    <div class="card empty span2"><Icon name="flag" size={28} /><p>{t("goals.none")}</p><p class="faint small">{t("goals.ideas")}</p><button class="btn primary" onclick={() => edit()}>{t("goals.add")}</button></div>
+    <div class="card empty span2"><EmptyArt kind="target" /><p>{t("goals.none")}</p><p class="faint small">{t("goals.ideas")}</p><button class="btn primary" onclick={() => edit()}>{t("goals.add")}</button></div>
   {/each}
 </div>
 {/if}

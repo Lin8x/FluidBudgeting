@@ -258,6 +258,12 @@ final class Store: ObservableObject {
 
     var biometricsEnabled: Bool { Keychain.hasBiometric }
 
+    /// The device has Face ID, Touch ID or Optic ID set up.
+    var biometricsAvailable: Bool {
+        var err: NSError?
+        return LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &err)
+    }
+
     func enableBiometrics() async throws {
         let ctx = LAContext()
         var err: NSError?

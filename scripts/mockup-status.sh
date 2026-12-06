@@ -6,8 +6,9 @@
 #   --strict   exit 1 if any mockup is stale (for CI or a pre-push hook)
 #
 # A mockup is stale when any real source file it stands for (mockup.json "sources", paths or
-# globs) has changed since the commit it was approved at (or, for a draft, drawn from), including
-# uncommitted changes. Stale mockups are not a reliable reference: check the real app, then
+# globs) has changed since the commit it was last checked against the real app ("checked_at",
+# set when the real screens are built or the mockup is updated), else since the commit it was
+# approved at or drawn from ("commit"), including uncommitted changes. Stale mockups are not a reliable reference: check the real app, then
 # update and republish the mockup, or mark it superseded. See mockups/README.md.
 source "$(dirname "$0")/lib.sh"
 json=0; strict=0; names=()
@@ -44,7 +45,7 @@ for (const name of dirs) {
     rows.push({ ...row, state: "broken", problems: ["mockup.json does not parse: " + e.message] });
     continue;
   }
-  Object.assign(row, { title: m.title || name, status: m.status || "draft", artifact: m.artifact || "", commit: m.commit || "", approved_on: m.approved_on || "", superseded_by: m.superseded_by || "" });
+  Object.assign(row, { title: m.title || name, status: m.status || "draft", artifact: m.artifact || "", commit: m.commit || "", approved_on: m.approved_on || "", checked_at: m.checked_at || "", superseded_by: m.superseded_by || "" });
   for (const f of ["index.html", "app.js"]) if (!fs.existsSync(path.join("mockups", name, f))) row.problems.push(`missing ${f}`);
   if (!row.artifact) row.problems.push("no artifact link");
   if (row.status === "superseded") {
@@ -53,12 +54,13 @@ for (const name of dirs) {
     const sources = m.sources || [];
     if (!sources.length) row.problems.push("no sources listed");
     let known = false;
-    if (row.commit) {
-      try { git("cat-file", "-e", row.commit + "^{commit}"); known = true; } catch { row.problems.push(`commit ${row.commit} is not in this clone (try git fetch)`); }
+    const base = row.checked_at || row.commit;
+    if (base) {
+      try { git("cat-file", "-e", base + "^{commit}"); known = true; } catch { row.problems.push(`commit ${base} is not in this clone (try git fetch)`); }
     } else row.problems.push("no commit recorded");
     if (known && sources.length) {
       const specs = sources.map((s) => ":(glob)" + s);
-      const out = git("diff", "--name-only", row.commit, "--", ...specs);
+      const out = git("diff", "--name-only", base, "--", ...specs);
       const untracked = git("ls-files", "--others", "--exclude-standard", "--", ...specs);
       row.changed = [...new Set([...out.split("\n"), ...untracked.split("\n")].filter(Boolean))];
       if (row.changed.length) row.state = "stale";
@@ -82,6 +84,7 @@ if (asJson) {
     if (r.artifact) console.log(`  ${r.artifact}`);
     if (r.status === "approved") console.log(`  approved ${r.approved_on || "?"} at ${(r.commit || "?").slice(0, 10)}`);
     else if (r.commit && r.state !== "superseded") console.log(`  drawn from ${r.commit.slice(0, 10)}`);
+    if (r.checked_at && r.state !== "superseded") console.log(`  matches the real app as of ${r.checked_at.slice(0, 10)}`);
     if (r.superseded_by) console.log(`  replaced by ${r.superseded_by}`);
     if (r.changed.length) {
       console.log(`  ${r.changed.length} real file(s) changed since then. Check the real app before trusting this mockup:`);

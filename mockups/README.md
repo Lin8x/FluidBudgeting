@@ -11,7 +11,7 @@ iPhone and iPad.
 
 | Mockup | What it covers | Status | Link |
 |---|---|---|---|
-| [onboarding-motion](onboarding-motion/) | Upgraded first-run onboarding, guided tour, and motion and visuals around the app | draft | [Open](https://claude.ai/artifact/HjtBaevRAFyfMPyx9kmhFo) |
+| [onboarding-motion](onboarding-motion/) | Upgraded first-run onboarding, guided tour, and motion and visuals around the app | approved 2026-12-06 | [Open](https://claude.ai/artifact/HjtBaevRAFyfMPyx9kmhFo) |
 
 Run `scripts/mockup-status.sh` to see which are current and which are stale.
 
@@ -28,7 +28,8 @@ Run `scripts/mockup-status.sh` to see which are current and which are stale.
    the same link. Repeat until the maintainer clearly says it's approved.
 4. **Record the approval** in `mockup.json`: status `approved`, the date, the app version and the
    commit. Add the decisions the maintainer made to `notes`.
-5. **Build the real screens**, then list their files in `sources` in `mockup.json`.
+5. **Build the real screens**, then list their files in `sources` in `mockup.json` and set
+   `checked_at` to the commit that has them.
 6. **Keep it current.** If the real UI changes later, update the mockup to match and republish it,
    or set status `superseded` with `superseded_by` pointing at its replacement.
 
@@ -46,6 +47,7 @@ platform's current conventions (Material 3, Apple HIG, Fluent) and offer a refre
   "approved_on": "2026-12-06 or null",
   "app_version": "0.7.1",
   "commit": "the commit it was approved at (for a draft: the commit it was drawn from)",
+  "checked_at": "the commit where the real screens last matched it (set when you build or update)",
   "screens": ["The screens and states it stands for"],
   "sources": ["web/src/views/Onboarding.svelte", "apps/ios/**/OnboardingView.swift"],
   "superseded_by": "other-mockup (only when superseded)",
@@ -53,6 +55,8 @@ platform's current conventions (Material 3, Apple HIG, Fluent) and offer a refre
 }
 ```
 
-`sources` are paths or git globs. A mockup is **stale** when any of them changed since `commit`.
+`sources` are paths or git globs. A mockup is **stale** when any of them changed since
+`checked_at` (or `commit` when there is no `checked_at`). After building the real screens, or
+after updating the mockup to match a change, set `checked_at` to that commit.
 
 Screenshots go in `mockups/<name>/screenshots/`.
