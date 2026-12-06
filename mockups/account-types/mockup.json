@@ -1,10 +1,10 @@
 {
   "title": "Account types, net worth by type and advice from the account mix",
   "artifact": "https://claude.ai/artifact/LycFzohNbhiZBcVoPXDWGr",
-  "status": "draft",
-  "approved_on": null,
+  "status": "approved",
+  "approved_on": "2026-12-06",
   "app_version": "0.7.1",
-  "commit": "87b659173b425134f1894d0aa8830ced0ad975b7",
+  "commit": "450e8440b7c8f5123aec38940695108a8c800393",
   "screens": [
     "Wealth > Accounts: accounts grouped by type, type chips, emergency fund tag",
     "Add / edit account sheet with the full type picker, purpose for cash, contributions for retirement and HSA, APR for debts",
@@ -20,6 +20,8 @@
     "apps/ios/FluidBudgeting/Sources/Views/AccountsView.swift"
   ],
   "notes": [
-    "Draft 1, 2026-12-06: about 45 account types in 7 sections; emergency fund modelled as a purpose on a cash account rather than a type; advice in a Wealth tab plus top moves on Home."
+    "Draft 1, 2026-12-06: about 45 account types in 7 sections; emergency fund modelled as a purpose on a cash account rather than a type; advice in a Wealth tab plus top moves on Home.",
+    "Fixed in the mockup on 2026-12-06 at Dan's request: Save now closes the edit sheet.",
+    "Approved by Dan on 2026-12-06 (\"overall looks perfect lets add it in\"), with Save closing the sheet. Emergency fund stays a purpose tag on cash accounts; advice lives in a Wealth tab with top moves on Home."
   ]
 }

@@ -338,7 +338,7 @@ function placeholder() {
 
 // ---------- sheets ----------
 function openSheet(s) { S.sheet = s; S.picker = false; renderSheet(); }
-function closeSheet() { const sh = $(".sheet", screen); if (!sh) return; sh.classList.add("out"); $(".sheet-scrim", screen)?.remove(); setTimeout(() => { sh.remove(); S.sheet = null; }, 200); }
+function closeSheet() { S.sheet = null; S.picker = false; const sh = $(".sheet", screen); if (!sh) return; sh.classList.add("out"); $(".sheet-scrim", screen)?.remove(); setTimeout(() => sh.remove(), 200); }
 function renderSheet() {
   $$(".sheet, .sheet-scrim", screen).forEach((e) => e.remove());
   if (!S.sheet) return;
