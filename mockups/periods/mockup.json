@@ -1,0 +1,34 @@
+{
+  "title": "Spending by month, quarter, year and custom ranges, comparisons between periods, and actions in Transactions, Budgets and Home",
+  "artifact": "https://claude.ai/artifact/BPyAnH3pgu44iVTyQa8Zz8",
+  "status": "draft",
+  "approved_on": null,
+  "app_version": "0.8.1",
+  "commit": "9b10ef82a0127416851708fe6a5438e2fd149099",
+  "screens": [
+    "Spending: Month / Quarter / Year / Custom, step back and forward, jump to any month or year, custom range presets",
+    "Spending: compare with previous period, same period last year, average of last 3, or a picked period; deltas on every figure and category",
+    "Spending: day-by-day cumulative chart for short periods, month bars with ghost comparison bars for long ones",
+    "Category sheet: 12-month history, top vendors, see transactions, set a budget from the 3-month average",
+    "Transactions: shared period, search, category/account/needs-a-category filters, multi-select bulk actions with Undo",
+    "Edit / add transaction sheet: direction, category grid, split across categories, apply to all from vendor, don't count as spending, note",
+    "Sort all again: keep my choices or start fresh, preview of moves, Undo",
+    "Budgets: month navigation, pace marker, steppers, use 3-month average, roll over leftovers, budgets for unbudgeted spending, fill from averages",
+    "Home: quick actions (add, review, compare months, budgets) and this month vs the same days last month",
+    "States: two years of data, new user, loading, empty period"
+  ],
+  "sources": [
+    "web/src/views/Spending.svelte",
+    "web/src/views/Transactions.svelte",
+    "web/src/views/Budgets.svelte",
+    "web/src/views/Overview.svelte",
+    "apps/ios/FluidBudgeting/Sources/Views/SpendingView.swift",
+    "apps/ios/FluidBudgeting/Sources/Views/TransactionsView.swift",
+    "apps/ios/FluidBudgeting/Sources/Views/BudgetsView.swift",
+    "apps/ios/FluidBudgeting/Sources/Views/OverviewView.swift"
+  ],
+  "notes": [
+    "Draft 1, 2026-12-07: one period shared by Spending, Transactions and Budgets; a period still under way is compared over the same number of days; default comparison is the previous period.",
+    "Shipped without a mockup in the same branch: Settings opens on General; new categories; about 650 more known companies and purchase types; the recategorize core command."
+  ]
+}

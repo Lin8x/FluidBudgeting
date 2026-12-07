@@ -13,6 +13,7 @@ iPhone and iPad.
 |---|---|---|---|
 | [onboarding-motion](onboarding-motion/) | Upgraded first-run onboarding, guided tour, and motion and visuals around the app | approved 2026-12-06 | [Open](https://claude.ai/artifact/HjtBaevRAFyfMPyx9kmhFo) |
 | [account-types](account-types/) | Account types (checking, HYSA, 401(k), Roth IRA, HSA, debts and more), net worth split by type, tax and access, and advice from the account mix | draft | [Open](https://claude.ai/artifact/LycFzohNbhiZBcVoPXDWGr) |
+| [periods](periods/) | Spending by month, quarter, year and custom ranges with comparisons; bulk edits, splits, re-sorting and budget actions | draft | [Open](https://claude.ai/artifact/BPyAnH3pgu44iVTyQa8Zz8) |
 
 Run `scripts/mockup-status.sh` to see which are current and which are stale.
 
