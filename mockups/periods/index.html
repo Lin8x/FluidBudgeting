@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Periods and actions mockup</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="bar" aria-label="Mockup controls">
+  <span class="brand">
+    <svg width="22" height="22" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#1769e0"/><rect x="11" y="16" width="5" height="12" rx="2" fill="#fff"/><rect x="18" y="12" width="5" height="16" rx="2" fill="#fff"/><rect x="25" y="8" width="5" height="20" rx="2" fill="#fff"/><path d="M4 30c6-4 12 2 18-1s10-4 14-2v13H4z" fill="#2ed3a0"/></svg>
+    FluidBudgeting mockup <small>made-up data</small>
+  </span>
+  <span class="tag">Draft for review</span>
+  <div class="seg" id="data-seg" role="group" aria-label="Sample data">
+    <button data-data="full" aria-pressed="true">Two years of data</button>
+    <button data-data="new" aria-pressed="false">New user (6 weeks)</button>
+    <button data-data="loading" aria-pressed="false">Loading</button>
+  </div>
+  <span class="spacer"></span>
+  <div class="seg" id="device-seg" role="group" aria-label="Device">
+    <button data-device="desktop" aria-pressed="true">Desktop</button>
+    <button data-device="phone" aria-pressed="false">Phone</button>
+  </div>
+  <div class="seg" id="scheme-seg" role="group" aria-label="Appearance">
+    <button data-scheme="auto" aria-pressed="true">Auto</button>
+    <button data-scheme="light" aria-pressed="false">Light</button>
+    <button data-scheme="dark" aria-pressed="false">Dark</button>
+  </div>
+  <button class="btn small" id="restart">Start over</button>
+</header>
+
+<div class="wrap">
+  <div class="stage">
+    <div class="device" id="device" data-device="desktop" data-scheme="auto">
+      <div class="screen" id="screen"></div>
+    </div>
+  </div>
+  <aside class="notes">
+    <h2>Date ranges and actions: what to try</h2>
+    <ol>
+      <li><b>Spending</b>: pick <b>Month</b>, <b>Quarter</b>, <b>Year</b> or <b>Custom</b>, then step back and forward with the arrows (or ← and → on the keyboard). Click the period name to jump to any month or year.</li>
+      <li>Change <b>vs</b> to compare with the previous period, the same period last year, the average of the last 3, or any period you pick. Every number and category row shows the change.</li>
+      <li>Click a bar in the chart to open that month. Click a category for its 12-month history, top vendors and actions: see its transactions, set a budget from your average, or move a vendor.</li>
+      <li><b>Transactions</b> use the same period. Filter, search (<span class="kbd">/</span>), tick several and recategorize, mark as not spending or delete them at once, with Undo. Open one to edit it, split it across categories, or add a note.</li>
+      <li><b>Sort all again</b> (Transactions, top right) re-runs categorization over every transaction from the start, with a preview of what moves. <b>Keep my choices</b> leaves anything you set; <b>Start fresh</b> forgets those too. Try it: gym and daycare payments from 2025 move into the new Fitness and Childcare categories.</li>
+      <li><b>Add</b> a transaction from anywhere with <span class="kbd">N</span> or the + button on a phone.</li>
+      <li><b>Budgets</b>: step through months, adjust any amount in place, use your 3-month average, roll leftovers into next month, and add a budget for anything you spend on without one.</li>
+      <li><b>Home</b> now starts with quick actions, including <b>Review</b> for transactions the app couldn't sort.</li>
+    </ol>
+    <h3>Decisions for you</h3>
+    <ul>
+      <li><b>One period everywhere.</b> The period you pick on Spending carries over to Transactions and Budgets, so drilling in keeps your place. The alternative is each screen keeping its own.</li>
+      <li><b>Fair comparisons.</b> For a period still under way (December so far), the comparison uses the same number of days, so Dec 1–6 is compared with Nov 1–6, not all of November.</li>
+      <li><b>Default comparison</b> is the previous period. Same period last year could be the default instead, which is fairer for seasonal spending like December gifts.</li>
+    </ul>
+    <h3>Already shipped without a mockup</h3>
+    <ul>
+      <li>Settings opens on General.</li>
+      <li>About 650 more companies and many more purchase types (car rentals, auto shops, therapy, laundry, tutoring, florists and more) are recognized.</li>
+      <li>New categories: Legal, Government &amp; licenses, Loan payments, Childcare &amp; kids, Home &amp; repairs, Fitness (they show here with a "new" tag).</li>
+    </ul>
+    <p class="faint" style="margin-top:10px">The person, accounts and transactions are made up. Today is taken to be Sunday, December 6, 2026.</p>
+  </aside>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
