@@ -24,6 +24,27 @@ fn to_map<T: Serialize>(v: &T) -> Map<String, Value> {
     }
 }
 
+/// What running categorization again changed (or would change).
+#[derive(Debug, Default, Serialize)]
+pub struct Recategorized {
+    pub total: usize,
+    pub changed: usize,
+    /// From one category to another, most transactions first.
+    pub moves: Vec<Move>,
+    pub vendors_renamed: usize,
+    pub rules_cleared: usize,
+    pub overrides_cleared: usize,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Move {
+    pub from: String,
+    pub to: String,
+    pub count: usize,
+    /// Total size of the transactions moved, in cents.
+    pub amount: i64,
+}
+
 pub fn new_id() -> String {
     crate::rand_hex(8)
 }
@@ -152,6 +173,79 @@ impl Ledger {
         self.put(now_ms, RULE, vendor, &r)
     }
 
+    /// Run categorization again over every transaction, from the first one.
+    ///
+    /// Vendor names are worked out again from the raw payee, so companies the app has
+    /// learned since a transaction was imported are recognized. With `reset`, your own
+    /// choices go too (vendor rules and per-transaction categories) and everything is
+    /// sorted fresh; without it they are kept, following a vendor whose name changed.
+    /// With `apply` false nothing is written: the result previews what would change.
+    pub fn recategorize(&mut self, now_ms: u64, reset: bool, apply: bool) -> Recategorized {
+        let rules = self.rules();
+        let txns: Vec<Txn> = self.list(TXN);
+        let mut new_rules: HashMap<String, String> = if reset { HashMap::new() } else { rules.clone() };
+        let mut renamed: Vec<(String, String)> = Vec::new();
+        for t in &txns {
+            let v = vendor_key(&t.payee);
+            if v != t.vendor {
+                if let (false, Some(c)) = (reset, rules.get(&t.vendor)) {
+                    new_rules.entry(v.clone()).or_insert_with(|| c.clone());
+                }
+                renamed.push((t.id.clone(), v));
+            }
+        }
+        let renamed_map: HashMap<&str, &str> = renamed.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
+        let mut moves: BTreeMap<(String, String), (usize, i64)> = BTreeMap::new();
+        let mut out = Recategorized { total: txns.len(), ..Default::default() };
+        for t in &txns {
+            let before = self.category_of(t, &rules);
+            let mut t2 = t.clone();
+            if let Some(v) = renamed_map.get(t.id.as_str()) {
+                t2.vendor = v.to_string();
+            }
+            if reset && !t2.category.is_empty() {
+                t2.category.clear();
+                out.overrides_cleared += 1;
+            }
+            let after = self.category_of(&t2, &new_rules);
+            if before != after {
+                out.changed += 1;
+                let e = moves.entry((before, after)).or_default();
+                e.0 += 1;
+                e.1 += t.amount.abs();
+            }
+        }
+        out.vendors_renamed = renamed.len();
+        out.rules_cleared = if reset { rules.len() } else { 0 };
+        let mut mv: Vec<Move> = moves.into_iter().map(|((from, to), (count, amount))| Move { from, to, count, amount }).collect();
+        mv.sort_by(|a, b| b.count.cmp(&a.count).then(b.amount.cmp(&a.amount)));
+        out.moves = mv;
+        if apply {
+            for (id, v) in &renamed {
+                let mut m = Map::new();
+                m.insert("vendor".into(), Value::String(v.clone()));
+                self.patch(now_ms, TXN, id, &m);
+            }
+            if reset {
+                for t in txns.iter().filter(|t| !t.category.is_empty()) {
+                    let mut m = Map::new();
+                    m.insert("category".into(), Value::String(String::new()));
+                    self.patch(now_ms, TXN, &t.id, &m);
+                }
+                for k in rules.keys() {
+                    self.delete(now_ms, RULE, k);
+                }
+            } else {
+                for (k, c) in &new_rules {
+                    if !rules.contains_key(k) {
+                        self.move_vendor(now_ms, k, c);
+                    }
+                }
+            }
+        }
+        out
+    }
+
     /// Import rows into an account, skipping ones already present. Returns how many were new.
     pub fn import(&mut self, now_ms: u64, account: &str, rows: &[Imported]) -> usize {
         let existing: std::collections::HashSet<String> = self.list::<Txn>(TXN).into_iter().filter(|t| t.account == account).map(|t| t.external_id).collect();
@@ -235,6 +329,7 @@ impl Ledger {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn moving_a_vendor_recategorizes_history() {
@@ -271,5 +366,41 @@ mod tests {
         l.schema = 1;
         l.migrate(3000);
         assert!(l.get::<Category>(CATEGORY, "legal").is_none(), "a deleted category stays deleted");
+    }
+
+    #[test]
+    fn recategorize_relearns_vendors_and_can_start_fresh() {
+        let mut l = Ledger::with_defaults(1, 1000);
+        let rows = crate::import::parse_any(
+            "Date,Description,Amount\n2026-11-01,KWIK TRIP 1234,-40.00\n2026-11-02,Joe's Diner 12,-20.00\n2026-11-03,STARBUCKS 1,-5.00\n",
+            &Default::default(),
+        )
+        .unwrap();
+        l.import(1000, "acc", &rows);
+        // Pretend the first row was imported by an older version that didn't know the brand.
+        let kwik = l.list::<Txn>(TXN).into_iter().find(|t| t.payee.starts_with("KWIK")).unwrap();
+        let mut m = Map::new();
+        m.insert("vendor".into(), json!("kwik trip x"));
+        l.patch(1100, TXN, &kwik.id, &m);
+        l.move_vendor(1200, "kwik trip x", "shopping");
+        l.move_vendor(1200, "joe's diner", "travel");
+        let star = l.list::<Txn>(TXN).into_iter().find(|t| t.vendor == "starbucks").unwrap();
+        let mut m = Map::new();
+        m.insert("category".into(), json!("gifts"));
+        l.patch(1300, TXN, &star.id, &m);
+
+        // Keep my choices: the renamed vendor keeps its rule, nothing moves.
+        let keep = l.recategorize(2000, false, false);
+        assert_eq!((keep.total, keep.vendors_renamed, keep.changed), (3, 1, 0));
+        // Start fresh: everything is sorted by the app again.
+        let fresh = l.recategorize(2000, true, false);
+        assert_eq!((fresh.changed, fresh.rules_cleared, fresh.overrides_cleared), (3, 2, 1));
+        assert!(l.get::<Txn>(TXN, &kwik.id).unwrap().vendor == "kwik trip x", "a preview writes nothing");
+        l.recategorize(3000, true, true);
+        let rules = l.rules();
+        let cat = |id: &str| l.category_of(&l.get::<Txn>(TXN, id).unwrap(), &rules);
+        assert_eq!(cat(&kwik.id), "fuel");
+        assert_eq!(cat(&star.id), "coffee");
+        assert!(rules.is_empty());
     }
 }
