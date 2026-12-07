@@ -484,6 +484,11 @@ impl App {
                 l.move_vendor(now, s(v, "vendor"), s(v, "category"));
                 json!({"ok": true})
             }
+            "recategorize" => {
+                let reset = v.get("reset").and_then(|b| b.as_bool()).unwrap_or(false);
+                let apply = v.get("apply").and_then(|b| b.as_bool()).unwrap_or(false);
+                json!(l.recategorize(now, reset, apply))
+            }
             "set_txn_category" => {
                 let mut m = Map::new();
                 m.insert("category".into(), json!(s(v, "category")));
