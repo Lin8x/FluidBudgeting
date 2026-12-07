@@ -111,7 +111,22 @@ fn pct_text(p: f64) -> String {
 
 /// Categories you can choose to spend less on (not rent, taxes, insurance and the like).
 pub fn optional_category(c: &str) -> bool {
-    !matches!(c, "housing" | "taxes" | "income" | "transfers" | "utilities" | "insurance" | "health" | "childcare" | "education" | "fees")
+    !matches!(
+        c,
+        "housing"
+            | "taxes"
+            | "income"
+            | "transfers"
+            | "utilities"
+            | "insurance"
+            | "health"
+            | "childcare"
+            | "education"
+            | "fees"
+            | "legal"
+            | "government"
+            | "debt"
+    )
 }
 
 fn txn_json(t: &TxnView, names: &HashMap<String, String>, today: &str) -> Value {

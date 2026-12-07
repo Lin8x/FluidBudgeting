@@ -19,7 +19,7 @@
   const SECTIONS = ["general", "profile", "features", "security", "connections", "sync", "backup", "data", "updates", "diagnostics"] as const;
   const ICONS: Record<string, string> = { general: "settings", profile: "user", features: "toggle", security: "shield", connections: "bank", sync: "cloud", backup: "download", data: "import", updates: "sync", diagnostics: "info" };
   const deepLink = (SECTIONS as readonly string[]).includes(ui.settingsSection);
-  let section = $state<(typeof SECTIONS)[number]>(deepLink ? (ui.settingsSection as any) : "connections");
+  let section = $state<(typeof SECTIONS)[number]>(deepLink ? (ui.settingsSection as any) : "general");
   ui.settingsSection = "";
   // Phones show the list of sections first, then one section with a back button.
   let picking = $state(!deepLink);

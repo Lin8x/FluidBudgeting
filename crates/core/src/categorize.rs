@@ -103,7 +103,12 @@ const KEYWORDS: &[(&str, &str)] = &[
     ("grocery|groceries|supermarket|market|foods|farmers|produce|butcher|bakery", "groceries"),
     ("gas station|fuel|petro|shell oil|gasoline|chevron|exxon|sunoco|marathon|citgo|valero|wawa|racetrac", "fuel"),
     ("parking|toll|sunpass|e-zpass|transit|metro|bus|rail|uber|lyft|taxi|cab", "transport"),
-    ("auto repair|tire|car wash|jiffy|oil change|dmv|registration", "transport"),
+    ("attorney|law office|law firm|law group|lawyer|legal services|legalzoom|notary|paralegal|mediation|esq ", "legal"),
+    ("dmv|dept of motor|motor vehicle|passport|uscis|immigration|court|clerk of|city of|county of|state of|permit|license fee|vital records|social security admin", "government"),
+    ("auto repair|tire|car wash|jiffy|oil change|registration", "transport"),
+    ("daycare|day care|childcare|child care|preschool|nanny|babysit|after school|kindercare|bright horizons", "childcare"),
+    ("student loan|loan payment|loan pmt|navient|nelnet|mohela|sallie mae|auto loan|car payment|personal loan|affirm|klarna|afterpay", "debt"),
+    ("gym|fitness|yoga|pilates|crossfit|peloton|equinox|orangetheory|climbing", "fitness"),
     ("insurance|insur|geico|progressive|allstate|state farm|assurance", "insurance"),
     ("pharmacy|drug|medical|clinic|hospital|dental|dentist|doctor|urgent care|vision|optical|lab corp|labcorp|quest diag|health", "health"),
     ("coffee|cafe|espresso|roasters|tea house", "coffee"),
@@ -118,7 +123,8 @@ const KEYWORDS: &[(&str, &str)] = &[
     ("fee|overdraft|nsf|late charge|finance charge|interest charge|annual fee", "fees"),
     ("atm|cash withdrawal|withdrawal", "cash"),
     ("subscription|membership|monthly plan|premium", "subscriptions"),
-    ("store|shop|outlet|mall|boutique|depot|hardware|supply|electronics", "shopping"),
+    ("home depot|lowe's|hardware|plumbing|plumber|electrician|hvac|handyman|roofing|landscaping|lawn|pest control|cleaning service|maid service|locksmith|appliance repair", "home"),
+    ("store|shop|outlet|mall|boutique|depot|supply|electronics", "shopping"),
 ];
 
 /// Best guess for a payee no rule or dictionary knows, from words in the payee and memo.
@@ -244,8 +250,8 @@ pub const VENDORS: &[(&str, &str, &str)] = &[
     ("anthropic", "anthropic", "subscriptions"),
     ("patreon", "patreon", "subscriptions"),
     ("audible", "audible", "subscriptions"),
-    ("peloton", "peloton", "health"),
-    ("planet fitness", "planet fitness", "health"),
+    ("peloton", "peloton", "fitness"),
+    ("planet fitness", "planet fitness", "fitness"),
     ("cvs", "cvs", "health"),
     ("walgreens", "walgreens", "health"),
     ("rite aid", "rite aid", "health"),
@@ -262,9 +268,9 @@ pub const VENDORS: &[(&str, &str, &str)] = &[
     ("water", "water", "utilities"),
     ("rent", "rent", "housing"),
     ("mortgage", "mortgage", "housing"),
-    ("home depot", "home depot", "housing"),
-    ("lowe's", "lowe's", "housing"),
-    ("lowes", "lowe's", "housing"),
+    ("home depot", "home depot", "home"),
+    ("lowe's", "lowe's", "home"),
+    ("lowes", "lowe's", "home"),
     ("ikea", "ikea", "shopping"),
     ("best buy", "best buy", "shopping"),
     ("apple store", "apple store", "shopping"),
@@ -321,6 +327,26 @@ pub const VENDORS: &[(&str, &str, &str)] = &[
     ("coursera", "coursera", "education"),
     ("udemy", "udemy", "education"),
     ("tuition", "tuition", "education"),
+    ("legalzoom", "legalzoom", "legal"),
+    ("rocket lawyer", "rocket lawyer", "legal"),
+    ("uscis", "uscis", "government"),
+    ("dmv", "dmv", "government"),
+    ("us passport", "passport", "government"),
+    ("kindercare", "kindercare", "childcare"),
+    ("bright horizons", "bright horizons", "childcare"),
+    ("care.com", "care.com", "childcare"),
+    ("navient", "navient", "debt"),
+    ("nelnet", "nelnet", "debt"),
+    ("mohela", "mohela", "debt"),
+    ("sallie mae", "sallie mae", "debt"),
+    ("affirm", "affirm", "debt"),
+    ("klarna", "klarna", "debt"),
+    ("afterpay", "afterpay", "debt"),
+    ("equinox", "equinox", "fitness"),
+    ("orangetheory", "orangetheory", "fitness"),
+    ("24 hour fitness", "24 hour fitness", "fitness"),
+    ("angi", "angi", "home"),
+    ("terminix", "terminix", "home"),
 ];
 
 pub fn default_categories() -> Vec<Category> {
@@ -349,10 +375,16 @@ pub fn default_categories() -> Vec<Category> {
         c("travel", "Travel", "Lifestyle", "#40c8e0", "plane"),
         c("personal", "Personal care", "Lifestyle", "#ff8fab", "sparkle"),
         c("pets", "Pets", "Lifestyle", "#c69c6d", "paw"),
+        c("fitness", "Fitness", "Lifestyle", "#66d4cf", "heart"),
+        c("home", "Home & repairs", "Essentials", "#ac8e68", "house"),
+        c("childcare", "Childcare & kids", "Essentials", "#ffb340", "user"),
         c("education", "Education", "Growth", "#32ade6", "book"),
         c("gifts", "Gifts & giving", "Growth", "#ffd60a", "gift"),
         c("taxes", "Taxes", "Obligations", "#636366", "doc"),
         c("fees", "Fees", "Obligations", "#ff453a", "warn"),
+        c("legal", "Legal", "Obligations", "#8e6cef", "doc"),
+        c("government", "Government & licenses", "Obligations", "#5a7d9a", "flag"),
+        c("debt", "Loan payments", "Obligations", "#d0544c", "card"),
         c("cash", "Cash", "Other", "#34c759", "cash"),
         c("other", "Other", "Other", "#98989d", "dots"),
         c("income", "Income", "Income", "#30d158", "arrow-down"),
@@ -414,5 +446,21 @@ mod tests {
         assert_eq!(display_name("joe's diner"), "Joe's Diner");
         assert_eq!(builtin_category(&vendor_key("FIRST WATCH 123")), None);
         assert_eq!(builtin_category(&vendor_key("Yellow Taxi")), None);
+    }
+
+    #[test]
+    fn guesses_newer_categories() {
+        assert_eq!(guess_category("SMITH & JONES LAW FIRM", "", -50_000), Some("legal"));
+        assert_eq!(guess_category("CA DMV FEE", "", -9_000), Some("government"));
+        assert_eq!(guess_category("COUNTY OF TRAVIS PERMIT", "", -12_000), Some("government"));
+        assert_eq!(guess_category("SUNSHINE DAYCARE", "", -120_000), Some("childcare"));
+        assert_eq!(guess_category("NAVIENT STUDENT LOAN", "", -30_000), Some("debt"));
+        assert_eq!(guess_category("DOWNTOWN YOGA", "", -2_000), Some("fitness"));
+        assert_eq!(guess_category("ACE PLUMBING CO", "", -25_000), Some("home"));
+        assert_eq!(guess_category("IRS USATAXPYMT", "", -100_000), Some("taxes"));
+        let ids: Vec<String> = default_categories().into_iter().map(|c| c.id).collect();
+        for k in KEYWORDS.iter().map(|(_, c)| *c).chain(VENDORS.iter().map(|(_, _, c)| *c)) {
+            assert!(ids.iter().any(|i| i == k), "{k} is not a default category");
+        }
     }
 }

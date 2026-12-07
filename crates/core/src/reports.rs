@@ -199,7 +199,7 @@ fn compute_random_ids(l: &Ledger) -> std::collections::HashSet<String> {
         }
         let amt = -t.amount;
         let cat = l.category_of(t, &rules);
-        if amt < 4_000 || matches!(cat.as_str(), "housing" | "taxes" | "transfers" | "income" | "insurance" | "utilities") {
+        if amt < 4_000 || matches!(cat.as_str(), "housing" | "taxes" | "transfers" | "income" | "insurance" | "utilities" | "debt" | "childcare") {
             continue;
         }
         let near: Vec<i64> = by_vendor[t.vendor.as_str()]
