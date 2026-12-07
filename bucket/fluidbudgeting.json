@@ -1,12 +1,12 @@
 {
-    "version": "0.8.1",
+    "version": "0.9.0",
     "description": "Private, automatic budgeting",
     "homepage": "https://github.com/Lin8x/FluidBudgeting",
     "license": "Apache-2.0",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/Lin8x/FluidBudgeting/releases/download/v0.8.1/FluidBudgeting-windows-x64-portable.zip",
-            "hash": "37b1541c6f0bda7682ecabb293fd38c2cf16f30b5f033c78d9348fd6a9726eeb"
+            "url": "https://github.com/Lin8x/FluidBudgeting/releases/download/v0.9.0/FluidBudgeting-windows-x64-portable.zip",
+            "hash": "ab0db81ae0396a45976db0e11bffcf81c5574322c49103bd2a36411c626d53da"
         }
     },
     "pre_install": "Remove-Item \"$dir\\portable.txt\" -ErrorAction SilentlyContinue",
