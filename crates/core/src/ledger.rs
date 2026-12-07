@@ -9,7 +9,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, HashMap};
 
-pub const SCHEMA_VERSION: u32 = 1;
+pub const SCHEMA_VERSION: u32 = 2;
 
 #[derive(Clone, Debug, Default, Serialize, serde::Deserialize)]
 pub struct Ledger {
@@ -47,7 +47,9 @@ impl Ledger {
 
     /// Bring data written by an older version up to date. Each step is idempotent.
     pub fn migrate(&mut self, now_ms: u64) {
-        if self.schema < 1 {
+        // v1 seeded the first categories; v2 added Legal, Government, Childcare, Home, Loan
+        // payments and Fitness. Categories someone deleted or renamed keep their state.
+        if self.schema < 2 {
             for c in default_categories() {
                 if self.store.get(CATEGORY, &c.id).is_none() {
                     self.put(now_ms, CATEGORY, &c.id.clone(), &c);
@@ -256,5 +258,18 @@ mod tests {
         l.set_setting(3000, "features", serde_json::json!({"smart_categories": false}));
         let unknown = Txn { vendor: "zq holdings".into(), payee: "ZQ HOLDINGS DINER".into(), amount: -100, ..Default::default() };
         assert_eq!(l.category_of(&unknown, &Default::default()), "other");
+    }
+
+    #[test]
+    fn migration_adds_new_categories_but_keeps_deleted_ones_gone() {
+        let mut l = Ledger::new(1);
+        l.schema = 1;
+        l.migrate(1000);
+        assert!(l.get::<Category>(CATEGORY, "legal").is_some(), "v1 data gets the new categories");
+        let mut l = Ledger::with_defaults(1, 1000);
+        l.store.delete(2000, CATEGORY, "legal");
+        l.schema = 1;
+        l.migrate(3000);
+        assert!(l.get::<Category>(CATEGORY, "legal").is_none(), "a deleted category stays deleted");
     }
 }
