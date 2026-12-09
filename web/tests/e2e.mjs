@@ -35,6 +35,15 @@ try {
   const realNet = (await page.textContent("[data-nw]")).trim();
   console.log("real net worth:", realNet);
 
+  // Hide amounts from Home, then tap the dots to show them again (without leaving Home).
+  await page.click(".vh .eye");
+  if (!(await page.textContent("[data-nw]")).includes("•")) fail("hide amounts didn't mask net worth");
+  const nwBox = await page.locator(".glance .gv >> nth=0").boundingBox();
+  await page.mouse.click(nwBox.x + 6, nwBox.y + nwBox.height / 2);
+  await sleep(300);
+  if (!(await page.isVisible(".vh .eye"))) fail("tapping masked dots navigated away");
+  if ((await page.textContent("[data-nw]")).trim() !== realNet) fail("tapping masked dots didn't show amounts");
+
   for (const n of [2, 3, 4, 5, 6, 7, 8, 9, 1]) {
     await page.keyboard.press(`Control+${n}`);
     await sleep(300);

@@ -62,6 +62,32 @@ export function setHide(h: boolean): void {
   localStorage.setItem("fb.hide", h ? "1" : "0");
 }
 
+/** The mask that stands in for an amount while "Hide amounts" is on. */
+export const MASK = "•••••";
+
+/** Did this click land on masked dots? Tapping them shows amounts again. */
+export function onMask(e: MouseEvent): boolean {
+  const d = document as any;
+  let node: Node | null = null;
+  let off = -1;
+  if (d.caretPositionFromPoint) {
+    const c = d.caretPositionFromPoint(e.clientX, e.clientY);
+    if (c) (node = c.offsetNode), (off = c.offset);
+  } else if (d.caretRangeFromPoint) {
+    const r: Range | null = d.caretRangeFromPoint(e.clientX, e.clientY);
+    if (r) (node = r.startContainer), (off = r.startOffset);
+  }
+  if (node?.nodeType === Node.TEXT_NODE) {
+    // The caret sits between characters: the dot is on either side of it.
+    const s = node.textContent ?? "";
+    if (s[off] === "•" || s[off - 1] === "•") return true;
+    if (s.includes(MASK)) return false;
+  }
+  // Fallback: an element whose own text is only the mask (a table cell, a big figure).
+  const el = e.target as HTMLElement | null;
+  return !!el && el.childElementCount === 0 && el.textContent?.trim() === MASK;
+}
+
 /** The sidebar groups views into a few sections; each section shows its views as tabs. */
 export type Section = "home" | "activity" | "plan" | "wealth" | "insights" | "settings";
 export const SECTIONS: { id: Section; icon: string; views: { id: View; feature?: string[] }[] }[] = [

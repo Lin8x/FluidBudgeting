@@ -1,4 +1,4 @@
-import { ui } from "./state.svelte";
+import { ui, MASK } from "./state.svelte";
 
 const cache = new Map<string, Intl.NumberFormat>();
 function nf(currency: string, compact: boolean, cents: boolean): Intl.NumberFormat {
@@ -19,7 +19,7 @@ function nf(currency: string, compact: boolean, cents: boolean): Intl.NumberForm
 
 /** Format minor units. Respects "Hide amounts". */
 export function money(minor: number, opts: { cents?: boolean; compact?: boolean; sign?: boolean; currency?: string } = {}): string {
-  if (ui.hideAmounts) return "•••••";
+  if (ui.hideAmounts) return MASK;
   const v = minor / 100;
   // Compact only pays off from a thousand up; below that show whole units unless cents were asked for.
   const compact = !!opts.compact && Math.abs(v) >= 1000;
