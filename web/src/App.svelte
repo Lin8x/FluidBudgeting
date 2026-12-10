@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import * as core from "./lib/core";
-  import { ui, refresh, setHide, toast, SECTIONS, sectionOf, featureOn, type View, type Section } from "./lib/state.svelte";
+  import { ui, refresh, setHide, onMask, toast, SECTIONS, sectionOf, featureOn, type View, type Section } from "./lib/state.svelte";
   import { t } from "./lib/i18n";
   import { isMac, onPrivacyChange, isTauri, biometricAvailable } from "./lib/platform";
   import { runAuto, startAuto, stopAuto } from "./lib/automation";
@@ -124,6 +124,14 @@
     }
   }
 
+  // Tapping masked dots anywhere shows amounts again, without also opening what they sit in.
+  function revealOnTap(e: MouseEvent) {
+    if (!ui.hideAmounts || ui.locked || !onMask(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setHide(false);
+  }
+
   onMount(() => {
     core.boot().then(() => {
       ui.hasVault = core.status().has_vault;
@@ -147,7 +155,7 @@
   });
 </script>
 
-<svelte:window onkeydown={keys} onpointerdown={bump} />
+<svelte:window onkeydown={keys} onpointerdown={bump} onclickcapture={revealOnTap} />
 
 {#if !ui.ready}
   <div class="splash" aria-busy="true"></div>
@@ -168,7 +176,7 @@
       <div class="spacer"></div>
       <div class="foot">
         {#if !ui.online}<span class="chip">{t("offline")}</span>{/if}
-        <button class="icon-btn" onclick={() => setHide(!ui.hideAmounts)} title={t("hideAmounts")} aria-pressed={ui.hideAmounts}><Icon name={ui.hideAmounts ? "eyeoff" : "eye"} /></button>
+        <button class="icon-btn" onclick={() => setHide(!ui.hideAmounts)} title={ui.hideAmounts ? t("showAmounts") : t("hideAmounts")} aria-label={ui.hideAmounts ? t("showAmounts") : t("hideAmounts")} aria-pressed={ui.hideAmounts}><Icon name={ui.hideAmounts ? "eyeoff" : "eye"} /></button>
         <button class="icon-btn" data-tour="sync" onclick={syncNow} title={t("syncNow")} aria-label={t("syncNow")} disabled={syncing}><span class:spinning={syncing}><Icon name="sync" /></span></button>
         <button class="icon-btn" onclick={lockNow} title="{t('lockNow')} ({isMac ? '⌘' : 'Ctrl+'}L)"><Icon name="lock" /></button>
       </div>

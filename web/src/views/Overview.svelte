@@ -6,7 +6,7 @@
   import { call } from "../lib/core";
   import { money } from "../lib/format";
   import { t } from "../lib/i18n";
-  import { ui, refresh, toast, type View } from "../lib/state.svelte";
+  import { ui, refresh, toast, setHide, type View } from "../lib/state.svelte";
   import Icon from "../components/Icon.svelte";
   import Md from "../components/Md.svelte";
   import AskBox from "../components/AskBox.svelte";
@@ -100,6 +100,7 @@
 <div class="brief">
   <header class="vh">
     <h1>{t("home.title")}</h1>
+    <button class="icon-btn eye" aria-pressed={ui.hideAmounts} aria-label={ui.hideAmounts ? t("showAmounts") : t("hideAmounts")} title={ui.hideAmounts ? t("showAmounts") : t("hideAmounts")} onclick={() => { setHide(!ui.hideAmounts); if (ui.hideAmounts) toast(t("hideAmountsTap")); }}><Icon name={ui.hideAmounts ? "eyeoff" : "eye"} size={20} /></button>
     <button class="icon-btn gear" aria-label={t("nav.settings")} onclick={() => (ui.view = "settings")}><Icon name="settings" size={20} /></button>
     <div class="seg period" role="group" aria-label={t("home.compare")}>
       {#each PERIODS as p}<button aria-pressed={period === p} onclick={() => pick(p)}>{t("cmpp." + p)}</button>{/each}
