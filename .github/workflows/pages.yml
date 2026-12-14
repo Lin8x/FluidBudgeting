@@ -35,7 +35,7 @@ jobs:
             echo "on=false" >> "$GITHUB_OUTPUT"
             echo "::notice::GitHub Pages is off, so the web app and AltStore source weren't deployed. Turn it on in Settings > Pages > Source: GitHub Actions."
           fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.enabled.outputs.on == 'true'
         with: { ref: main }
       - uses: ./.github/actions/setup
@@ -72,9 +72,9 @@ jobs:
           [ -f site/updates/beta.json ] || echo '{"version":"0.0.0","platforms":{}}' > site/updates/beta.json
           git checkout -q -- packaging/nix/release.json 2>/dev/null || true
           touch site/.nojekyll
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
         if: steps.enabled.outputs.on == 'true'
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         if: steps.enabled.outputs.on == 'true'
         with: { path: site }
 
@@ -86,4 +86,4 @@ jobs:
     environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
     steps:
       - id: d
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
