@@ -1,0 +1,31 @@
+{
+  "title": "Layout follows the window: phone, medium, wide, very wide, short and very short layouts chosen from width and height, switching live",
+  "artifact": "https://claude.ai/artifact/8PNKSXm8EcM2ztUCZ9cArf",
+  "status": "draft",
+  "approved_on": null,
+  "app_version": "0.10.0",
+  "commit": "3393cc18df92046e1d0bb8d98961a4f4996fba61",
+  "screens": [
+    "App shell: sidebar, side rail or bottom bar chosen from the window size, with a top bar in phone and short layouts",
+    "Home: KPI row, 1 to 3 columns of cards, slim KPI strip when short",
+    "Activity > Transactions: list, detail and vendor history as 1, 2 or 3 panes",
+    "Wealth > Accounts: list, detail and recent activity as 1, 2 or 3 panes",
+    "Settings: section list and detail as 1 or 2 panes",
+    "Add transaction sheet: bottom sheet, dialog or full-height side sheet",
+    "On-screen keyboard, reduce motion, sample-data banner collapsing to a chip"
+  ],
+  "sources": [
+    "web/src/App.svelte",
+    "web/src/app.css",
+    "web/src/lib/layout.svelte.ts",
+    "web/src/views/Overview.svelte",
+    "web/src/views/Transactions.svelte",
+    "web/src/views/Accounts.svelte",
+    "web/src/views/Settings.svelte",
+    "apps/ios/FluidBudgeting/Sources/FluidBudgetingApp.swift",
+    "apps/ios/FluidBudgeting/Sources/Views/Common.swift"
+  ],
+  "notes": [
+    "Draft 1, 2026-12-21: breakpoints in one place (width 600/840/1200/1600, height 360/480/900); phone layout under 600 wide or phone-shaped (aspect 0.6 or narrower) up to 840; short (under 480 tall and wider than tall) uses a rail, slim top bar with tabs inline and side sheets; very short (under 360) also turns tabs into a menu; very wide adds a third pane and keeps content at 1760 max."
+  ]
+}
