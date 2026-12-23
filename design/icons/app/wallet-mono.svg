@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- One color, for themed Android icons, tinted iOS icons and the Linux symbolic icon. Plain paths, no masks: desktops recolor them. -->
+  <path d="M300 356V270Q300 216 354 216H670Q724 216 724 270V356Z"/>
+  <path d="M190 460Q190 396 254 396H770Q834 396 834 460V528H690Q612 528 612 606T690 684H834V740Q834 818 756 818H268Q190 818 190 740Z"/>
+  <rect x="654" y="570" width="180" height="72" rx="36"/>
+</svg>

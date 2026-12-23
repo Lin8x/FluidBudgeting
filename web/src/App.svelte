@@ -7,6 +7,8 @@
   import { runAuto, startAuto, stopAuto } from "./lib/automation";
   import { install, maybeAutoCheck, registerServiceWorker } from "./lib/updates";
   import Icon from "./components/Icon.svelte";
+  import Tile from "./components/Tile.svelte";
+  import { SECTION_COLOR } from "./lib/tiles";
   import Lock from "./views/Lock.svelte";
   import Overview from "./views/Overview.svelte";
   import Spending from "./views/Spending.svelte";
@@ -164,12 +166,12 @@
 {:else}
   <div class="window" class:nosidebar={!ui.sidebar}>
     <aside class="sidebar" aria-label={t("nav.label")}>
-      <div class="brand row"><img src="./icons/icon-192.png" alt="" width="22" height="22" /> <strong>FluidBudgeting</strong></div>
+      <div class="brand row"><img src="./icons/app/{ui.appIcon}.png" alt="" width="26" height="26" /> <strong>FluidBudgeting</strong></div>
       <nav bind:this={navEl}>
         {#if pill.h}<span class="pill" aria-hidden="true" style:top="{pill.top}px" style:height="{pill.h}px"></span>{/if}
         {#each nav as n, i}
           <button class="item" data-tour={n.id} aria-current={section?.id === n.id ? "page" : undefined} onclick={() => goSection(n.id)} title="{t('sec.' + n.id)} ({isMac ? '⌘' : 'Ctrl+'}{i + 1})">
-            <Icon name={n.icon} size={18} />{t("sec." + n.id)}
+            <Tile name={n.icon} color={SECTION_COLOR[n.id]} />{t("sec." + n.id)}
           </button>
         {/each}
       </nav>
@@ -233,7 +235,7 @@
 {/if}
 
 {#if ui.shielded && !ui.locked}
-  <div class="shield" aria-hidden="true"><img src="./icons/icon-192.png" alt="" width="64" height="64" /></div>
+  <div class="shield" aria-hidden="true"><img src="./icons/app/{ui.appIcon}.png" alt="" width="64" height="64" /></div>
 {/if}
 
 {#if ui.toast}
@@ -247,12 +249,10 @@
   .window.nosidebar .sidebar { visibility: hidden; }
   .sidebar { display: flex; flex-direction: column; background: var(--sidebar); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border-right: 0.5px solid var(--line-strong); padding: 14px 10px 10px; min-width: 0; overflow: hidden; }
   .brand { padding: 4px 8px 14px; gap: 8px; font-size: 13.5px; }
-  .brand img { border-radius: 6px; }
   nav { display: grid; gap: 2px; position: relative; }
   .pill { position: absolute; left: 0; right: 0; border-radius: 8px; background: var(--accent-soft); transition: top var(--t-base) var(--ease-out), height var(--t-base) var(--ease-out); }
   .item { position: relative; }
-  .item { display: flex; align-items: center; gap: 11px; width: 100%; border: 0; background: none; padding: 8px 12px; border-radius: 8px; color: var(--text); text-align: left; font-weight: 520; font-size: 14px; }
-  .item :global(svg) { color: var(--accent); }
+  .item { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; padding: 5px 10px; border-radius: 8px; color: var(--text); text-align: left; font-weight: 520; font-size: 14px; }
   .item:hover { background: var(--line); }
   .item[aria-current="page"], .item[aria-current="page"]:hover { background: none; }
   .foot { display: flex; gap: 2px; align-items: center; padding: 6px 4px 0; border-top: 0.5px solid var(--line); }
@@ -276,7 +276,7 @@
   .banner { background: var(--accent-soft); border-radius: 10px; padding: 8px 12px; margin-bottom: 14px; color: var(--text); }
   .tabbar { display: none; }
   .shield { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--bg); }
-  .shield img { border-radius: 16px; opacity: .8; }
+  .shield img { opacity: .8; }
   .toast { animation: toastIn var(--t-slow) var(--ease-spring) both; }
   @keyframes toastIn { from { opacity: 0; transform: translate(-50%, 20px) scale(0.96); } }
   .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 90; background: var(--text); color: var(--window); padding: 9px 16px; border-radius: 10px; box-shadow: var(--shadow); max-width: min(520px, 90vw); font-weight: 520; }

@@ -9,6 +9,9 @@
   import { PRESETS, testConnection, nextDue, type Target } from "../lib/backup";
   import { RELEASE_KEY_FINGERPRINT, APK_CERT_SHA256, OFFICIAL_WEB_ORIGINS } from "../lib/release";
   import { ago } from "../lib/format";
+  import AppIconPicker from "../components/AppIconPicker.svelte";
+  import Tile from "../components/Tile.svelte";
+  import { AVATARS, type TileColor } from "../lib/tiles";
   import Icon from "../components/Icon.svelte";
   import Strength from "../components/Strength.svelte";
   import Sheet from "../components/Sheet.svelte";
@@ -16,8 +19,9 @@
 
   let { onlock }: { onlock: () => void } = $props();
 
-  const SECTIONS = ["general", "profile", "features", "security", "connections", "sync", "backup", "data", "updates", "diagnostics"] as const;
-  const ICONS: Record<string, string> = { general: "settings", profile: "user", features: "toggle", security: "shield", connections: "bank", sync: "cloud", backup: "download", data: "import", updates: "sync", diagnostics: "info" };
+  const SECTIONS = ["general", "appearance", "profile", "features", "security", "connections", "sync", "backup", "data", "updates", "diagnostics"] as const;
+  const ICONS: Record<string, string> = { general: "settings", appearance: "brush", profile: "user", features: "toggle", security: "shield", connections: "bank", sync: "cloud", backup: "download", data: "import", updates: "sync", diagnostics: "info" };
+  const COLORS: Record<string, TileColor> = { general: "gray", appearance: "pink", profile: "blue", features: "green", security: "red", connections: "teal", sync: "indigo", backup: "orange", data: "purple", updates: "graphite", diagnostics: "gray" };
   const deepLink = (SECTIONS as readonly string[]).includes(ui.settingsSection);
   let section = $state<(typeof SECTIONS)[number]>(deepLink ? (ui.settingsSection as any) : "general");
   ui.settingsSection = "";
@@ -29,6 +33,7 @@
     document.getElementById("main")?.scrollTo(0, 0);
   }
   let s = $derived(ui.settings);
+  const avatar = $derived((AVATARS as readonly string[]).includes(s.avatar) ? (s.avatar as string) : "");
   let busy = $state("");
 
   async function set(key: string, value: unknown) {
@@ -292,7 +297,7 @@
 <div class="layout" class:picking>
   <nav class="sub" aria-label={t("nav.settings")}>
     {#each SECTIONS as id}
-      <button aria-current={section === id ? "page" : undefined} onclick={() => open(id)}><span class="ic"><Icon name={ICONS[id]} size={17} /></span><span class="lbl">{t("set." + id)}</span><span class="chev"><Icon name="chevron" size={14} /></span></button>
+      <button aria-current={section === id ? "page" : undefined} onclick={() => open(id)}>{#if id === "profile" && avatar}<img class="avatar" src="./art/avatars/{avatar}.svg" alt="" width="26" height="26" />{:else}<Tile name={ICONS[id]} color={COLORS[id]} />{/if}<span class="lbl">{t("set." + id)}</span><span class="chev"><Icon name="chevron" size={14} /></span></button>
     {/each}
     <div class="phone-actions">
       <button onclick={() => setHide(!ui.hideAmounts)}><span class="ic"><Icon name={ui.hideAmounts ? "eye" : "eyeoff"} size={17} /></span><span class="lbl">{ui.hideAmounts ? t("showAmounts") : t("hideAmounts")}</span></button>
@@ -305,7 +310,6 @@
     <h2 class="pane-title">{t("set." + section)}</h2>
     {#if section === "general"}
       <section class="card stack">
-        <div class="line"><span>{t("theme")}</span><div class="seg">{#each ["system", "light", "dark"] as th}<button aria-pressed={ui.theme === th} onclick={() => setTheme(th as any)}>{t("theme." + th)}</button>{/each}</div></div>
         <div class="line"><span>{t("currency")}</span><select value={s.currency} onchange={(e) => set("currency", (e.currentTarget as HTMLSelectElement).value)}>{#each ["USD", "EUR", "GBP", "CAD", "AUD", "JPY", "CHF", "INR", "MXN", "BRL", "SEK", "NOK", "DKK", "PLN", "NZD", "SGD", "HKD", "ZAR"] as c}<option>{c}</option>{/each}</select></div>
         <label class="line"><span>{t("hideAmounts")}<small>{t("hideAmountsHelp")}</small></span><input class="switch" type="checkbox" checked={ui.hideAmounts} onchange={(e) => setHide((e.currentTarget as HTMLInputElement).checked)} /></label>
         <div class="line"><span>{t("ob.replay")}<small>{t("ob.replayHelp")}</small></span><button class="btn" onclick={() => { ui.onboardingReplay = true; ui.onboarding = true; }}>{t("ob.replayBtn")}</button></div>
@@ -314,7 +318,24 @@
         <p class="faint small">{t("shortcuts")}</p>
       </section>
 
+    {:else if section === "appearance"}
+      <section class="card stack">
+        <div class="line"><span>{t("theme")}</span><div class="seg">{#each ["system", "light", "dark"] as th}<button aria-pressed={ui.theme === th} onclick={() => setTheme(th as any)}>{t("theme." + th)}</button>{/each}</div></div>
+      </section>
+      <section class="card stack">
+        <h2>{t("appIcon")}</h2>
+        <AppIconPicker />
+      </section>
+
     {:else if section === "profile"}
+      <section class="card stack">
+        <h2 id="avatar-title">{t("avatar")}</h2>
+        <div class="avatars" role="group" aria-labelledby="avatar-title">
+          {#each ["", ...AVATARS] as a}
+            <button aria-pressed={avatar === a} aria-label={t("avatar." + (a || "none"))} title={t("avatar." + (a || "none"))} onclick={() => set("avatar", a)}>{#if a}<img src="./art/avatars/{a}.svg" alt="" width="52" height="52" />{:else}<Tile name="user" color="blue" size={52} />{/if}</button>
+          {/each}
+        </div>
+      </section>
       <section class="card stack">
         <h2><Icon name="user" /> {t("prof.title")}</h2>
         <p class="muted">{t("prof.help")}</p>
@@ -612,11 +633,11 @@
   .flags { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 12px; }
   .vendors { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 4px 12px; max-height: 260px; overflow: auto; margin-top: 8px; }
   details summary { cursor: pointer; font-weight: 550; }
-  .layout { display: grid; grid-template-columns: 190px 1fr; gap: 18px; align-items: start; }
+  .layout { display: grid; grid-template-columns: 216px 1fr; gap: 18px; align-items: start; }
   .sub { display: grid; gap: 2px; position: sticky; top: 0; }
-  .sub button { text-align: left; border: 0; background: none; padding: 6px 10px; border-radius: 7px; font-weight: 500; color: var(--text); }
+  .sub button { display: flex; align-items: center; gap: 10px; text-align: left; border: 0; background: none; padding: 5px 8px; border-radius: 7px; font-weight: 500; color: var(--text); }
   .sub button:hover { background: var(--line); }
-  .sub button[aria-current="page"] { background: var(--accent); color: var(--on-accent); }
+  .sub button[aria-current="page"] { background: var(--accent-soft); font-weight: 600; }
   .pane { display: grid; gap: 14px; max-width: 760px; min-width: 0; }
   .line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; padding: 2px 0; border-bottom: 0.5px solid var(--line); }
   .line:last-of-type { border-bottom: 0; }
@@ -631,14 +652,19 @@
   .notes pre { white-space: pre-wrap; font: 12px/1.5 var(--font); color: var(--text-2); max-height: 220px; overflow: auto; }
   .fp { font: 11.5px var(--mono); word-break: break-all; text-align: right; }
   .presets .btn { height: 26px; font-size: 12px; }
-  .ic, .chev, .phone-actions, .back, .pane-title { display: none; }
+  .chev, .phone-actions, .back, .pane-title { display: none; }
+  .avatar { border-radius: 50%; flex: none; }
+  .avatars { display: flex; flex-wrap: wrap; gap: 8px; }
+  .avatars button { display: grid; border: 0; background: none; padding: 5px; border-radius: 18px; }
+  .avatars button:hover { background: var(--line); }
+  .avatars button[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
   @media (max-width: 760px) {
     .layout { grid-template-columns: minmax(0, 1fr); }
     .layout.picking .pane, .layout:not(.picking) .sub { display: none; }
     .sub { position: static; background: var(--card); border-radius: var(--radius); border: 0.5px solid var(--line); box-shadow: var(--shadow); padding: 4px 0; gap: 0; }
     .sub button { display: flex; align-items: center; gap: 12px; padding: 0 14px; min-height: 50px; border-radius: 0; font-size: 15px; border-bottom: 0.5px solid var(--line); }
     .sub button[aria-current="page"] { background: none; color: var(--text); }
-    .sub .ic { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); flex: none; }
+    .sub .ic { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); flex: none; }
     .sub .lbl { flex: 1; min-width: 0; }
     .sub .chev { display: block; color: var(--text-3); }
     .phone-actions { display: grid; margin-top: 10px; border-top: 6px solid var(--bg); }

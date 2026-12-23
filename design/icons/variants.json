@@ -1,0 +1,65 @@
+{
+  "_comment": "The app icons people can choose. background is the top and bottom color. object: color or mono (one-color wallet, with its own top and bottom color).",
+  "variants": {
+    "default": {
+      "background": [
+        "#ffffff",
+        "#d8e1ee"
+      ],
+      "object": "color"
+    },
+    "dark": {
+      "background": [
+        "#454a57",
+        "#12141a"
+      ],
+      "object": "color"
+    },
+    "ocean": {
+      "background": [
+        "#6fc3ff",
+        "#1b63d8"
+      ],
+      "object": "color"
+    },
+    "minimal": {
+      "background": [
+        "#58aefc",
+        "#0f56cf"
+      ],
+      "object": "mono",
+      "mono": [
+        "#ffffff",
+        "#dfe9f7"
+      ]
+    },
+    "mint": {
+      "background": [
+        "#8ff5d2",
+        "#0b9c80"
+      ],
+      "object": "color"
+    },
+    "sunset": {
+      "background": [
+        "#ffc06e",
+        "#ea5140"
+      ],
+      "object": "color"
+    },
+    "grape": {
+      "background": [
+        "#b59bff",
+        "#5a35d0"
+      ],
+      "object": "color"
+    },
+    "rose": {
+      "background": [
+        "#ffb3cd",
+        "#d8437c"
+      ],
+      "object": "color"
+    }
+  }
+}

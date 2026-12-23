@@ -14,6 +14,7 @@ export const isTauri = typeof window !== "undefined" && !!window.__TAURI_INTERNA
 export const isAndroid = /Android/i.test(navigator.userAgent);
 export const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 export const isMac = /Mac/i.test(navigator.platform);
+export const isWindows = /Windows/i.test(navigator.userAgent);
 export const kind: Kind = isTauri ? (isAndroid ? "android" : "desktop") : "web";
 
 async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {

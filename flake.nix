@@ -23,7 +23,7 @@
             };
             extraInstallCommands = ''
               install -Dm644 ${./packaging/linux/io.github.lin8x.fluidbudgeting.desktop} $out/share/applications/io.github.lin8x.fluidbudgeting.desktop
-              install -Dm644 ${./apps/desktop/src-tauri/icons/128x128 + "@2x.png"} $out/share/icons/hicolor/256x256/apps/io.github.lin8x.fluidbudgeting.png
+              mkdir -p $out/share/icons && cp -R ${./packaging/linux/icons/hicolor} $out/share/icons/hicolor
             '';
             meta = with pkgs.lib; {
               description = "Private, automatic budgeting";

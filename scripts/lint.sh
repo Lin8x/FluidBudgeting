@@ -16,6 +16,8 @@ if have shellcheck; then
   say "shellcheck"
   shellcheck -S warning install.sh scripts/*.sh apps/ios/scripts/*.sh
 fi
+say "icons"
+scripts/icons.sh --check
 say "secrets scan"
 # Private keys must never be committed.
 if git grep -nE -- '-----BEGIN (RSA |EC |OPENSSH |PGP )?PRIVATE KEY( BLOCK)?-----' -- ':!apps/desktop/src-tauri/tests/fixtures' >/dev/null; then

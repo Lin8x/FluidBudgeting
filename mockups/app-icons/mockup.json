@@ -1,10 +1,10 @@
 {
   "title": "App icon concepts, icon picker, and 3D icons inside the app",
   "artifact": "https://claude.ai/artifact/3kFyZPYUsoxntRtdVhQtHU",
-  "status": "draft",
-  "approved_on": null,
+  "status": "approved",
+  "approved_on": "2026-12-23",
   "app_version": "0.10.0",
-  "commit": "3393cc18df92046e1d0bb8d98961a4f4996fba61",
+  "commit": "2cbf4b0a1dd3249910992a3c92e9a15b792c525f",
   "screens": [
     "Eighteen app icon concepts: six bars, six wallets, six spending rings",
     "Settings > Appearance > App icon, with a note per platform on what can change, and the error when a switch fails",
@@ -13,22 +13,26 @@
     "Section tiles, flat toolbar icons, built-in avatars and empty-state art"
   ],
   "sources": [
-    "web/src/views/Settings.svelte",
-    "web/src/components/Icon.svelte",
+    "design/icons/app/*.svg",
+    "design/icons/variants.json",
+    "web/src/components/AppIconPicker.svelte",
+    "web/src/components/Tile.svelte",
     "web/src/components/EmptyArt.svelte",
-    "docs/images/logo.svg"
+    "web/src/lib/appicon.ts",
+    "web/src/lib/tiles.ts",
+    "web/src/views/Settings.svelte",
+    "apps/ios/FluidBudgeting/Sources/AppIcon.swift",
+    "apps/ios/FluidBudgeting/Sources/Views/Tiles.swift"
   ],
   "icon": {
-    "chosen": null,
-    "refine": [
-      "bars (from Tide)",
-      "wallet",
-      "spending ring"
-    ]
+    "chosen": "modern",
+    "name": "Modern wallet",
+    "source": "design/icons/app/wallet.svg"
   },
   "notes": [
     "Draft 1, 2026-12-23: twelve concepts on one shared frame, drawn in icons.js. Appearance becomes its own Settings section; Theme moves there from General.",
     "Round 2, 2026-12-23: Dan asked for more variations of Tide, the wallet and the spending ring, with \"no fluid things\". Water, waves and drops are gone everywhere, including the in-app art; the family look is now the frame, light and shadow. The first twelve are in git history.",
-    "No icon has been chosen yet. Record the choice in icon.chosen."
+    "Dan chose the Modern wallet on 2026-12-23 (\"modenr wallet\"). The picker, section tiles, avatars and empty-state art were built as shown with it.",
+    "Built 2026-12-23. There is no separate Light icon, because the default already is the light one. Minimal is a white wallet on blue instead of a dark one on white, so it stands apart from the default. The small versions are drawn on their own in design/icons/app/wallet-small.svg. scripts/icons.sh exports everything."
   ]
 }

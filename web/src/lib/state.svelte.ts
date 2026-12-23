@@ -1,4 +1,5 @@
 // App-wide UI state (Svelte 5 runes).
+import { savedIcon } from "./appicon";
 
 export type View = "overview" | "insights" | "goals" | "economy" | "moving" | "portfolio" | "transfers" | "spending" | "transactions" | "budgets" | "accounts" | "networth" | "advice" | "investments" | "forecast" | "apps" | "settings";
 
@@ -14,6 +15,8 @@ export const ui = $state({
   shielded: false,
   currency: "USD",
   theme: (localStorage.getItem("fb.theme") as "system" | "light" | "dark") ?? "system",
+  /** The chosen app icon, also shown inside the app. */
+  appIcon: savedIcon(),
   toast: "" as string,
   toastKind: "info" as "info" | "error",
   busy: "" as string,

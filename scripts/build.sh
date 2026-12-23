@@ -39,6 +39,7 @@ desktop() {
       cp packaging/linux/io.github.lin8x.fluidbudgeting.desktop packaging/linux/io.github.lin8x.fluidbudgeting.metainfo.xml install.sh LICENSE "$t/"
       sed -i "s/@VERSION@/$VERSION/; s/@DATE@/$(date +%F)/" "$t/io.github.lin8x.fluidbudgeting.metainfo.xml"
       cp apps/desktop/src-tauri/icons/128x128@2x.png "$t/icon.png"
+      cp -R packaging/linux/icons "$t/"
       tar -C "$(dirname "$t")" -czf "dist/FluidBudgeting-linux-$arch.tar.gz" FluidBudgeting
       ;;
     Darwin)

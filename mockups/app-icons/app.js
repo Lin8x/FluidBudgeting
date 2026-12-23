@@ -5,8 +5,8 @@
   const src = (id, o = {}) => (cache[id + JSON.stringify(o)] ??= uri(I.svg(id, o)));
   const pic = (u, w, alt = "", extra = "") => `<img src="${u}" width="${w}" height="${w}" alt="${alt}" style="${extra}">`;
   const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
-  const saved = store.get("fb.icons") || {};
-  const S = { id: I.list.some((c) => c.id === saved.id) ? saved.id : "pillars", likes: (saved.likes || []).filter((x) => I.list.some((c) => c.id === x)), alt: "default", plat: "macos", fail: false };
+  const saved = store.get("fb.icons.approved") || {};
+  const S = { id: I.list.some((c) => c.id === saved.id) ? saved.id : "modern", likes: (saved.likes || []).filter((x) => I.list.some((c) => c.id === x)), alt: "default", plat: "macos", fail: false };
   const name = (id) => I.list.find((c) => c.id === id).name;
 
   const G = {
@@ -17,7 +17,7 @@
   const tile = (g, c, w = 28) => pic(uri(I.tile(G[g], c, w * 2)), w);
   const SET = [["General", "sliders", "gray"], ["Appearance", "brush", "pink"], ["Profile", "user", "blue"], ["Features", "toggle", "green"], ["Security and privacy", "shield", "red"], ["Bank connections", "bank", "teal"], ["Sync and devices", "cloud", "indigo"], ["Backups", "download", "orange"], ["Import and export", "import", "purple"], ["About and updates", "sync", "graphite"], ["Diagnostics", "info", "gray"]];
   const NAV = [["Home", "home", "blue"], ["Activity", "activity", "orange"], ["Plan", "target", "red"], ["Wealth", "bank", "teal"], ["Insights", "sparkle", "purple"], ["Settings", "sliders", "gray"]];
-  const ALTS = [["default", "Default"], ["dark", "Dark"], ["light", "Light"], ["minimal", "Minimal"], ["ocean", "Ocean"], ["mint", "Mint"], ["sunset", "Sunset"], ["grape", "Grape"], ["rose", "Rose"]];
+  const ALTS = [["default", "Default"], ["dark", "Dark"], ["ocean", "Ocean"], ["minimal", "Minimal"], ["mint", "Mint"], ["sunset", "Sunset"], ["grape", "Grape"], ["rose", "Rose"]];
   const PLAT = {
     macos: ["macOS", "Changes the Dock icon while FluidBudgeting is open. macOS keeps the default icon in Finder, and in the Dock when the app is closed."],
     windows: ["Windows", "Changes the window and taskbar icon while the app is open. The Start menu and shortcuts keep the default icon."],
@@ -36,7 +36,7 @@
     picks();
   }
   function picks() { $("picks").textContent = `Main icon: ${name(S.id)}.` + (S.likes.length ? ` Refine: ${S.likes.map(name).join(", ")}.` : ""); $("copy").textContent = "Copy my picks"; }
-  const mark = () => store.set("fb.icons", { id: S.id, likes: S.likes });
+  const mark = () => store.set("fb.icons.approved", { id: S.id, likes: S.likes });
 
   function pickConcept(id, focus) {
     S.id = id; S.alt = "default"; mark();

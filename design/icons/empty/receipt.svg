@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="150 150 740 740">
+<defs>
+<filter id="sh" x="-30%" y="-30%" width="160%" height="170%">
+<feGaussianBlur in="SourceAlpha" stdDeviation="20"/>
+<feOffset dy="20" result="o"/>
+<feFlood flood-color="#07122b" flood-opacity=".34"/>
+<feComposite in2="o" operator="in"/>
+<feMerge>
+<feMergeNode/>
+<feMergeNode in="SourceGraphic"/>
+</feMerge>
+</filter>
+<filter id="sh2" x="-30%" y="-30%" width="160%" height="170%">
+<feGaussianBlur in="SourceAlpha" stdDeviation="9"/>
+<feOffset dy="8" result="o"/>
+<feFlood flood-color="#07122b" flood-opacity=".3"/>
+<feComposite in2="o" operator="in"/>
+<feMerge>
+<feMergeNode/>
+<feMergeNode in="SourceGraphic"/>
+</feMerge>
+</filter>
+<filter id="fs" x="-15%" y="-15%" width="130%" height="135%">
+<feGaussianBlur stdDeviation="14"/>
+</filter>
+<linearGradient id="pa" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#cfd3dd"/>
+<stop offset="0.12" stop-color="#ffffff"/>
+<stop offset="0.75" stop-color="#ffffff"/>
+<stop offset="1" stop-color="#e3e6ee"/>
+</linearGradient>
+<linearGradient id="sl" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#ffffff"/>
+<stop offset="0.5" stop-color="#dde2ec"/>
+<stop offset="1" stop-color="#9aa5ba"/>
+</linearGradient>
+<linearGradient id="r0" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#2f93f5" stop-opacity="0.75"/>
+<stop offset="1" stop-color="#2f93f5"/>
+</linearGradient>
+<linearGradient id="r1" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#ffb524" stop-opacity="0.75"/>
+<stop offset="1" stop-color="#ffb524"/>
+</linearGradient>
+<linearGradient id="r2" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#12b48f" stop-opacity="0.75"/>
+<stop offset="1" stop-color="#12b48f"/>
+</linearGradient>
+</defs>
+<g filter="url(#sh)">
+<rect x="216" y="222" width="592" height="150" rx="75" fill="url(#sl)"/>
+</g>
+<rect x="256" y="234" width="512" height="12" rx="6" fill="#fff"/>
+<rect x="284" y="292" width="456" height="34" rx="17" fill="#3d4358"/>
+<g filter="url(#sh)">
+<path d="M318 312H706V752L674 784L641.700 752L609.300 784L577 752L544.700 784L512 752L479.300 784L447 752L414.700 784L382.300 752L350 784L318 752Z" fill="url(#pa)"/>
+</g>
+<circle cx="384" cy="440" r="26" fill="url(#r0)"/>
+<rect x="430" y="424" width="230" height="32" rx="16" fill="#c9cfdb"/>
+<circle cx="384" cy="536" r="26" fill="url(#r1)"/>
+<rect x="430" y="520" width="150" height="32" rx="16" fill="#c9cfdb"/>
+<circle cx="384" cy="632" r="26" fill="url(#r2)"/>
+<rect x="430" y="616" width="200" height="32" rx="16" fill="#c9cfdb"/>
+</svg>
