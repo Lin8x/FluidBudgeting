@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>App icon mockup</title>
+<meta name="claude:search" content="Clickable mockup for choosing the FluidBudgeting app icon. Shows twelve original 3D icon concepts, then the chosen one in a settings icon picker, at small sizes on several backgrounds, and in each platform's shapes. Also shows matching section tiles, avatars and empty-state art. An icon gallery and picker prototype.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="bar" aria-label="Mockup controls">
+  <strong>FluidBudgeting app icon</strong><span class="tag">Draft for review</span>
+  <span class="spacer"></span>
+  <div class="seg" id="scheme" role="group" aria-label="Appearance"><button data-v="" aria-pressed="true">Auto</button><button data-v="light" aria-pressed="false">Light</button><button data-v="dark" aria-pressed="false">Dark</button></div>
+</header>
+<main>
+  <section>
+    <h1>Twelve icons to choose from</h1>
+    <p class="lead">Click one to see it in the app and on every platform below. Tap the heart on any you'd like refined.</p>
+    <div class="concepts" id="concepts" role="radiogroup" aria-label="Icon concepts"></div>
+    <div class="picks" aria-live="polite"><span id="picks"></span><button class="btn" id="copy">Copy my picks</button></div>
+  </section>
+
+  <section>
+    <div class="head"><h2>Choosing it in Settings</h2>
+      <div class="seg" id="platform" role="group" aria-label="Platform"></div>
+      <div class="seg" id="state" role="group" aria-label="State"><button data-v="ok" aria-pressed="true">Works</button><button data-v="fail" aria-pressed="false">Switch fails</button></div></div>
+    <div class="stage">
+      <div class="window">
+        <nav id="nav" aria-label="Settings sections"></nav>
+        <div class="pane">
+          <h3>Appearance</h3>
+          <div class="card line"><span>Theme</span><div class="seg small" id="theme" role="group" aria-label="Theme"><button aria-pressed="true">System</button><button aria-pressed="false">Light</button><button aria-pressed="false">Dark</button></div></div>
+          <div class="card"><b>App icon</b>
+            <div class="alts" id="alts" role="radiogroup" aria-label="App icon"></div>
+            <p class="note" id="note"></p>
+            <p class="err" id="err" role="alert" hidden></p>
+          </div>
+        </div>
+      </div>
+      <div class="home" id="home"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Real sizes on different backgrounds</h2>
+    <p class="lead">At 32 px and below, a simpler drawing takes over: same shape and colors, no fine detail.</p>
+    <div class="sizes" id="sizes"></div>
+  </section>
+
+  <section>
+    <h2>Every platform's version</h2>
+    <div class="plats" id="plats"></div>
+  </section>
+
+  <section>
+    <h2>Icons inside the app</h2>
+    <p class="lead">One color per section, everywhere that section appears. Toolbar and action icons stay flat.</p>
+    <div class="inside">
+      <div><h3>Sections</h3><div class="tiles" id="sections"></div></div>
+      <div><h3>Toolbar and actions</h3><div class="tools" id="tools"></div><p class="lead">Drawn here with the app's own flat glyphs. The built version uses Material Symbols, SF Symbols and Fluent on their platforms.</p></div>
+      <div><h3>Built-in avatars</h3><div class="avs" id="avs"></div></div>
+      <div><h3>Empty states</h3><div class="empties" id="empties"></div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>One family</h2>
+    <p class="lead">The frame, light, shadow and liquid carry over to the other Fluid apps. FluidMessages is a rough sketch, only to show the match.</p>
+    <div class="family" id="family"></div>
+  </section>
+</main>
+<script src="icons.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
