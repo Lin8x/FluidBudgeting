@@ -6,7 +6,7 @@
   "app_version": "0.10.0",
   "commit": "3393cc18df92046e1d0bb8d98961a4f4996fba61",
   "screens": [
-    "Twelve app icon concepts to choose from",
+    "Eighteen app icon concepts: six bars, six wallets, six spending rings",
     "Settings > Appearance > App icon, with a note per platform on what can change, and the error when a switch fails",
     "The chosen icon at 16 to 128 px on light, dark and colored backgrounds",
     "Each platform's versions: Android round, adaptive, themed and TV banner; iOS light, dark and tinted; macOS; Windows; Linux with symbolic; web",
@@ -20,10 +20,15 @@
   ],
   "icon": {
     "chosen": null,
-    "refine": []
+    "refine": [
+      "bars (from Tide)",
+      "wallet",
+      "spending ring"
+    ]
   },
   "notes": [
     "Draft 1, 2026-12-23: twelve concepts on one shared frame, drawn in icons.js. Appearance becomes its own Settings section; Theme moves there from General.",
+    "Round 2, 2026-12-23: Dan asked for more variations of Tide, the wallet and the spending ring, with \"no fluid things\". Water, waves and drops are gone everywhere, including the in-app art; the family look is now the frame, light and shadow. The first twelve are in git history.",
     "No icon has been chosen yet. Record the choice in icon.chosen."
   ]
 }

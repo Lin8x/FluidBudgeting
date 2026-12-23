@@ -17,12 +17,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 .seg button{border:0;background:none;padding:6px 12px;min-height:36px;border-radius:8px;font-size:14px}
 .seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px #0003;font-weight:600}
 .btn{border:0;background:var(--accent);color:light-dark(#fff,#06182e);font-weight:600;border-radius:10px;padding:10px 16px;min-height:44px}
-.concepts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+#concepts h2{margin:26px 0 12px}
+.concepts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}
 .concept{position:relative;border-radius:22px;background:var(--card);border:2px solid transparent}
 .concept[data-on]{border-color:var(--accent)}
-.concept>button:first-child{display:flex;flex-direction:column;width:100%;height:100%;border:0;background:none;text-align:start;padding:10px 16px 16px;border-radius:20px}
+.concept>button:first-child{display:flex;flex-direction:column;width:100%;height:100%;border:0;background:none;text-align:start;padding:10px 16px 46px;border-radius:20px}
 .concept b{display:block;margin-top:2px}.concept small{display:block;font-size:14px;line-height:1.35;color:var(--ink2)}
-.heart{position:absolute;top:6px;right:6px;width:44px;height:44px;border:0;background:none;border-radius:50%;color:var(--ink2)}
+.heart{position:absolute;bottom:4px;right:4px;width:44px;height:44px;border:0;background:none;border-radius:50%;color:var(--ink2)}
 .heart svg{display:block;margin:auto}.heart[aria-pressed=true]{color:#e0355f}.heart[aria-pressed=true] path{fill:currentColor}
 .picks{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:18px}
 .head{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-bottom:16px}.head h2{margin:0 auto 0 0}
@@ -58,4 +59,4 @@ nav button[aria-current]{background:var(--soft);font-weight:600}
 .avs,.family{display:flex;flex-wrap:wrap;gap:16px}
 .empties{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px}
 @media(max-width:900px){.concepts{grid-template-columns:repeat(3,minmax(0,1fr))}.stage{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:640px){.concepts{grid-template-columns:repeat(2,minmax(0,1fr))}.window{grid-template-columns:minmax(0,1fr)}nav{display:flex;overflow-x:auto}nav button{width:auto;flex:none}.concept>button:first-child{padding:6px 10px 12px}.pane{padding:14px}}
+@media(max-width:640px){.concepts{grid-template-columns:repeat(2,minmax(0,1fr))}.window{grid-template-columns:minmax(0,1fr)}nav{display:flex;overflow-x:auto}nav button{width:auto;flex:none}.concept>button:first-child{padding:6px 10px 46px}.pane{padding:14px}}

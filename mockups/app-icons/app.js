@@ -6,7 +6,7 @@
   const pic = (u, w, alt = "", extra = "") => `<img src="${u}" width="${w}" height="${w}" alt="${alt}" style="${extra}">`;
   const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
   const saved = store.get("fb.icons") || {};
-  const S = { id: I.list.some((c) => c.id === saved.id) ? saved.id : "tide", likes: (saved.likes || []).filter((x) => I.list.some((c) => c.id === x)), alt: "default", plat: "macos", fail: false };
+  const S = { id: I.list.some((c) => c.id === saved.id) ? saved.id : "pillars", likes: (saved.likes || []).filter((x) => I.list.some((c) => c.id === x)), alt: "default", plat: "macos", fail: false };
   const name = (id) => I.list.find((c) => c.id === id).name;
 
   const G = {
@@ -27,9 +27,12 @@
     web: ["Web", "Changes the browser tab icon. If you installed the web app, it keeps the icon it was installed with."],
   };
 
+  const GROUPS = [["bars", "Bars, from Tide"], ["wallet", "Wallet"], ["ring", "Spending ring"]];
+
   const press = (el, on) => el.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(on(b))));
   function concepts() {
-    $("concepts").innerHTML = I.list.map((c) => `<div class="concept" ${c.id === S.id ? "data-on" : ""}><button role="radio" aria-checked="${c.id === S.id}" tabindex="${c.id === S.id ? 0 : -1}" data-id="${c.id}">${`<img src="${src(c.id)}" width="220" height="220" style="margin:auto;height:auto" alt="">`}<b>${c.name}</b><small>${c.idea}</small></button><button class="heart" data-like="${c.id}" aria-pressed="${S.likes.includes(c.id)}" aria-label="Refine ${c.name}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800"><path d="M12 20S4 15 4 9.200A4.200 4.200 0 0 1 12 7a4.200 4.200 0 0 1 8 2.200C20 15 12 20 12 20z"/></svg></button></div>`).join("");
+    const card = (c) => `<div class="concept" ${c.id === S.id ? "data-on" : ""}><button role="radio" aria-checked="${c.id === S.id}" tabindex="${c.id === S.id ? 0 : -1}" data-id="${c.id}">${`<img src="${src(c.id)}" width="220" height="220" style="margin:0 auto;height:auto" alt="">`}<b>${c.name}</b><small>${c.idea}</small></button><button class="heart" data-like="${c.id}" aria-pressed="${S.likes.includes(c.id)}" aria-label="Refine ${c.name}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800"><path d="M12 20S4 15 4 9.200A4.200 4.200 0 0 1 12 7a4.200 4.200 0 0 1 8 2.200C20 15 12 20 12 20z"/></svg></button></div>`;
+    $("concepts").innerHTML = GROUPS.map(([g, t]) => `<h2>${t}</h2><div class="concepts">${I.list.filter((c) => c.group === g).map(card).join("")}</div>`).join("");
     picks();
   }
   function picks() { $("picks").textContent = `Main icon: ${name(S.id)}.` + (S.likes.length ? ` Refine: ${S.likes.map(name).join(", ")}.` : ""); $("copy").textContent = "Copy my picks"; }
@@ -79,7 +82,7 @@
     const mono = (w, c, bg, r) => pic(uri(I.mono(S.id, c, w * 2, 0.86)), w, "", `background:${bg};border-radius:${r}`);
     const bg = I.list.find((c) => c.id === S.id).bg, pale = bg[0] === "#ffffff" || bg[0] === "#fff1d6" || bg[0] === "#f4fbff" || bg[0] === "#c9ecff";
     $("plats").innerHTML = [
-      ["Android", fig(full(64, "50%"), "Round") + fig(full(64, "30%"), "Adaptive") + fig(mono(64, "#0b3d91", "#cfe0ff", "50%"), "Themed") + `<figure><div class="banner" style="background:linear-gradient(${bg});color:${pale ? "#1d2a40" : "#fff"}">${pic(["tide", "coin"].includes(S.id) ? src(S.id) : uri(I.object(S.id, 160)), 84)}<span>Fluid<br>Budgeting</span></div>TV banner (Android asks for the app name here)</figure>`],
+      ["Android", fig(full(64, "50%"), "Round") + fig(full(64, "30%"), "Adaptive") + fig(mono(64, "#0b3d91", "#cfe0ff", "50%"), "Themed") + `<figure><div class="banner" style="background:linear-gradient(${bg});color:${pale ? "#1d2a40" : "#fff"}">${pic(uri(I.object(S.id, 160)), 84)}<span>Fluid<br>Budgeting</span></div>TV banner (Android asks for the app name here)</figure>`],
       ["iPhone and iPad", fig(full(64, "22.500%"), "Light") + fig(full(64, "22.500%", "dark"), "Dark") + fig(mono(64, "#e8ecf4", "linear-gradient(#3a3d46,#101114)", "22.500%"), "Tinted")],
       ["macOS", fig(pic(src(S.id), 100), "Icon, up to 1024 px") + fig(pic(best(32), 32), "32") + fig(pic(best(16), 16), "16")],
       ["Windows", fig(`<div style="background:#1b2230;border-radius:6px;padding:14px">${pic(src(S.id), 68)}</div>`, "Start tile") + fig(pic(best(48), 48), "48") + fig(pic(best(24), 24), "24") + fig(pic(best(16), 16), "16")],
@@ -95,7 +98,7 @@
   $("sections").innerHTML = NAV.map(([n, g, c]) => `<span>${tile(g, c, 36)}${n}</span>`).join("");
   $("tools").innerHTML = [["plus", "Add"], ["search", "Search"], ["edit", "Edit"], ["trash", "Delete"], ["sync", "Sync"], ["eye", "Show"], ["lock", "Lock"]].map(([g, n]) => `<span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${G[g]}"/></svg>${n}</span>`).join("");
   $("avs").innerHTML = I.avatars.map((n, i) => `<figure>${pic(uri(I.avatar(i, 144)), 72)}${n}</figure>`).join("");
-  $("empties").innerHTML = [["receipt", "No transactions yet"], ["envelope", "No budgets yet"], ["target", "No goals yet"], ["wallet", "No accounts yet"], ["gauge", "Not enough data yet"]].map(([k, t]) => `<figure>${pic(uri(I.object(k, 220)), 110)}${t}</figure>`).join("");
+  $("empties").innerHTML = [["receipt", "No transactions yet"], ["envelope", "No budgets yet"], ["target", "No goals yet"], ["leather", "No accounts yet"], ["gauge", "Not enough data yet"]].map(([k, t]) => `<figure>${pic(uri(I.object(k, 220)), 110)}${t}</figure>`).join("");
   concepts(); below();
 
   $("concepts").addEventListener("click", (e) => {
