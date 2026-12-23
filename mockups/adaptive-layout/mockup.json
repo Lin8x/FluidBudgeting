@@ -1,8 +1,8 @@
 {
   "title": "Layout follows the window: phone, medium, wide, very wide, short and very short layouts chosen from width and height, switching live",
   "artifact": "https://claude.ai/artifact/8PNKSXm8EcM2ztUCZ9cArf",
-  "status": "draft",
-  "approved_on": null,
+  "status": "approved",
+  "approved_on": "2026-12-23",
   "app_version": "0.10.0",
   "commit": "3393cc18df92046e1d0bb8d98961a4f4996fba61",
   "screens": [
@@ -15,17 +15,21 @@
     "On-screen keyboard, reduce motion, sample-data banner collapsing to a chip"
   ],
   "sources": [
+    "web/src/lib/layout.svelte.ts",
     "web/src/App.svelte",
     "web/src/app.css",
-    "web/src/lib/layout.svelte.ts",
     "web/src/views/Overview.svelte",
     "web/src/views/Transactions.svelte",
-    "web/src/views/Accounts.svelte",
     "web/src/views/Settings.svelte",
+    "web/src/views/Onboarding.svelte",
+    "web/tests/layouts.mjs",
+    "apps/ios/FluidBudgeting/Sources/Layout.swift",
     "apps/ios/FluidBudgeting/Sources/FluidBudgetingApp.swift",
-    "apps/ios/FluidBudgeting/Sources/Views/Common.swift"
+    "apps/ios/FluidBudgeting/Sources/Views/TransactionsView.swift"
   ],
   "notes": [
-    "Draft 1, 2026-12-21: breakpoints in one place (width 600/840/1200/1600, height 360/480/900); phone layout under 600 wide or phone-shaped (aspect 0.6 or narrower) up to 840; short (under 480 tall and wider than tall) uses a rail, slim top bar with tabs inline and side sheets; very short (under 360) also turns tabs into a menu; very wide adds a third pane and keeps content at 1760 max."
+    "Draft 1, 2026-12-21: breakpoints in one place (width 600/840/1200/1600, height 360/480/900); phone layout under 600 wide or phone-shaped (aspect 0.6 or narrower) up to 840; short (under 480 tall and wider than tall) uses a rail, slim top bar with tabs inline and side sheets; very short (under 360) also turns tabs into a menu; very wide adds a third pane and keeps content at 1760 max.",
+    "Approved by Dan on 2026-12-23 (\"Approve as it is\" on the review card), including phone-shaped windows up to 840 wide getting the phone layout.",
+    "Built 2026-12-23. Differences from the mockup: the real app keeps each view's own header (Home's gear and eye stay in the page header) rather than a separate top bar; Transactions keeps its table, with the editor beside it from two panes and the vendor's other payments as a third pane on very wide windows; in one pane the editor stays a bottom sheet. Accounts keeps its cards and edit sheet. Home on very wide windows puts its stories in two columns. On iOS the shell switches between a tab bar, a rail and a sidebar from the window size, and Transactions shows the editor beside the list from two panes; scroll position isn't carried across a tab bar / sidebar switch there."
   ]
 }

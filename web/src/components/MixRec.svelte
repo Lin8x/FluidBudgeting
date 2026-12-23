@@ -41,9 +41,7 @@
   .m { grid-column: 2 / -1; height: 6px; margin: 6px 0 2px; }
   .m i { background: var(--accent); }
   .acts { grid-column: 2 / -1; margin-top: 6px; }
-  @media (max-width: 600px) {
-    .rec { grid-template-columns: 32px minmax(0, 1fr); }
-    .gain { grid-column: 2; text-align: left; }
-    .gain b { display: inline; margin-right: 6px; }
-  }
+  :global(html[data-w="compact"]) .rec { grid-template-columns: 32px minmax(0, 1fr); }
+  :global(html[data-w="compact"]) .gain { grid-column: 2; text-align: left; }
+  :global(html[data-w="compact"]) .gain b { display: inline; margin-right: 6px; }
 </style>

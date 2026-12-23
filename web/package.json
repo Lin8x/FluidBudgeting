@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
-    "e2e": "node tests/e2e.mjs"
+    "e2e": "node tests/e2e.mjs",
+    "layouts": "node tests/layouts.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",

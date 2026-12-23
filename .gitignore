@@ -14,3 +14,4 @@ node_modules/
 !docs/release-key.asc
 .env
 .DS_Store
+/web/tests/out/

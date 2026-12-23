@@ -221,7 +221,7 @@
 <style>
   .span2 { grid-column: span 2; }
   .span3 { grid-column: 1 / -1; }
-  @media (max-width: 760px) { .span2 { grid-column: auto; } }
+  :global(html:is([data-layout="phone"], [data-w="compact"])) .span2 { grid-column: auto; }
   .group { font-size: 17px; margin: 30px 0 12px; }
   .group:first-of-type { margin-top: 4px; }
   p { margin: 4px 0; }

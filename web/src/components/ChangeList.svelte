@@ -113,5 +113,6 @@
   .small { font-size: 12px; }
   .actions { gap: 8px; }
   .showall { margin-top: 6px; }
-  @media (max-width: 760px) { .head { grid-template-columns: 10px 1fr 64px 104px 14px; } .div { display: none; } }
+  :global(html:is([data-layout="phone"], [data-w="compact"])) .head { grid-template-columns: 10px 1fr 64px 104px 14px; }
+  :global(html:is([data-layout="phone"], [data-w="compact"])) .div { display: none; }
 </style>

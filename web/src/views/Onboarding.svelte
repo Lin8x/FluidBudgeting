@@ -486,18 +486,17 @@
   .ob-foot .big { height: 44px; font-size: 15px; border-radius: 10px; }
   .hint { text-align: center; font-size: 11.5px; margin: 0; }
   .right { position: relative; overflow: hidden; display: grid; place-items: center; padding: 28px; background: radial-gradient(120% 90% at 70% 10%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%), linear-gradient(160deg, color-mix(in srgb, var(--accent) 7%, var(--bg)), color-mix(in srgb, var(--series-3) 9%, var(--bg))); }
-  @media (max-width: 760px) {
-    .ob { grid-template-columns: minmax(0, 1fr); grid-template-rows: 200px minmax(0, 1fr); }
-    .right { grid-row: 1; padding: calc(10px + env(safe-area-inset-top)) 18px 4px; }
-    .left { grid-row: 2; padding: 12px 20px calc(16px + env(safe-area-inset-bottom)); }
-    .body { padding-top: 14px; }
-    h1 { font-size: 23px; }
-    .lede { font-size: 14.5px; }
-    .two, .three { grid-template-columns: 1fr 1fr; }
-  }
-  @media (max-width: 760px) and (max-height: 700px) {
-    .ob { grid-template-rows: minmax(0, 1fr); }
-    .right { display: none; }
-  }
+  /* Narrow windows stack the picture above the steps; short ones drop the picture so the step
+     keeps the height (breakpoints in lib/layout.svelte.ts). */
+  :global(html:is([data-layout="phone"], [data-w="compact"])) .ob { grid-template-columns: minmax(0, 1fr); grid-template-rows: 200px minmax(0, 1fr); }
+  :global(html:is([data-layout="phone"], [data-w="compact"])) .right { grid-row: 1; padding: calc(10px + env(safe-area-inset-top)) 18px 4px; }
+  :global(html:is([data-layout="phone"], [data-w="compact"])) .left { grid-row: 2; padding: 12px 20px calc(16px + env(safe-area-inset-bottom)); }
+  :global(html:is([data-layout="phone"], [data-w="compact"])) .body { padding-top: 14px; }
+  :global(html:is([data-layout="phone"], [data-w="compact"])) h1 { font-size: 23px; }
+  :global(html:is([data-layout="phone"], [data-w="compact"])) .lede { font-size: 14.5px; }
+  :global(html:is([data-layout="phone"], [data-w="compact"])) .two, :global(html:is([data-layout="phone"], [data-w="compact"])) .three { grid-template-columns: 1fr 1fr; }
+  :global(html:is([data-layout="short"], [data-h="tiny"])) .ob, :global(html[data-layout="phone"][data-h="compact"]) .ob { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  :global(html:is([data-layout="short"], [data-h="tiny"])) .right, :global(html[data-layout="phone"][data-h="compact"]) .right { display: none; }
+  :global(html:is([data-layout="short"], [data-h="tiny"])) .left, :global(html[data-layout="phone"][data-h="compact"]) .left { grid-row: 1; width: min(100%, 640px); justify-self: center; }
   @keyframes obIn { from { opacity: 0; } }
 </style>
