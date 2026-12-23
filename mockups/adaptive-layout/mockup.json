@@ -31,5 +31,7 @@
     "Draft 1, 2026-12-21: breakpoints in one place (width 600/840/1200/1600, height 360/480/900); phone layout under 600 wide or phone-shaped (aspect 0.6 or narrower) up to 840; short (under 480 tall and wider than tall) uses a rail, slim top bar with tabs inline and side sheets; very short (under 360) also turns tabs into a menu; very wide adds a third pane and keeps content at 1760 max.",
     "Approved by Dan on 2026-12-23 (\"Approve as it is\" on the review card), including phone-shaped windows up to 840 wide getting the phone layout.",
     "Built 2026-12-23. Differences from the mockup: the real app keeps each view's own header (Home's gear and eye stay in the page header) rather than a separate top bar; Transactions keeps its table, with the editor beside it from two panes and the vendor's other payments as a third pane on very wide windows; in one pane the editor stays a bottom sheet. Accounts keeps its cards and edit sheet. Home on very wide windows puts its stories in two columns. On iOS the shell switches between a tab bar, a rail and a sidebar from the window size, and Transactions shows the editor beside the list from two panes; scroll position isn't carried across a tab bar / sidebar switch there."
-  ]
+  ],
+  "checked_at": "5b1530d9def3c94bccd73430383bc613dc3d3ff6",
+  "built": "2026-12-23: web (web, desktop, Android) and iOS."
 }
