@@ -5,6 +5,7 @@
   "approved_on": "2026-12-23",
   "app_version": "0.10.0",
   "commit": "2cbf4b0a1dd3249910992a3c92e9a15b792c525f",
+  "checked_at": "6f99c427cb06edbf6def0eff26adc2345af3f49d",
   "screens": [
     "Eighteen app icon concepts: six bars, six wallets, six spending rings",
     "Settings > Appearance > App icon, with a note per platform on what can change, and the error when a switch fails",
