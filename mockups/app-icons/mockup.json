@@ -5,7 +5,7 @@
   "approved_on": "2026-12-23",
   "app_version": "0.10.0",
   "commit": "2cbf4b0a1dd3249910992a3c92e9a15b792c525f",
-  "checked_at": "6f99c427cb06edbf6def0eff26adc2345af3f49d",
+  "checked_at": "91794f1ff7382f92fc4a2b868c9cd29c268cc9b4",
   "screens": [
     "Eighteen app icon concepts: six bars, six wallets, six spending rings",
     "Settings > Appearance > App icon, with a note per platform on what can change, and the error when a switch fails",
@@ -34,6 +34,7 @@
     "Draft 1, 2026-12-23: twelve concepts on one shared frame, drawn in icons.js. Appearance becomes its own Settings section; Theme moves there from General.",
     "Round 2, 2026-12-23: Dan asked for more variations of Tide, the wallet and the spending ring, with \"no fluid things\". Water, waves and drops are gone everywhere, including the in-app art; the family look is now the frame, light and shadow. The first twelve are in git history.",
     "Dan chose the Modern wallet on 2026-12-23 (\"modenr wallet\"). The picker, section tiles, avatars and empty-state art were built as shown with it.",
-    "Built 2026-12-23. There is no separate Light icon, because the default already is the light one. Minimal is a white wallet on blue instead of a dark one on white, so it stands apart from the default. The small versions are drawn on their own in design/icons/app/wallet-small.svg. scripts/icons.sh exports everything."
+    "Built 2026-12-23. There is no separate Light icon, because the default already is the light one. Minimal is a white wallet on blue instead of a dark one on white, so it stands apart from the default. The small versions are drawn on their own in design/icons/app/wallet-small.svg. scripts/icons.sh exports everything.",
+    "Checked 2026-12-24 against the adaptive-layout change: App.svelte and Settings.svelte now follow the shared breakpoints and the sidebar can be a rail (tiles 28px there); the tiles, picker and Appearance section are unchanged."
   ]
 }
