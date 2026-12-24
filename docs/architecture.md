@@ -64,3 +64,24 @@ Desktop windows are native, with no tray icon; closing the window quits the app.
 App icons, section tiles, avatars and empty-state art all come from layered SVGs in
 [design/icons](../design/icons/README.md). `scripts/icons.sh` exports every size and format for each
 platform, so exported files are never edited by hand.
+
+## Layout follows the window
+
+Every platform picks its layout from the window's width and height, never from the device type, and
+switches live as the window changes. The breakpoints live in one place per platform and match:
+`web/src/lib/layout.svelte.ts` (web, desktop, Android) and `apps/ios/FluidBudgeting/Sources/Layout.swift`.
+
+| Layout | When | Arrangement |
+|---|---|---|
+| Phone | under 600 wide, or phone-shaped (aspect 0.6 or narrower) up to 840 | bottom bar, one pane, bottom sheets, touch-sized controls |
+| Medium | 600 to 839 | side rail, list and detail side by side from 720 |
+| Wide | 840 to 1599 | sidebar, two panes |
+| Very wide | 1600 and up | sidebar, three panes, more columns, content capped at a readable width |
+| Short | under 480 tall and wider than tall | rail, slim headers, side sheets |
+| Very short | under 360 tall | also hides the sample-data banner and turns tabs into a menu |
+
+On the web the current layout is written to `<html>` as `data-layout`, `data-nav`, `data-panes`,
+`data-w` and `data-h`, so CSS anywhere keys off those instead of its own media queries; `data-kb`
+and `--kb` describe the on-screen keyboard. Each layout can do everything the others can. The
+approved design is in `mockups/adaptive-layout`, and `pnpm --dir web run layouts` resizes one live
+window through every shape and saves screenshots.

@@ -76,30 +76,72 @@ struct PrivacyShield: View {
     }
 }
 
+/// The shell follows the window (Layout.swift): a bottom tab bar in the phone layout, a side rail
+/// on medium and short windows, a full sidebar on wide ones. Every layout reaches every screen;
+/// the open section is kept in the store, so it survives a layout change.
 struct MainView: View {
     @EnvironmentObject var store: Store
-    @Environment(\.horizontalSizeClass) private var size
 
     var body: some View {
-        if size == .regular {
-            NavigationSplitView {
-                List(AppSection.allCases, selection: Binding<AppSection?>(get: { store.section }, set: { if let v = $0 { store.section = v } })) { s in
-                    TileLabel(s.title, symbol: s.icon, color: s.color).tag(s)
-                }
-                .navigationTitle("FluidBudgeting")
-                .toolbar { ToolbarItem(placement: .topBarTrailing) { LockButton() } }
-            } detail: {
-                NavigationStack { store.section.view }
-            }
-        } else {
-            TabView(selection: $store.section) {
-                ForEach(AppSection.tabs) { s in
-                    NavigationStack { s.view.toolbar { ToolbarItem(placement: .topBarTrailing) { LockButton() } } }
-                        .tabItem { Label(s.title, systemImage: s.icon) }
-                        .tag(s)
-                }
+        AdaptiveWindow { layout in
+            switch layout.nav {
+            case .bottom: tabs(layout)
+            case .rail, .sidebar: split(layout)
             }
         }
+    }
+
+    private var selection: Binding<AppSection?> {
+        Binding(get: { store.section }, set: { if let v = $0 { store.section = v } })
+    }
+
+    private func tabs(_ layout: WindowLayout) -> some View {
+        TabView(selection: $store.section) {
+            ForEach(AppSection.tabs) { s in
+                NavigationStack {
+                    s.view
+                        .navigationBarTitleDisplayMode(layout.isShort ? .inline : .automatic)
+                        .toolbar { ToolbarItem(placement: .topBarTrailing) { LockButton() } }
+                }
+                .tabItem { Label(s.title, systemImage: s.icon) }
+                .tag(s)
+            }
+        }
+    }
+
+    private func split(_ layout: WindowLayout) -> some View {
+        let rail = layout.nav == .rail
+        return NavigationSplitView {
+            List(AppSection.allCases, selection: selection) { s in
+                Group {
+                    if rail {
+                        // A rail: icons with small labels, or icons alone when the window is short.
+                        VStack(spacing: 3) {
+                            TileLabel(s.title, symbol: s.icon, color: s.color).labelStyle(.iconOnly)
+                            if !layout.isShort { Text(s.title).font(.caption2).lineLimit(1).minimumScaleFactor(0.7) }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text(s.title))
+                    } else {
+                        TileLabel(s.title, symbol: s.icon, color: s.color)
+                    }
+                }
+                .tag(s)
+            }
+            .navigationTitle(rail ? "" : "FluidBudgeting")
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { LockButton() } }
+            .navigationSplitViewColumnWidth(rail ? 88 : 240)
+        } detail: {
+            NavigationStack {
+                store.section.view
+                    .navigationBarTitleDisplayMode(layout.isShort ? .inline : .automatic)
+                    // Very wide windows keep content at a readable width instead of stretching.
+                    .frame(maxWidth: layout.arrangement == .verywide ? 1760 : .infinity)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .navigationSplitViewStyle(.balanced)
     }
 }
 

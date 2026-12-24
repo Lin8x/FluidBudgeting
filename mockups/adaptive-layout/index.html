@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adaptive layout mockup</title>
+<meta name="claude:search" content="A clickable mockup of a budgeting app inside a window you can resize by dragging its edges. The app switches between phone, tablet, desktop, ultrawide and short layouts as the width and height change, keeping what you were doing. Includes presets, a size sweep, an on-screen keyboard and reduce motion toggles.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="bar" aria-label="Mockup controls">
+  <span class="brand">
+    <svg width="22" height="22" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#1769e0"/><rect x="11" y="16" width="5" height="12" rx="2" fill="#fff"/><rect x="18" y="12" width="5" height="16" rx="2" fill="#fff"/><rect x="25" y="8" width="5" height="20" rx="2" fill="#fff"/><path d="M4 30c6-4 12 2 18-1s10-4 14-2v13H4z" fill="#2ed3a0"/></svg>
+    FluidBudgeting mockup <small>made-up data</small>
+  </span>
+  <span class="tag">Draft for review</span>
+  <label class="chk">Window
+    <select id="preset" aria-label="Window size">
+      <option value="">Custom</option>
+    </select>
+  </label>
+  <button class="btn small" id="sweep" title="Drag the window from full size down to phone size and back">Sweep sizes</button>
+  <span class="readout" id="readout" aria-live="polite"></span>
+  <span class="spacer"></span>
+  <label class="chk"><input type="checkbox" id="kb"> On-screen keyboard</label>
+  <label class="chk"><input type="checkbox" id="reduce"> Reduce motion</label>
+  <div class="seg" id="scheme-seg" role="group" aria-label="Appearance">
+    <button data-scheme="auto" aria-pressed="true">Auto</button>
+    <button data-scheme="light" aria-pressed="false">Light</button>
+    <button data-scheme="dark" aria-pressed="false">Dark</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="stage" id="stage">
+    <div class="sizer" id="sizer">
+      <div class="frame" id="frame" data-scheme="auto">
+        <div class="app" id="app"></div>
+        <div class="keyboard" id="keyboard" aria-hidden="true"><div class="keys"></div></div>
+      </div>
+      <div class="handle h-right" data-drag="x" title="Drag to resize"></div>
+      <div class="handle h-bottom" data-drag="y" title="Drag to resize"></div>
+      <div class="handle h-corner" data-drag="xy" title="Drag to resize"></div>
+    </div>
+  </div>
+  <aside class="notes">
+    <h2>Layout follows the window: what to try</h2>
+    <ol>
+      <li><b>Drag the window's right or bottom edge</b> (or the corner). The app picks its layout from the space it has, both width and height, and switches live. The badge in the toolbar shows the size and the layout it chose.</li>
+      <li>Press <b>Sweep sizes</b> to watch it go from an ultrawide down to phone width and back. Or pick a shape from <b>Window</b>.</li>
+      <li>Open <b>Activity › Transactions</b>, pick a transaction, type a note, scroll the list, then shrink to phone width. You land on the same transaction with your note still there; Back goes to the list at the same scroll position. Widen again and the list and detail sit side by side.</li>
+      <li>Open <b>+ Add</b> (or <b>Settings</b>) and resize: a bottom sheet on a phone, a dialog on a wide window, a full-height side sheet when the window is short.</li>
+      <li>Tick <b>On-screen keyboard</b> on a phone or phone-landscape shape and tap into a field. The bottom bar steps aside and the field you're typing in stays above the keyboard.</li>
+      <li>Try <b>Split top/bottom</b> (340 tall): the sample-data banner shrinks to a chip, the header becomes one slim line, tabs turn into a menu, and everything still scrolls.</li>
+      <li>Tick <b>Reduce motion</b>: layout changes happen instantly instead of with a short cross-fade.</li>
+    </ol>
+    <h3>The shapes</h3>
+    <table>
+      <tr><td><b>Phone</b>: under 600 wide, or phone-shaped (about 9:16) up to 840</td><td>bottom bar, one pane</td></tr>
+      <tr><td><b>Medium</b>: 600–839</td><td>side rail, two panes from 720</td></tr>
+      <tr><td><b>Wide</b>: 840–1599</td><td>sidebar, two panes</td></tr>
+      <tr><td><b>Very wide</b>: 1600 and up</td><td>sidebar, three panes, readable width</td></tr>
+      <tr><td><b>Short</b>: under 480 tall (not phone)</td><td>rail, slim header, side sheets</td></tr>
+      <tr><td><b>Very short</b>: under 360 tall</td><td>extras hide first</td></tr>
+    </table>
+    <p class="faint" style="margin-top:6px">Sizes are in dp (CSS px on web, points on iOS). These names and numbers live in one file per platform, so every screen switches at the same sizes. Width uses Material 3's window size classes; on iPhone and iPad the same names come from the window size, not the device.</p>
+    <h3>Decisions for you</h3>
+    <ul>
+      <li><b>Phone-shaped wider windows.</b> A narrow, tall window up to 840 wide (like a desktop window dragged tall and thin) also gets the phone layout. The alternative is to use width alone (under 600).</li>
+      <li><b>Very wide third pane.</b> On 1600 and up, Transactions adds a third pane with the vendor's history, Accounts adds recent activity and Home uses three columns. Text never runs wider than about 70 characters.</li>
+      <li><b>Short windows use a side rail</b> instead of a bottom bar, so the content keeps the height. A phone turned sideways gets this too.</li>
+      <li><b>Settings</b> stays in the phone's top bar (gear), as today, so the bottom bar keeps five tabs.</li>
+    </ul>
+    <p class="faint" style="margin-top:10px">The person, accounts and transactions are made up. Today is taken to be Monday, December 21, 2026.</p>
+  </aside>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

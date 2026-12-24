@@ -14,5 +14,6 @@ if [ "${1:-}" = --e2e ]; then
   say "End-to-end"
   pnpm --dir web run build
   pnpm --dir web run e2e
+  pnpm --dir web run layouts
 fi
 say "Tests passed"

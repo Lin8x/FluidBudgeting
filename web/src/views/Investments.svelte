@@ -253,7 +253,7 @@
 <style>
   .kpis { margin-bottom: 14px; }
   .span2 { grid-column: span 2; }
-  @media (max-width: 760px) { .span2 { grid-column: auto; } }
+  :global(html:is([data-layout="phone"], [data-w="compact"])) .span2 { grid-column: auto; }
   .flush { padding: 4px 8px; overflow-x: auto; }
   .small { font-size: 11.5px; margin-top: 12px; }
   small { font-size: 12px; font-weight: 500; }
@@ -269,6 +269,6 @@
   .nl { margin: 6px 0 0; padding-left: 16px; display: grid; gap: 6px; font-size: 13.5px; line-height: 1.4; }
   .nl a { color: var(--text); text-decoration: none; }
   .nl .faint { white-space: nowrap; }
-  @media (max-width: 560px) { .hide-sm { display: none; } }
+  :global(html[data-w="compact"]) .hide-sm { display: none; }
   .nl a:hover { text-decoration: underline; }
 </style>

@@ -173,5 +173,6 @@
   .why { margin: 0 0 14px; padding-left: 18px; display: grid; gap: 8px; line-height: 1.5; }
   h4 { margin: 8px 0 4px; font-size: 13px; color: var(--text-2); }
   .src { margin-top: 12px; }
-  @media (max-width: 560px) { .field.inline input { width: 100%; } .opts > * { flex: 1 1 100%; } }
+  :global(html[data-w="compact"]) .field.inline input { width: 100%; }
+  :global(html[data-w="compact"]) .opts > * { flex: 1 1 100%; }
 </style>

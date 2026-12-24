@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 struct TransactionsView: View {
     @EnvironmentObject var store: Store
+    @Environment(\.windowLayout) private var layout
     var filter: [String: Any] = [:]
     var title = "Transactions"
     @State private var q = ""
@@ -13,22 +14,20 @@ struct TransactionsView: View {
         var args = filter
         args["q"] = q
         args["limit"] = 500
-        return Query(cmd: "txns", args: args) { r in
-            List {
-                if r.items.array.isEmpty {
-                    EmptyState("No transactions", picture: "receipt", text: "Connect a bank or import a file.")
+        // List and detail side by side when the window has room for two panes; a sheet otherwise.
+        // The selection is kept either way, so resizing moves it between the two.
+        return HStack(spacing: 0) {
+            list(args)
+            if layout.panes > 1 {
+                Divider()
+                Group {
+                    if let t = editing {
+                        TxnEditor(t: t, onDone: { editing = nil }).id(t.id)
+                    } else {
+                        ContentUnavailableView("Pick a transaction", systemImage: "list.bullet.rectangle", description: Text("Its category and details show here."))
+                    }
                 }
-                ForEach(r.items.array) { t in
-                    Button { editing = t } label: { TxnRow(t: t) }.tint(.primary)
-                        .contextMenu {
-                            Button("Mark as random charge") { store.call("set_random", ["id": t.id, "value": "yes"]) }
-                            Button("Mark as usual") { store.call("set_random", ["id": t.id, "value": "no"]) }
-                            Button("Decide automatically") { store.call("set_random", ["id": t.id, "value": ""]) }
-                        }
-                }
-                if r.total.int > Int64(r.items.array.count) {
-                    Text("Showing \(r.items.array.count) of \(r.total.int)").font(.caption).foregroundStyle(.secondary)
-                }
+                .frame(minWidth: 300, idealWidth: 380, maxWidth: layout.panes > 2 ? 460 : 400)
             }
         }
         .searchable(text: $q)
@@ -40,8 +39,30 @@ struct TransactionsView: View {
                 }
             }
         }
-        .sheet(item: $editing) { TxnEditor(t: $0) }
+        .sheet(item: Binding(get: { layout.panes == 1 ? editing : nil }, set: { if layout.panes == 1 { editing = $0 } })) { TxnEditor(t: $0) }
         .sheet(isPresented: $importing) { ImportSheet() }
+    }
+
+    private func list(_ args: [String: Any]) -> some View {
+        Query(cmd: "txns", args: args) { r in
+            List {
+                if r.items.array.isEmpty {
+                    EmptyState("No transactions", picture: "receipt", text: "Connect a bank or import a file.")
+                }
+                ForEach(r.items.array) { t in
+                    Button { editing = t } label: { TxnRow(t: t) }.tint(.primary)
+                        .listRowBackground(layout.panes > 1 && editing?.id == t.id ? Color.accentColor.opacity(0.14) : nil)
+                        .contextMenu {
+                            Button("Mark as random charge") { store.call("set_random", ["id": t.id, "value": "yes"]) }
+                            Button("Mark as usual") { store.call("set_random", ["id": t.id, "value": "no"]) }
+                            Button("Decide automatically") { store.call("set_random", ["id": t.id, "value": ""]) }
+                        }
+                }
+                if r.total.int > Int64(r.items.array.count) {
+                    Text("Showing \(r.items.array.count) of \(r.total.int)").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
     }
 }
 
@@ -50,6 +71,8 @@ struct TxnEditor: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     let t: J
+    /// Set when the editor sits in a pane beside the list instead of in a sheet.
+    var onDone: (() -> Void)? = nil
     @State private var category = ""
     @State private var allFromVendor = true
 
@@ -76,7 +99,7 @@ struct TxnEditor: View {
             .navigationTitle("Transaction")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(onDone == nil ? "Cancel" : "Close") { close() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         if allFromVendor {
@@ -85,12 +108,16 @@ struct TxnEditor: View {
                         } else {
                             store.call("set_txn_category", ["id": t.id, "category": category])
                         }
-                        dismiss()
+                        close()
                     }
                 }
             }
             .onAppear { category = t.category_final.string }
         }
+    }
+
+    private func close() {
+        if let onDone { onDone() } else { dismiss() }
     }
 }
 

@@ -6,6 +6,7 @@
   import { isMac, onPrivacyChange, isTauri, biometricAvailable } from "./lib/platform";
   import { runAuto, startAuto, stopAuto } from "./lib/automation";
   import { install, maybeAutoCheck, registerServiceWorker } from "./lib/updates";
+  import { layout } from "./lib/layout.svelte";
   import Icon from "./components/Icon.svelte";
   import Tile from "./components/Tile.svelte";
   import { SECTION_COLOR } from "./lib/tiles";
@@ -62,6 +63,8 @@
   $effect(() => {
     section?.id;
     ui.sidebar;
+    layout.nav;
+    layout.h;
     const on = navEl?.querySelector<HTMLElement>('[aria-current="page"]');
     pill = on ? { top: on.offsetTop, h: on.offsetHeight } : { top: 0, h: 0 };
   });
@@ -97,6 +100,10 @@
 
   function go(v: View) {
     ui.view = v;
+  }
+  function openSampleSettings() {
+    ui.settingsSection = "security";
+    go("settings");
   }
 
   function keys(e: KeyboardEvent) {
@@ -164,23 +171,24 @@
 {:else if ui.locked}
   <Lock onunlock={unlocked} />
 {:else}
-  <div class="window" class:nosidebar={!ui.sidebar}>
+  <div class="window" class:nosidebar={!ui.sidebar && layout.nav === "sidebar"}>
     <aside class="sidebar" aria-label={t("nav.label")}>
       <div class="brand row"><img src="./icons/app/{ui.appIcon}.png" alt="" width="26" height="26" /> <strong>FluidBudgeting</strong></div>
       <nav bind:this={navEl}>
         {#if pill.h}<span class="pill" aria-hidden="true" style:top="{pill.top}px" style:height="{pill.h}px"></span>{/if}
         {#each nav as n, i}
           <button class="item" data-tour={n.id} aria-current={section?.id === n.id ? "page" : undefined} onclick={() => goSection(n.id)} title="{t('sec.' + n.id)} ({isMac ? '⌘' : 'Ctrl+'}{i + 1})">
-            <Tile name={n.icon} color={SECTION_COLOR[n.id]} />{t("sec." + n.id)}
+            <Tile name={n.icon} color={SECTION_COLOR[n.id]} size={layout.nav === "rail" ? 28 : 26} /><span class="lbl">{t("sec." + n.id)}</span>
           </button>
         {/each}
       </nav>
       <div class="spacer"></div>
       <div class="foot">
         {#if !ui.online}<span class="chip">{t("offline")}</span>{/if}
+        {#if ui.settings.sample_data}<button class="icon-btn sample-btn" onclick={openSampleSettings} title={t("sample.title")} aria-label={t("sample.title")}><Icon name="info" /></button>{/if}
         <button class="icon-btn" onclick={() => setHide(!ui.hideAmounts)} title={ui.hideAmounts ? t("showAmounts") : t("hideAmounts")} aria-label={ui.hideAmounts ? t("showAmounts") : t("hideAmounts")} aria-pressed={ui.hideAmounts}><Icon name={ui.hideAmounts ? "eyeoff" : "eye"} /></button>
         <button class="icon-btn" data-tour="sync" onclick={syncNow} title={t("syncNow")} aria-label={t("syncNow")} disabled={syncing}><span class:spinning={syncing}><Icon name="sync" /></span></button>
-        <button class="icon-btn" onclick={lockNow} title="{t('lockNow')} ({isMac ? '⌘' : 'Ctrl+'}L)"><Icon name="lock" /></button>
+        <button class="icon-btn" onclick={lockNow} title="{t('lockNow')} ({isMac ? '⌘' : 'Ctrl+'}L)" aria-label={t("lockNow")}><Icon name="lock" /></button>
       </div>
     </aside>
     <main class="content" class:tabbed={section && section.views.length > 1} id="main">
@@ -194,7 +202,7 @@
       {#if ui.settings.sample_data}
         <div class="banner sample row" role="status">
           <Icon name="info" /> <span class="grow"><b>{t("sample.title")}</b> <span class="long">{t("sample.body")}</span></span>
-          <button class="btn" onclick={() => { ui.settingsSection = "security"; go("settings"); }}><span class="long">{t("sample.clear")}</span><span class="short">{t("sample.clearShort")}</span></button>
+          <button class="btn" onclick={openSampleSettings}><span class="long">{t("sample.clear")}</span><span class="short">{t("sample.clearShort")}</span></button>
         </div>
       {/if}
       {#if section && section.views.length > 1}
@@ -203,6 +211,10 @@
             <button role="tab" aria-selected={ui.view === v.id} onclick={() => go(v.id)}>{t("nav." + v.id)}</button>
           {/each}
         </div>
+        <!-- When height is very tight the tab strip becomes a menu, so the page keeps the room. -->
+        <div class="tabsel"><select aria-label={t("sec." + section.id)} value={ui.view} onchange={(e) => go(e.currentTarget.value as View)}>
+          {#each section.views as v}<option value={v.id}>{t("nav." + v.id)}</option>{/each}
+        </select></div>
       {/if}
       {#key ui.view}
         {#if ui.view === "overview"}<Overview />
@@ -243,54 +255,83 @@
 {/if}
 
 <style>
+  /* The shell follows lib/layout.svelte.ts: a sidebar on wide windows, a side rail on medium and
+     short ones, and a bottom bar in the phone layout. Only the arrangement changes, never what
+     you can do. */
   .splash { height: 100%; background: var(--bg); }
-  .window { display: grid; grid-template-columns: 220px 1fr; height: 100%; }
-  .window.nosidebar { grid-template-columns: 0 1fr; }
+  .window { --side-w: 220px; display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100%; }
+  .window.nosidebar { --side-w: 0px; }
   .window.nosidebar .sidebar { visibility: hidden; }
-  .sidebar { display: flex; flex-direction: column; background: var(--sidebar); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border-right: 0.5px solid var(--line-strong); padding: 14px 10px 10px; min-width: 0; overflow: hidden; }
-  .brand { padding: 4px 8px 14px; gap: 8px; font-size: 13.5px; }
+  :global(html[data-nav="rail"]) .window { --side-w: 76px; }
+  .sidebar { display: flex; flex-direction: column; background: var(--sidebar); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border-right: 0.5px solid var(--line-strong); padding: 14px 10px 10px; min-width: 0; overflow: hidden auto; scrollbar-width: none; padding-left: max(10px, env(safe-area-inset-left)); view-transition-name: sidebar; }
+  .brand { padding: 4px 8px 14px; gap: 8px; font-size: 13.5px; white-space: nowrap; }
   nav { display: grid; gap: 2px; position: relative; }
   .pill { position: absolute; left: 0; right: 0; border-radius: 8px; background: var(--accent-soft); transition: top var(--t-base) var(--ease-out), height var(--t-base) var(--ease-out); }
   .item { position: relative; }
-  .item { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; padding: 5px 10px; border-radius: 8px; color: var(--text); text-align: left; font-weight: 520; font-size: 14px; }
+  .item { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; padding: 5px 10px; border-radius: 8px; color: var(--text); text-align: left; font-weight: 520; font-size: 14px; white-space: nowrap; }
   .item:hover { background: var(--line); }
   .item[aria-current="page"], .item[aria-current="page"]:hover { background: none; }
   .foot { display: flex; gap: 2px; align-items: center; padding: 6px 4px 0; border-top: 0.5px solid var(--line); }
-  .content { overflow: auto; padding: 28px 36px 48px; min-width: 0; background: var(--bg); }
+  .sample-btn { display: none; color: var(--warn); }
+  /* Rail: icons with small labels under them; icons alone when the window is short. */
+  :global(html[data-nav="rail"]) .sidebar { padding: 10px 6px; padding-left: max(6px, env(safe-area-inset-left)); }
+  :global(html[data-nav="rail"]) .brand { justify-content: center; padding: 4px 0 12px; }
+  :global(html[data-nav="rail"]) .brand strong { display: none; }
+  :global(html[data-nav="rail"]) .item { flex-direction: column; gap: 3px; padding: 7px 2px; font-size: 11px; text-align: center; border-radius: 12px; }
+  :global(html[data-nav="rail"]) .pill { border-radius: 12px; }
+  :global(html[data-nav="rail"]) .foot { flex-direction: column; border-top: 0; }
+  :global(html[data-nav="rail"]:is([data-h="tiny"], [data-h="compact"])) .item .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  :global(html[data-nav="rail"]:is([data-h="tiny"], [data-h="compact"])) .item { padding: 8px 2px; }
+  :global(html[data-h="tiny"]) .brand { display: none; }
+  :global(html:is([data-layout="short"], [data-h="tiny"])) .sample-btn { display: inline-grid; }
+  .content { overflow: auto; padding: 28px 36px 48px; min-width: 0; background: var(--bg); padding-bottom: calc(48px + var(--kb, 0px)); scroll-padding-bottom: calc(24px + var(--kb, 0px)); padding-right: max(36px, env(safe-area-inset-right)); }
   .content > :global(*) { max-width: 1180px; margin-left: auto; margin-right: auto; animation: rise var(--t-slow) var(--ease-out) both; }
+  /* Very wide windows get more columns, but content stops at a readable width. */
+  :global(html[data-layout="verywide"]) .content > :global(*) { max-width: 1760px; }
+  :global(html[data-layout="medium"]) .content { padding: 22px 24px 40px; }
+  :global(html:is([data-layout="short"], [data-h="tiny"])) .content { padding: 10px 16px 24px; padding-bottom: calc(24px + var(--kb, 0px)); }
+  :global(html:is([data-layout="short"], [data-h="tiny"])) .content :global(.vh) { margin-bottom: 10px; }
+  :global(html:is([data-layout="short"], [data-h="tiny"])) .content :global(.vh h1) { font-size: 19px; }
   .tabbed :global(.vh > h1) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .tabbed :global(.vh) { justify-content: flex-end; }
-  .tabs { display: flex; gap: 4px; margin-bottom: 18px; border-bottom: 0.5px solid var(--line-strong); }
+  .tabs { display: flex; gap: 4px; margin-bottom: 18px; border-bottom: 0.5px solid var(--line-strong); overflow-x: auto; scrollbar-width: none; }
   .tabs button { border: 0; background: none; padding: 8px 12px 10px; font-size: 14px; font-weight: 550; color: var(--text-2); border-bottom: 2px solid transparent; margin-bottom: -0.5px; white-space: nowrap; flex: none; }
   .tabs button:hover { color: var(--text); }
   .tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+  :global(html[data-layout="short"]) .tabs { margin-bottom: 10px; }
+  :global(html[data-layout="short"]) .tabs button { padding: 4px 10px 6px; }
+  .tabsel { display: none; margin-bottom: 8px; }
+  :global(html[data-h="tiny"]) .tabs { display: none; }
+  :global(html[data-h="tiny"]) .tabsel { display: block; }
   .banner.sample { background: color-mix(in srgb, var(--warn) 14%, transparent); border: 0.5px solid color-mix(in srgb, var(--warn) 40%, transparent); align-items: center; gap: 10px; }
   .banner.sample .grow { flex: 1; min-width: 0; }
   .banner.sample .short { display: none; }
-  @media (max-width: 760px) {
-    .banner.sample { padding: 6px 8px 6px 12px; font-size: 13px; }
-    .banner.sample .long { display: none; }
-    .banner.sample .short { display: inline; }
-    .banner.sample .btn { height: 28px; font-size: 12.5px; }
-  }
+  :global(html:is([data-layout="phone"], [data-nav="rail"])) .banner.sample { padding: 6px 8px 6px 12px; font-size: 13px; }
+  :global(html:is([data-layout="phone"], [data-nav="rail"])) .banner.sample .long { display: none; }
+  :global(html:is([data-layout="phone"], [data-nav="rail"])) .banner.sample .short { display: inline; }
+  :global(html:is([data-layout="phone"], [data-nav="rail"])) .banner.sample .btn { height: 28px; min-height: 28px; font-size: 12.5px; }
+  /* Short windows give the banner's height back; the rail's info button stands in for it. */
+  :global(html:is([data-layout="short"], [data-h="tiny"])) .banner.sample { display: none; }
   .banner { background: var(--accent-soft); border-radius: 10px; padding: 8px 12px; margin-bottom: 14px; color: var(--text); }
   .tabbar { display: none; }
   .shield { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--bg); }
   .shield img { opacity: .8; }
   .toast { animation: toastIn var(--t-slow) var(--ease-spring) both; }
   @keyframes toastIn { from { opacity: 0; transform: translate(-50%, 20px) scale(0.96); } }
-  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 90; background: var(--text); color: var(--window); padding: 9px 16px; border-radius: 10px; box-shadow: var(--shadow); max-width: min(520px, 90vw); font-weight: 520; }
+  .toast { position: fixed; left: 50%; bottom: calc(24px + var(--kb, 0px)); transform: translateX(-50%); z-index: 90; background: var(--text); color: var(--window); padding: 9px 16px; border-radius: 10px; box-shadow: var(--shadow); max-width: min(520px, 90vw); font-weight: 520; }
   .toast.error { background: var(--bad); color: #fff; }
 
-  @media (max-width: 760px) {
-    .window, .window.nosidebar { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
-    .sidebar { display: none; }
-    .content { padding: calc(14px + env(safe-area-inset-top)) 14px 20px; }
-    .tabs { overflow-x: auto; }
-    .tabbar { display: flex; justify-content: space-around; border-top: 0.5px solid var(--line-strong); background: var(--sidebar); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); padding: 4px 0 calc(4px + env(safe-area-inset-bottom)); }
-    .tabbar button { display: grid; justify-items: center; gap: 2px; border: 0; background: none; color: var(--text-3); font-size: 10.5px; padding: 4px 8px; min-width: 56px; min-height: 44px; }
-    .tabbar button[aria-current="page"] { color: var(--accent); }
-    .tabbar button[aria-current="page"] :global(svg) { animation: pop 380ms var(--ease-spring); }
-    .toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
-  }
+  /* Phone layout: one pane, bottom bar, bigger touch targets. */
+  :global(html[data-nav="bottom"]) .window { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  :global(html[data-nav="bottom"]) .sidebar { display: none; }
+  :global(html[data-nav="bottom"]) .content { padding: calc(14px + env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) calc(20px + var(--kb, 0px)) max(14px, env(safe-area-inset-left)); }
+  :global(html[data-nav="bottom"]) .tabbar { display: flex; justify-content: space-around; border-top: 0.5px solid var(--line-strong); background: var(--sidebar); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); padding: 4px 0 calc(4px + env(safe-area-inset-bottom)); view-transition-name: tabbar; }
+  /* The on-screen keyboard covers the bottom bar anyway; hide it so the field stays in view. */
+  :global(html[data-nav="bottom"][data-kb]) .tabbar { display: none; }
+  .tabbar button { display: grid; justify-items: center; gap: 2px; border: 0; background: none; color: var(--text-3); font-size: 10.5px; padding: 4px 8px; min-width: 56px; min-height: 44px; }
+  .tabbar button[aria-current="page"] { color: var(--accent); }
+  .tabbar button[aria-current="page"] :global(svg) { animation: pop 380ms var(--ease-spring); }
+  :global(html[data-nav="bottom"]:is([data-h="tiny"], [data-h="compact"])) .tabbar span { display: none; }
+  :global(html[data-nav="bottom"]) .toast { bottom: calc(80px + env(safe-area-inset-bottom) + var(--kb, 0px)); }
+  :global(html[data-nav="bottom"][data-kb]) .toast { bottom: calc(16px + var(--kb, 0px)); }
 </style>

@@ -658,23 +658,21 @@
   .avatars button { display: grid; border: 0; background: none; padding: 5px; border-radius: 18px; }
   .avatars button:hover { background: var(--line); }
   .avatars button[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
-  @media (max-width: 760px) {
-    .layout { grid-template-columns: minmax(0, 1fr); }
-    .layout.picking .pane, .layout:not(.picking) .sub { display: none; }
-    .sub { position: static; background: var(--card); border-radius: var(--radius); border: 0.5px solid var(--line); box-shadow: var(--shadow); padding: 4px 0; gap: 0; }
-    .sub button { display: flex; align-items: center; gap: 12px; padding: 0 14px; min-height: 50px; border-radius: 0; font-size: 15px; border-bottom: 0.5px solid var(--line); }
-    .sub button[aria-current="page"] { background: none; color: var(--text); }
-    .sub .ic { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); flex: none; }
-    .sub .lbl { flex: 1; min-width: 0; }
-    .sub .chev { display: block; color: var(--text-3); }
-    .phone-actions { display: grid; margin-top: 10px; border-top: 6px solid var(--bg); }
-    .phone-actions button:last-child { border-bottom: 0; }
-    .back { display: inline-flex; justify-self: start; padding-left: 0; gap: 4px; }
-    .pane-title { display: block; font-size: 22px; margin: -4px 0 2px; }
-    .line { flex-wrap: wrap; }
-    .line > span:first-child { min-width: 0; flex: 1 1 160px; }
-    .line select { max-width: 100%; }
-    .pane :global(form.row), .pane :global(.row:has(> input)) { flex-wrap: wrap; }
-    .pane :global(.row > input) { min-width: 0; flex: 1 1 160px; }
-  }
+  :global(html[data-panes="1"]) .layout { grid-template-columns: minmax(0, 1fr); }
+  :global(html[data-panes="1"]) .layout.picking .pane, :global(html[data-panes="1"]) .layout:not(.picking) .sub { display: none; }
+  :global(html[data-panes="1"]) .sub { position: static; background: var(--card); border-radius: var(--radius); border: 0.5px solid var(--line); box-shadow: var(--shadow); padding: 4px 0; gap: 0; }
+  :global(html[data-panes="1"]) .sub button { display: flex; align-items: center; gap: 12px; padding: 0 14px; min-height: 50px; border-radius: 0; font-size: 15px; border-bottom: 0.5px solid var(--line); }
+  :global(html[data-panes="1"]) .sub button[aria-current="page"] { background: none; color: var(--text); }
+  :global(html[data-panes="1"]) .sub .ic { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); flex: none; }
+  :global(html[data-panes="1"]) .sub .lbl { flex: 1; min-width: 0; }
+  :global(html[data-panes="1"]) .sub .chev { display: block; color: var(--text-3); }
+  :global(html[data-panes="1"]) .phone-actions { display: grid; margin-top: 10px; border-top: 6px solid var(--bg); }
+  :global(html[data-panes="1"]) .phone-actions button:last-child { border-bottom: 0; }
+  :global(html[data-panes="1"]) .back { display: inline-flex; justify-self: start; padding-left: 0; gap: 4px; }
+  :global(html[data-panes="1"]) .pane-title { display: block; font-size: 22px; margin: -4px 0 2px; }
+  :global(html[data-panes="1"]) .line { flex-wrap: wrap; }
+  :global(html[data-panes="1"]) .line > span:first-child { min-width: 0; flex: 1 1 160px; }
+  :global(html[data-panes="1"]) .line select { max-width: 100%; }
+  :global(html[data-panes="1"]) .pane :global(form.row), :global(html[data-panes="1"]) .pane :global(.row:has(> input)) { flex-wrap: wrap; }
+  :global(html[data-panes="1"]) .pane :global(.row > input) { min-width: 0; flex: 1 1 160px; }
 </style>

@@ -7,6 +7,7 @@
   import Sheet from "../components/Sheet.svelte";
   import Icon from "../components/Icon.svelte";
   import EmptyArt from "../components/EmptyArt.svelte";
+  import { layout } from "../lib/layout.svelte";
 
   let q = $state("");
   let account = $state("");
@@ -24,6 +25,17 @@
   let draft = $state({ date: today(), payee: "", amount: "", account: "", memo: "" });
   let imp = $state({ account: "", day_first: false, negate: false, text: "", name: "" });
   let search: HTMLInputElement;
+  // Other purchases from the same vendor, shown beside or under the editor.
+  let history = $state<any[]>([]);
+  $effect(() => {
+    ui.rev;
+    const v = editing?.vendor;
+    if (!v) return void (history = []);
+    call<{ items: any[] }>("txns", { vendor: v, limit: 9 }).then((r) => (history = r.items.filter((x) => x.id !== editing?.id).slice(0, 8)));
+  });
+  // Where the editor lives depends on the room: beside the list from two panes, a sheet in one.
+  // The selection is kept when the window changes, so it moves between the two.
+  const side = $derived(layout.panes > 1);
 
   $effect(() => {
     ui.rev;
@@ -101,17 +113,18 @@
   <button class="btn primary" onclick={() => { draft.account ||= accounts[0]?.id ?? ""; adding = true; }}><Icon name="plus" />{t("add")}</button>
 </header>
 
-<section class="card flush">
+<div class="ld" class:side class:three={layout.panes > 2 && !!editing}>
+<section class="card flush list">
   {#if data.items.length}
     <div class="tscroll"><table class="data">
-      <thead><tr><th>{t("date")}</th><th>{t("vendor")}</th><th>{t("category")}</th><th>{t("account")}</th><th class="r">{t("amount")}</th></tr></thead>
+      <thead><tr><th class="c-date">{t("date")}</th><th>{t("vendor")}</th><th class="c-cat">{t("category")}</th><th class="c-acct">{t("account")}</th><th class="r">{t("amount")}</th></tr></thead>
       <tbody>
         {#each data.items as x (x.id)}
-          <tr onclick={() => { editing = x; scope = "vendor"; }} class="click" tabindex="0" onkeydown={(e) => e.key === "Enter" && (editing = x)}>
-            <td class="nowrap">{day(x.date)}</td>
-            <td><div>{x.vendor_name || x.payee}</div>{#if x.pending}<span class="chip">{t("pending")}</span>{/if}{#if x.is_random}<span class="chip warn" title={t("txn.randomHelp")}>{t("txn.random")}</span>{/if}<div class="faint small">{x.payee}</div></td>
-            <td><span class="chip">{catName(x.category_final)}</span></td>
-            <td class="muted">{accName(x.account)}</td>
+          <tr onclick={() => { editing = x; scope = "vendor"; }} class="click" class:sel={editing?.id === x.id} aria-selected={editing?.id === x.id} tabindex="0" onkeydown={(e) => e.key === "Enter" && (editing = x)}>
+            <td class="nowrap c-date">{day(x.date)}</td>
+            <td><div>{x.vendor_name || x.payee}</div>{#if x.pending}<span class="chip">{t("pending")}</span>{/if}{#if x.is_random}<span class="chip warn" title={t("txn.randomHelp")}>{t("txn.random")}</span>{/if}<div class="faint small">{x.payee}<span class="d-date"> · {day(x.date)}</span></div></td>
+            <td class="c-cat"><span class="chip">{catName(x.category_final)}</span></td>
+            <td class="muted c-acct">{accName(x.account)}</td>
             <td class="r num {x.amount > 0 ? 'good' : ''}">{money(x.amount, { cents: true, sign: true })}</td>
           </tr>
         {/each}
@@ -123,8 +136,21 @@
   {/if}
 </section>
 
-<Sheet bind:open={() => !!editing, (v) => { if (!v) editing = null; }} title={editing?.vendor_name || ""}>
-  {#if editing}
+{#if side}
+  <aside class="card detail" aria-label={editing ? editing.vendor_name : t("txn.pick")}>
+    {#if editing}
+      <h2>{editing.vendor_name || editing.payee}</h2>
+      {@render editor()}
+      {#if layout.panes < 3}{@render vendorHistory()}{/if}
+    {:else}
+      <div class="empty"><Icon name="transactions" size={28} /><p><b>{t("txn.pick")}</b><br /><span class="faint">{t("txn.pickHelp")}</span></p></div>
+    {/if}
+  </aside>
+  {#if layout.panes > 2 && editing}<aside class="card extra">{@render vendorHistory()}</aside>{/if}
+{/if}
+</div>
+
+{#snippet editor()}
     <p class="muted">{editing.payee} · {day(editing.date, "long")} · <strong class="num">{money(editing.amount, { cents: true })}</strong></p>
     <div class="seg" role="group" aria-label={t("applyTo")}>
       <button aria-pressed={scope === "vendor"} onclick={() => (scope = "vendor")}>{t("allFromVendor")}</button>
@@ -142,6 +168,27 @@
       {/each}
     </div>
     <footer><button class="btn danger" onclick={() => remove(editing.id)}><Icon name="trash" />{t("delete")}</button><span class="spacer"></span><button class="btn" onclick={() => (editing = null)}>{t("done")}</button></footer>
+{/snippet}
+
+{#snippet vendorHistory()}
+  <section class="history" aria-label={t("txn.fromVendor", { vendor: editing.vendor_name || editing.payee })}>
+    <h3>{t("txn.fromVendor", { vendor: editing.vendor_name || editing.payee })}</h3>
+    {#if history.length}
+      <ul class="list">
+        {#each history as h (h.id)}
+          <li><button class="hrow" onclick={() => (editing = h)}><span class="grow">{day(h.date)}<span class="sub"> · {catName(h.category_final)}</span></span><span class="num {h.amount > 0 ? 'good' : ''}">{money(h.amount, { cents: true, sign: true })}</span></button></li>
+        {/each}
+      </ul>
+    {:else}
+      <p class="faint">{t("txn.noHistory")}</p>
+    {/if}
+  </section>
+{/snippet}
+
+<Sheet bind:open={() => !!editing && !side, (v) => { if (!v && !side) editing = null; }} title={editing?.vendor_name || ""}>
+  {#if editing}
+    {@render editor()}
+    {@render vendorHistory()}
   {/if}
 </Sheet>
 
@@ -171,6 +218,27 @@
 
 <style>
   .flush { padding: 4px 8px; overflow-x: auto; }
+  /* List and detail: side by side from two panes, plus the vendor's history from three. */
+  .ld { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .ld.side { grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); }
+  :global(html[data-w="medium"]) .ld.side { grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); }
+  .ld.side.three { grid-template-columns: minmax(0, 1fr) minmax(340px, 460px) minmax(280px, 360px); }
+  .detail, .extra { position: sticky; top: 0; max-height: calc(100dvh - 120px - var(--kb, 0px)); overflow: auto; display: grid; gap: 12px; align-content: start; }
+  .detail h2 { font-size: 17px; }
+  .detail .empty { padding: 40px 10px; }
+  .sel td { background: var(--accent-soft) !important; }
+  :global(html[data-panes="1"]) .sel td { background: none !important; }
+  :global(html[data-panes="2"]:is([data-w="medium"], [data-w="expanded"])) .c-acct { display: none; }
+  :global(html[data-panes="2"][data-w="medium"]) .c-cat, :global(html[data-panes="2"][data-w="medium"]) .c-date { display: none; }
+  /* With the date column hidden, the date moves under the vendor. */
+  .d-date { display: none; }
+  :global(html[data-panes="2"][data-w="medium"]) .d-date { display: inline; }
+  .history { margin-top: 8px; }
+  .history h3 { font-size: 13px; color: var(--text-2); margin-bottom: 2px; }
+  .hrow { all: unset; display: flex; align-items: center; gap: 10px; width: 100%; cursor: pointer; }
+  .hrow:hover .grow { color: var(--accent); }
+  .hrow:focus-visible { outline: 2px solid var(--accent); border-radius: 6px; }
+  :global(html[data-w="compact"]) input[type="search"] { flex: 1 1 100%; width: auto; }
   .click { cursor: default; }
   .nowrap { white-space: nowrap; }
   .small { font-size: 11.5px; }

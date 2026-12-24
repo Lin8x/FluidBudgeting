@@ -195,10 +195,8 @@
   .summary { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
   .summary span { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 99px; background: var(--card); box-shadow: var(--shadow); font-size: 13px; animation: rise var(--t-slow) var(--ease-out) both; }
   .summary :global(svg) { color: var(--good); }
-  @media (max-width: 760px) {
-    .vis { width: min(340px, 100%); transform: scale(0.8); transform-origin: center; }
-    .cards > :nth-child(n + 3) { display: none; }
-  }
+  :global(html:is([data-layout="phone"], [data-w="compact"])) .vis { width: min(340px, 100%); transform: scale(0.8); transform-origin: center; }
+  :global(html:is([data-layout="phone"], [data-w="compact"])) .cards > :nth-child(n + 3) { display: none; }
   @media (prefers-reduced-motion: reduce) { .draw, .done path { stroke-dashoffset: 0; } }
   @keyframes wave { to { transform: translateX(-200px); } }
   @keyframes floaty { 50% { translate: 0 -8px; } }

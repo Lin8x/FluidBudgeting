@@ -308,6 +308,17 @@
 <style>
   :global(.content) > .brief { max-width: 860px; margin: 0 auto; display: grid; gap: 16px; }
   .brief { grid-template-columns: minmax(0, 1fr); }
+  /* Very wide: the stories sit in two columns, each at a readable width; the header, glance and
+     Ask span both. */
+  :global(html[data-layout="verywide"] .content) > .brief { max-width: 1760px; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  :global(html[data-layout="verywide"]) .brief > :global(:not(.part)) { grid-column: 1 / -1; }
+  /* Short windows: the glance becomes one slim strip that scrolls sideways, so the stories keep
+     the height. */
+  :global(html:is([data-layout="short"], [data-h="tiny"])) .glance { display: flex; overflow-x: auto; gap: 8px; scrollbar-width: none; }
+  :global(html:is([data-layout="short"], [data-h="tiny"])) .gt { flex: none; display: flex; align-items: baseline; gap: 8px; padding: 6px 12px 6px 14px; border-radius: 10px; }
+  :global(html:is([data-layout="short"], [data-h="tiny"])) .gv { font-size: 17px; }
+  :global(html:is([data-layout="short"], [data-h="tiny"])) .meter-g { width: 60px; margin: 0; align-self: center; }
+  :global(html[data-h="tiny"]) .gd { display: none; }
   .brief > :global(*) { min-width: 0; }
   .brief > header { margin-bottom: 0; }
   .glance { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
@@ -344,7 +355,8 @@
   .part :global(b) { font-weight: 650; }
   .stack { display: flex; gap: 2px; height: 26px; margin: 14px 0 4px; transform-origin: left; animation: grow 800ms var(--ease-out) both; }
   .seg.period { flex-wrap: wrap; max-width: 100%; }
-  @media (max-width: 760px) { .seg.period { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; justify-self: stretch; } .seg.period button { flex: none; } }
+  :global(html:is([data-layout="phone"], [data-w="compact"])) .seg.period { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; justify-self: stretch; }
+  :global(html:is([data-layout="phone"], [data-w="compact"])) .seg.period button { flex: none; }
   .seg-b { all: unset; flex-basis: 0; min-width: 3px; cursor: pointer; transition: flex-grow var(--t-slow) var(--ease-out), transform var(--t-fast), filter var(--t-fast); }
   .seg-b:hover { transform: scaleY(1.2); }
   .seg-b:first-child { border-radius: 6px 0 0 6px; } .seg-b:last-child { border-radius: 0 6px 6px 0; }
@@ -403,15 +415,13 @@
   .quiet { color: var(--good); display: flex; align-items: center; gap: 6px; }
   .banner-c { color: var(--warn); }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  @media (max-width: 760px) {
-    .gear { display: inline-grid; }
-    .period { flex-basis: 100%; overflow-x: auto; }
-    .part { padding: 18px 16px; }
-    .part :global(.lead) { font-size: 16px; }
-    .wk { width: 92px; }
-    .glance { grid-template-columns: 1fr 1fr; gap: 10px; }
-    .gv { font-size: 20px; }
-    .meter { width: 80px; }
-    th:nth-child(3), td:nth-child(3) { display: none; }
-  }
+  :global(html:is([data-layout="phone"], [data-w="compact"])) .gear { display: inline-grid; }
+  :global(html:is([data-layout="phone"], [data-w="compact"])) .period { flex-basis: 100%; overflow-x: auto; }
+  :global(html:is([data-layout="phone"], [data-w="compact"])) .part { padding: 18px 16px; }
+  :global(html:is([data-layout="phone"], [data-w="compact"])) .part :global(.lead) { font-size: 16px; }
+  :global(html:is([data-layout="phone"], [data-w="compact"])) .wk { width: 92px; }
+  :global(html:is([data-layout="phone"], [data-w="compact"])) .glance { grid-template-columns: 1fr 1fr; gap: 10px; }
+  :global(html:is([data-layout="phone"], [data-w="compact"])) .gv { font-size: 20px; }
+  :global(html:is([data-layout="phone"], [data-w="compact"])) .meter { width: 80px; }
+  :global(html:is([data-layout="phone"], [data-w="compact"])) th:nth-child(3), :global(html:is([data-layout="phone"], [data-w="compact"])) td:nth-child(3) { display: none; }
 </style>
