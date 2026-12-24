@@ -117,14 +117,14 @@ struct MainView: View {
                     if rail {
                         // A rail: icons with small labels, or icons alone when the window is short.
                         VStack(spacing: 3) {
-                            Image(systemName: s.icon).font(.title3)
+                            TileLabel(s.title, symbol: s.icon, color: s.color).labelStyle(.iconOnly)
                             if !layout.isShort { Text(s.title).font(.caption2).lineLimit(1).minimumScaleFactor(0.7) }
                         }
                         .frame(maxWidth: .infinity)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Text(s.title))
                     } else {
-                        Label(s.title, systemImage: s.icon)
+                        TileLabel(s.title, symbol: s.icon, color: s.color)
                     }
                 }
                 .tag(s)
@@ -179,6 +179,18 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .transfers: "Automate your split"
         case .apps: "Bank apps"
         case .settings: "More"
+        }
+    }
+
+    /// Same colors as the web app's sections.
+    var color: TileColor {
+        switch self {
+        case .overview: .blue
+        case .spending, .transactions: .orange
+        case .budgets, .goals, .transfers: .red
+        case .accounts, .investments, .portfolio, .forecast, .apps: .teal
+        case .insights, .economy, .moving: .purple
+        case .settings: .gray
         }
     }
 

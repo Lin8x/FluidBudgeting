@@ -13,19 +13,20 @@ struct MoreView: View {
                     let f = s == .moving ? "moving" : s == .portfolio ? "portfolio" : s == .transfers ? "transfers" : ""
                     return f.isEmpty || store.settings["features"][f].isNil || store.settings["features"][f].bool
                 }) { s in
-                    NavigationLink { s.view } label: { Label(s.title, systemImage: s.icon) }
+                    NavigationLink { s.view } label: { TileLabel(s.title, symbol: s.icon, color: s.color) }
                 }
             }
             SwiftUI.Section("Settings") {
-                NavigationLink { ProfileSettings() } label: { Label("Your profile", systemImage: "person.crop.circle") }
-                NavigationLink { FeatureSettings() } label: { Label("Features", systemImage: "switch.2") }
-                NavigationLink { SecuritySettings() } label: { Label("Security and privacy", systemImage: "lock.shield") }
-                NavigationLink { ConnectionSettings() } label: { Label("Banks and prices", systemImage: "arrow.triangle.2.circlepath") }
-                NavigationLink { SyncSettings() } label: { Label("Sync devices", systemImage: "laptopcomputer.and.iphone") }
-                NavigationLink { BackupSettings() } label: { Label("Backups", systemImage: "externaldrive.badge.timemachine") }
-                NavigationLink { DataSettings() } label: { Label("Import, export and data", systemImage: "tray.and.arrow.up") }
-                NavigationLink { UpdateSettings() } label: { Label("Updates", systemImage: "arrow.down.circle") }
-                NavigationLink { AboutView() } label: { Label("About and diagnostics", systemImage: "info.circle") }
+                NavigationLink { ProfileSettings() } label: { TileLabel("Your profile", symbol: "person.fill", color: .blue) }
+                NavigationLink { AppearanceSettings() } label: { TileLabel("Appearance", symbol: "paintbrush.fill", color: .pink) }
+                NavigationLink { FeatureSettings() } label: { TileLabel("Features", symbol: "switch.2", color: .green) }
+                NavigationLink { SecuritySettings() } label: { TileLabel("Security and privacy", symbol: "lock.shield.fill", color: .red) }
+                NavigationLink { ConnectionSettings() } label: { TileLabel("Banks and prices", symbol: "building.columns.fill", color: .teal) }
+                NavigationLink { SyncSettings() } label: { TileLabel("Sync devices", symbol: "laptopcomputer.and.iphone", color: .indigo) }
+                NavigationLink { BackupSettings() } label: { TileLabel("Backups", symbol: "externaldrive.fill.badge.timemachine", color: .orange) }
+                NavigationLink { DataSettings() } label: { TileLabel("Import, export and data", symbol: "tray.and.arrow.up.fill", color: .purple) }
+                NavigationLink { UpdateSettings() } label: { TileLabel("Updates", symbol: "arrow.down.circle.fill", color: .graphite) }
+                NavigationLink { AboutView() } label: { TileLabel("About and diagnostics", symbol: "info.circle.fill", color: .gray) }
             }
         }
         .navigationTitle("More")

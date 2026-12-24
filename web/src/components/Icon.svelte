@@ -1,5 +1,8 @@
 <script lang="ts">
-  // Original line icons, 20x20 grid, drawn with currentColor.
+  // Flat glyphs, drawn with currentColor. Android uses Material Symbols and Windows uses Fluent
+  // (lib/glyphs.ts); everywhere else, and for any name they lack, these original line icons.
+  import { FLUENT, MATERIAL } from "../lib/glyphs";
+  import { isAndroid, isWindows } from "../lib/platform";
   let { name, size = 16 }: { name: string; size?: number } = $props();
   const P: Record<string, string> = {
     overview: "M3 10.5 10 4l7 6.5M5 9v7h4v-4h2v4h4V9",
@@ -55,10 +58,16 @@
     globe: "M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM3 10h14M10 3c2 2 3 4.5 3 7s-1 5-3 7M10 3c-2 2-3 4.5-3 7s1 5 3 7",
     toggle: "M6.5 6.5h7a3.5 3.5 0 0 1 0 7h-7a3.5 3.5 0 0 1 0-7zM13.5 8.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z",
     expand: "M11.5 3.5h5v5M16.5 3.5 11 9M8.5 16.5h-5v-5M3.5 16.5 9 11",
+    brush: "M16.500 3.500 9.800 10.200M9.800 10.200c-2.200-.9-4.200.4-4.400 2.700-.1 1.500-.7 2.200-1.900 2.700 3.300 1.200 7 .2 7.300-2.700.1-1.100-.3-2.100-1-2.700z",
     compare: "M6 4v12M14 4v12M3.5 7.5 6 4l2.5 3.5M11.5 12.5 14 16l2.5-3.5",
   };
+  const native = $derived(isAndroid ? MATERIAL[name] : isWindows ? FLUENT[name] : undefined);
 </script>
 
+{#if native}
+<svg width={size} height={size} viewBox={isAndroid ? "0 -960 960 960" : "0 0 20 20"} fill="currentColor" aria-hidden="true"><path d={native} /></svg>
+{:else}
 <svg width={size} height={size} viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <path d={P[name] ?? P.info} />
 </svg>
+{/if}

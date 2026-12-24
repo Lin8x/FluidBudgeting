@@ -28,7 +28,7 @@ const SHAPES = [
   ["split-top-bottom", 1440, 340, "short", "rail", "2"],
 ];
 
-const port = 4198;
+const port = 4197;
 const server = spawn("node_modules/.bin/vite", ["preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort"], { stdio: "ignore", cwd: webDir });
 const fail = (m) => { console.error("FAIL:", m); process.exitCode = 1; };
 let browser;

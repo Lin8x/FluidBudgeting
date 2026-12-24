@@ -26,14 +26,15 @@ prices update automatically, and everything is encrypted on your device.
 install -Dm755 fluidbudgeting %{buildroot}%{_bindir}/fluidbudgeting
 install -Dm644 io.github.lin8x.fluidbudgeting.desktop %{buildroot}%{_datadir}/applications/io.github.lin8x.fluidbudgeting.desktop
 install -Dm644 io.github.lin8x.fluidbudgeting.metainfo.xml %{buildroot}%{_datadir}/metainfo/io.github.lin8x.fluidbudgeting.metainfo.xml
-install -Dm644 icon.png %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/io.github.lin8x.fluidbudgeting.png
+mkdir -p %{buildroot}%{_datadir}/icons
+cp -R icons/hicolor %{buildroot}%{_datadir}/icons/
 
 %files
 %license LICENSE
 %{_bindir}/fluidbudgeting
 %{_datadir}/applications/io.github.lin8x.fluidbudgeting.desktop
 %{_datadir}/metainfo/io.github.lin8x.fluidbudgeting.metainfo.xml
-%{_datadir}/icons/hicolor/256x256/apps/io.github.lin8x.fluidbudgeting.png
+%{_datadir}/icons/hicolor/*/apps/io.github.lin8x.fluidbudgeting*
 
 %changelog
 * @RPMDATE@ Lin8x <lin8x.github@gmail.com> - @VERSION@-1

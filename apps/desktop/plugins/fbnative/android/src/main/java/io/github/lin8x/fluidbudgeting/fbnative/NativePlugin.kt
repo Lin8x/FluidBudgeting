@@ -1,6 +1,7 @@
 package io.github.lin8x.fluidbudgeting.fbnative
 
 import android.app.Activity
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -30,6 +31,13 @@ import javax.crypto.spec.GCMParameterSpec
 @InvokeArg class ValueArgs { lateinit var value: String }
 @InvokeArg class SecureArgs { var on: Boolean = true }
 
+/** App icon choices and their launcher entries (activity aliases added by scripts/android-icons.sh).
+ *  The default one keeps the name MainActivity, so shortcuts from older versions still work. */
+private val ICONS = mapOf(
+    "default" to "MainActivity", "dark" to "IconDark", "ocean" to "IconOcean", "minimal" to "IconMinimal",
+    "mint" to "IconMint", "sunset" to "IconSunset", "grape" to "IconGrape", "rose" to "IconRose",
+)
+
 @TauriPlugin
 class NativePlugin(private val activity: Activity) : Plugin(activity) {
     private val alias = "fluidbudgeting-unlock"
@@ -48,6 +56,24 @@ class NativePlugin(private val activity: Activity) : Plugin(activity) {
             else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
         invoke.resolve(JSObject())
+    }
+
+    /** Show one launcher entry and hide the others. The new one comes first, so there is always one. */
+    @Command
+    fun setAppIcon(invoke: Invoke) {
+        val chosen = ICONS[invoke.parseArgs(ValueArgs::class.java).value]
+        if (chosen == null) { invoke.reject("unknown icon"); return }
+        val pm = activity.packageManager
+        fun show(entry: String, on: Boolean) = pm.setComponentEnabledSetting(
+            ComponentName(activity.packageName, "io.github.lin8x.fluidbudgeting.$entry"),
+            if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            PackageManager.DONT_KILL_APP,
+        )
+        try {
+            show(chosen, true)
+            ICONS.values.filter { it != chosen }.forEach { show(it, false) }
+            invoke.resolve(JSObject())
+        } catch (e: Exception) { invoke.reject(e.message ?: "The icon could not be changed") }
     }
 
     /** Which store installed us: decides how updates are applied. */

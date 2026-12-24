@@ -59,6 +59,9 @@ impl<R: Runtime> Native<R> {
     pub fn set_secure(&self, on: bool) -> Result<Value, String> {
         self.run("setSecure", serde_json::json!({ "on": on }))
     }
+    pub fn set_app_icon(&self, value: String) -> Result<Value, String> {
+        self.run("setAppIcon", Value { value })
+    }
 }
 
 pub trait NativeExt<R: Runtime> {
@@ -98,10 +101,23 @@ fn app_cert_sha256<R: Runtime>(app: tauri::AppHandle<R>) -> Result<String, Strin
 fn set_secure<R: Runtime>(app: tauri::AppHandle<R>, on: bool) -> Result<(), String> {
     app.native().set_secure(on).map(|_| ())
 }
+#[tauri::command]
+fn set_app_icon<R: Runtime>(app: tauri::AppHandle<R>, name: String) -> Result<(), String> {
+    app.native().set_app_icon(name).map(|_| ())
+}
 
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("fbnative")
-        .invoke_handler(tauri::generate_handler![install_source, install_apk, keystore_put, keystore_get, keystore_clear, app_cert_sha256, set_secure])
+        .invoke_handler(tauri::generate_handler![
+            install_source,
+            install_apk,
+            keystore_put,
+            keystore_get,
+            keystore_clear,
+            app_cert_sha256,
+            set_secure,
+            set_app_icon
+        ])
         .setup(|app, _api| {
             #[cfg(target_os = "android")]
             let h = _api.register_android_plugin("io.github.lin8x.fluidbudgeting.fbnative", "NativePlugin")?;

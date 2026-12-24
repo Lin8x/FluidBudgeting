@@ -1,6 +1,6 @@
 import { defineConfig, type Plugin } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 
 // The one place the version lives: [workspace.package] in the root Cargo.toml.
 const version = /\[workspace\.package\][^[]*?version\s*=\s*"([^"]+)"/.exec(readFileSync(new URL("../Cargo.toml", import.meta.url), "utf8"))![1];
@@ -12,6 +12,9 @@ function serviceWorker(): Plugin {
     apply: "build",
     generateBundle(_, bundle) {
       const files = Object.keys(bundle).filter((f) => !f.endsWith(".map"));
+      // Pictures in public/ that the app shows, so they work offline too.
+      for (const d of ["art/avatars", "art/empty", "icons/app"]) files.push(...readdirSync(new URL(`./public/${d}`, import.meta.url)).map((f) => `${d}/${f}`));
+      files.push("icons/favicon.svg", "icons/icon-192.png");
       const src = readFileSync(new URL("./src/sw.js", import.meta.url), "utf8")
         .replace("__VERSION__", version)
         .replace("__FILES__", JSON.stringify(["./", ...files.map((f) => "./" + f)]));

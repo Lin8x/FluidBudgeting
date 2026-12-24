@@ -61,6 +61,10 @@ passphrases slow down exponentially, and an optional wipe-after-N erases the vau
 
 Desktop windows are native, with no tray icon; closing the window quits the app.
 
+App icons, section tiles, avatars and empty-state art all come from layered SVGs in
+[design/icons](../design/icons/README.md). `scripts/icons.sh` exports every size and format for each
+platform, so exported files are never edited by hand.
+
 ## Layout follows the window
 
 Every platform picks its layout from the window's width and height, never from the device type, and
