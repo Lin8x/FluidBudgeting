@@ -40,7 +40,32 @@
     "publisher": "Lin8x",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
     "linux": {
-      "deb": { "desktopTemplate": null, "section": "utils" },
+      "deb": {
+        "desktopTemplate": null,
+        "section": "utils",
+        "files": {
+          "/usr/share/icons/hicolor/16x16/apps/fluidbudgeting.png": "../../../packaging/linux/icons/hicolor/16x16/apps/io.github.lin8x.fluidbudgeting.png",
+          "/usr/share/icons/hicolor/22x22/apps/fluidbudgeting.png": "../../../packaging/linux/icons/hicolor/22x22/apps/io.github.lin8x.fluidbudgeting.png",
+          "/usr/share/icons/hicolor/24x24/apps/fluidbudgeting.png": "../../../packaging/linux/icons/hicolor/24x24/apps/io.github.lin8x.fluidbudgeting.png",
+          "/usr/share/icons/hicolor/48x48/apps/fluidbudgeting.png": "../../../packaging/linux/icons/hicolor/48x48/apps/io.github.lin8x.fluidbudgeting.png",
+          "/usr/share/icons/hicolor/64x64/apps/fluidbudgeting.png": "../../../packaging/linux/icons/hicolor/64x64/apps/io.github.lin8x.fluidbudgeting.png",
+          "/usr/share/icons/hicolor/512x512/apps/fluidbudgeting.png": "../../../packaging/linux/icons/hicolor/512x512/apps/io.github.lin8x.fluidbudgeting.png",
+          "/usr/share/icons/hicolor/scalable/apps/fluidbudgeting.svg": "../../../packaging/linux/icons/hicolor/scalable/apps/io.github.lin8x.fluidbudgeting.svg",
+          "/usr/share/icons/hicolor/symbolic/apps/fluidbudgeting-symbolic.svg": "../../../packaging/linux/icons/hicolor/symbolic/apps/io.github.lin8x.fluidbudgeting-symbolic.svg"
+        }
+      },
+      "rpm": {
+        "files": {
+          "/usr/share/icons/hicolor/16x16/apps/fluidbudgeting.png": "../../../packaging/linux/icons/hicolor/16x16/apps/io.github.lin8x.fluidbudgeting.png",
+          "/usr/share/icons/hicolor/22x22/apps/fluidbudgeting.png": "../../../packaging/linux/icons/hicolor/22x22/apps/io.github.lin8x.fluidbudgeting.png",
+          "/usr/share/icons/hicolor/24x24/apps/fluidbudgeting.png": "../../../packaging/linux/icons/hicolor/24x24/apps/io.github.lin8x.fluidbudgeting.png",
+          "/usr/share/icons/hicolor/48x48/apps/fluidbudgeting.png": "../../../packaging/linux/icons/hicolor/48x48/apps/io.github.lin8x.fluidbudgeting.png",
+          "/usr/share/icons/hicolor/64x64/apps/fluidbudgeting.png": "../../../packaging/linux/icons/hicolor/64x64/apps/io.github.lin8x.fluidbudgeting.png",
+          "/usr/share/icons/hicolor/512x512/apps/fluidbudgeting.png": "../../../packaging/linux/icons/hicolor/512x512/apps/io.github.lin8x.fluidbudgeting.png",
+          "/usr/share/icons/hicolor/scalable/apps/fluidbudgeting.svg": "../../../packaging/linux/icons/hicolor/scalable/apps/io.github.lin8x.fluidbudgeting.svg",
+          "/usr/share/icons/hicolor/symbolic/apps/fluidbudgeting-symbolic.svg": "../../../packaging/linux/icons/hicolor/symbolic/apps/io.github.lin8x.fluidbudgeting-symbolic.svg"
+        }
+      },
       "appimage": { "bundleMediaFramework": false }
     },
     "windows": {

@@ -16,7 +16,7 @@ struct TransactionsView: View {
         return Query(cmd: "txns", args: args) { r in
             List {
                 if r.items.array.isEmpty {
-                    ContentUnavailableView("No transactions", systemImage: "tray", description: Text("Connect a bank or import a file."))
+                    EmptyState("No transactions", picture: "receipt", text: "Connect a bank or import a file.")
                 }
                 ForEach(r.items.array) { t in
                     Button { editing = t } label: { TxnRow(t: t) }.tint(.primary)

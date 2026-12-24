@@ -49,7 +49,7 @@ fi
 if [ "$uninstall" = 1 ]; then
   rm -rf "$app_dir" "$bin_dir/fluidbudgeting" \
     "$data_home/applications/$APP_ID.desktop" \
-    "$data_home/icons/hicolor/256x256/apps/$APP_ID.png"
+    "$data_home"/icons/hicolor/*/apps/"$APP_ID.png" "$data_home"/icons/hicolor/*/apps/"$APP_ID"*.svg
   if [ "$purge" = 1 ]; then
     rm -rf "$user_data"
     say "FluidBudgeting and its data were removed."
@@ -133,6 +133,8 @@ else
   ln -sf "$app_dir/fluidbudgeting" "$bin_dir/fluidbudgeting"
   sed "s|^Exec=.*|Exec=$app_dir/fluidbudgeting %U|" "$app_dir/$APP_ID.desktop" > "$data_home/applications/$APP_ID.desktop"
   cp "$app_dir/icon.png" "$data_home/icons/hicolor/256x256/apps/$APP_ID.png"
+  # Every size, plus the SVG and one-color versions (releases before 0.11 only had the one above).
+  if [ -d "$app_dir/icons/hicolor" ]; then cp -R "$app_dir/icons/hicolor" "$data_home/icons/"; fi
   command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$data_home/applications" 2>/dev/null || true
   say "Installed to $app_dir"
   case ":$PATH:" in *":$bin_dir:"*) ;; *) echo "Add $bin_dir to your PATH to run 'fluidbudgeting' from a terminal." ;; esac

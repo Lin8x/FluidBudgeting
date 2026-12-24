@@ -11,6 +11,7 @@ Everything FluidBudgeting's own window needs.
 - `allow-keystore-clear`
 - `allow-app-cert-sha256`
 - `allow-set-secure`
+- `allow-set-app-icon`
 
 ## Permission Table
 
@@ -173,6 +174,32 @@ Enables the keystore_put command without any pre-configured scope.
 <td>
 
 Denies the keystore_put command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`fbnative:allow-set-app-icon`
+
+</td>
+<td>
+
+Enables the set_app_icon command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`fbnative:deny-set-app-icon`
+
+</td>
+<td>
+
+Denies the set_app_icon command without any pre-configured scope.
 
 </td>
 </tr>

@@ -20,6 +20,7 @@ struct ProfileSettings: View {
 
     var body: some View {
         Form {
+            SwiftUI.Section("Picture") { AvatarPicker() }
             SwiftUI.Section {
                 TextField("Job title", text: text("job_title"))
                 Picker("State", selection: text("state")) {

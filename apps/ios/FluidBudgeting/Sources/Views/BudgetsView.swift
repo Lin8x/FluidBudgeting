@@ -8,7 +8,7 @@ struct BudgetsView: View {
         Query(cmd: "budgets") { bs in
             List {
                 if bs.array.isEmpty {
-                    ContentUnavailableView("No budgets", systemImage: "gauge.with.dots.needle.33percent", description: Text("Set a monthly limit for any category."))
+                    EmptyState("No budgets", picture: "budgets", text: "Set a monthly limit for any category.")
                 }
                 ForEach(bs.array) { b in
                     BudgetBar(b: b)

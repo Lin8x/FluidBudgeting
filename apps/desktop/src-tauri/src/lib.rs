@@ -5,6 +5,8 @@
 //! without CORS limits, and signed in-app updates. There is no background service,
 //! no tray icon, and closing the window quits the app.
 
+#[cfg(desktop)]
+mod appicon;
 mod update;
 
 use serde::{Deserialize, Serialize};
@@ -125,6 +127,8 @@ pub fn run() {
         load_file,
         save_file,
         http_request,
+        #[cfg(desktop)]
+        appicon::set_app_icon,
         update::install_info,
         update::update_check,
         update::update_download,

@@ -84,7 +84,7 @@ struct MainView: View {
         if size == .regular {
             NavigationSplitView {
                 List(AppSection.allCases, selection: Binding<AppSection?>(get: { store.section }, set: { if let v = $0 { store.section = v } })) { s in
-                    Label(s.title, systemImage: s.icon).tag(s)
+                    TileLabel(s.title, symbol: s.icon, color: s.color).tag(s)
                 }
                 .navigationTitle("FluidBudgeting")
                 .toolbar { ToolbarItem(placement: .topBarTrailing) { LockButton() } }
@@ -137,6 +137,18 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .transfers: "Automate your split"
         case .apps: "Bank apps"
         case .settings: "More"
+        }
+    }
+
+    /// Same colors as the web app's sections.
+    var color: TileColor {
+        switch self {
+        case .overview: .blue
+        case .spending, .transactions: .orange
+        case .budgets, .goals, .transfers: .red
+        case .accounts, .investments, .portfolio, .forecast, .apps: .teal
+        case .insights, .economy, .moving: .purple
+        case .settings: .gray
         }
     }
 

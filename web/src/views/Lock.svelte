@@ -80,7 +80,7 @@
 <main class="lock">
   {#key shake}
   <form class="panel" class:shake={shake > 0} onsubmit={submit}>
-    <img src="./icons/icon-192.png" alt="" width="72" height="72" />
+    <img src="./icons/app/{ui.appIcon}.png" alt="" width="72" height="72" />
     <h1>FluidBudgeting</h1>
     <p class="muted">{creating ? t("lock.createIntro") : t("lock.locked")}</p>
     <label class="sr-only" for="pass">{t("lock.passphrase")}</label>
@@ -114,7 +114,7 @@
   .lock { height: 100%; display: grid; place-items: center; padding: 24px; background: radial-gradient(1200px 600px at 20% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent), radial-gradient(900px 500px at 100% 100%, color-mix(in srgb, var(--series-3) 14%, transparent), transparent), var(--bg); }
   .panel { width: min(360px, 100%); display: grid; gap: 12px; text-align: center; justify-items: center; }
   .panel > * { width: 100%; }
-  .panel img { width: 72px; border-radius: 18px; box-shadow: var(--shadow); animation: pop 600ms var(--ease-spring) both; }
+  .panel img { width: 92px; height: 92px; animation: pop 600ms var(--ease-spring) both; }
   .panel > :global(*) { animation: rise var(--t-slow) var(--ease-out) both; }
   .panel > :global(:nth-child(n + 3)) { animation-delay: 80ms; }
   .panel.shake { animation: shake 360ms var(--ease-out); }

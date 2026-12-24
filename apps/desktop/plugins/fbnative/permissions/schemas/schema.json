@@ -367,6 +367,18 @@
           "markdownDescription": "Denies the keystore_put command without any pre-configured scope."
         },
         {
+          "description": "Enables the set_app_icon command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-app-icon",
+          "markdownDescription": "Enables the set_app_icon command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_app_icon command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-app-icon",
+          "markdownDescription": "Denies the set_app_icon command without any pre-configured scope."
+        },
+        {
           "description": "Enables the set_secure command without any pre-configured scope.",
           "type": "string",
           "const": "allow-set-secure",
@@ -379,10 +391,10 @@
           "markdownDescription": "Denies the set_secure command without any pre-configured scope."
         },
         {
-          "description": "Everything FluidBudgeting's own window needs.\n#### This default permission set includes:\n\n- `allow-install-source`\n- `allow-install-apk`\n- `allow-keystore-put`\n- `allow-keystore-get`\n- `allow-keystore-clear`\n- `allow-app-cert-sha256`\n- `allow-set-secure`",
+          "description": "Everything FluidBudgeting's own window needs.\n#### This default permission set includes:\n\n- `allow-install-source`\n- `allow-install-apk`\n- `allow-keystore-put`\n- `allow-keystore-get`\n- `allow-keystore-clear`\n- `allow-app-cert-sha256`\n- `allow-set-secure`\n- `allow-set-app-icon`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Everything FluidBudgeting's own window needs.\n#### This default permission set includes:\n\n- `allow-install-source`\n- `allow-install-apk`\n- `allow-keystore-put`\n- `allow-keystore-get`\n- `allow-keystore-clear`\n- `allow-app-cert-sha256`\n- `allow-set-secure`"
+          "markdownDescription": "Everything FluidBudgeting's own window needs.\n#### This default permission set includes:\n\n- `allow-install-source`\n- `allow-install-apk`\n- `allow-keystore-put`\n- `allow-keystore-get`\n- `allow-keystore-clear`\n- `allow-app-cert-sha256`\n- `allow-set-secure`\n- `allow-set-app-icon`"
         }
       ]
     }
