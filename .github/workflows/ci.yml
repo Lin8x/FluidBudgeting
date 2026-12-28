@@ -22,7 +22,7 @@ jobs:
     name: Lint and test
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
         with: { desktop-deps: "true" }
       - run: scripts/lint.sh
@@ -32,9 +32,9 @@ jobs:
     name: Dependency audit
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: cargo install --locked cargo-audit && cargo audit
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with: { package_json_file: web/package.json }
       - run: pnpm --dir web audit --prod --audit-level high
 
@@ -53,14 +53,14 @@ jobs:
     env:
       TAURI_TARGET: ${{ matrix.target }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
         with:
           desktop-deps: "true"
           rust-targets: ${{ matrix.target == 'universal-apple-darwin' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       - run: scripts/build.sh desktop
         shell: bash
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: "desktop-${{ matrix.name }}", path: dist/, retention-days: 7 }
 
   android:
@@ -68,7 +68,7 @@ jobs:
     needs: lint-test
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
         with: { android: "true" }
       - name: Throwaway keystore, so the release signing path is tested too
@@ -83,7 +83,7 @@ jobs:
         run: |
           apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
           "$apksigner" verify dist/FluidBudgeting.apk
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: android, path: dist/FluidBudgeting.apk, retention-days: 7 }
 
   ios:
@@ -91,13 +91,13 @@ jobs:
     needs: lint-test
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
         with: { rust-targets: "aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios", web: "false" }
       - run: apps/ios/scripts/package.sh
       - name: The Xcode zip builds with CODE_SIGNING_ALLOWED=NO
         run: apps/ios/scripts/check-xcode-zip.sh dist/FluidBudgeting-iOS-Xcode.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: ios, path: "dist/FluidBudgeting*", retention-days: 7 }
 
   docker:
@@ -105,9 +105,9 @@ jobs:
     needs: lint-test
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/build-push-action@v6
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
         with:
           context: .
           push: false
