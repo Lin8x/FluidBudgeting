@@ -19,16 +19,25 @@ A free budgeting app with no ads, no tracking, and no company reading your bank 
 
 <br>
 <p align="center">
-  <img src="docs/images/screenshot-overview.png" width="860" alt="The FluidBudgeting home screen on a computer: net worth, money spent this month, pending payments and card use, an Ask box, and a plain-language spending summary. Every name and number is made up.">
+  <img src="docs/images/card-1.webp" width="32%" alt="Your money, at a glance. What you have, what you spent and what's coming up.">
+  <img src="docs/images/card-2.webp" width="32%" alt="Decide once, then let it run. Split each paycheck between needs, wants and savings.">
+  <img src="docs/images/card-3.webp" width="32%" alt="See where it went. Spending by category, added up for you.">
+  <br><sub>Every name and number is made up.</sub>
 </p>
 
-**Contents:** [What it does](#what-it-does) · [Getting started](#getting-started) · [Privacy](#private-by-design) · [Automatic updates](#it-keeps-itself-up-to-date) · [Installation](#installation) ([Android](#android) · [Windows](#windows) · [Mac](#mac) · [Linux](#linux) · [iPhone and iPad](#iphone-and-ipad) · [Web](#web-app) · [Docker](#self-hosting)) · [For developers](#for-developers) · [Contributing](#contributing) · [Security](#security) · [License](#license)
+**Contents:** [What it does](#what-it-does) · [Getting started](#getting-started) · [Privacy](#private-by-design) · [Automatic updates](#it-keeps-itself-up-to-date) · [Installation](#installation) ([Android](#android) · [Windows](#windows) · [Mac](#mac) · [Linux](#linux) · [iPhone and iPad](#iphone-and-ipad) · [Web](#web-app) · [Docker](#self-hosting)) · [Why I made this](#why-i-made-this) · [For developers](#for-developers) · [Contributing](#contributing) · [Security](#security) · [License](#license)
 
 <br>
 
 # What it does
 
-FluidBudgeting connects to your banks once, then keeps a budget up to date for you. It tells you where your money went, what to do next, and how to put the good habits on autopilot. It's organized the same way on every device:
+Most budgeting apps start with a good evening. You type in what you spent, sort it into categories and feel on top of things, and by the third week you've stopped opening it. The ones that fill themselves in often charge you every month, or want to know more about your money than you'd tell a friend.
+
+FluidBudgeting connects to your banks once, then keeps a budget up to date for you. It tells you where your money went, what to do next, and how to put the good habits on autopilot. It's organized the same way on every device.
+
+<p align="center">
+  <img src="docs/images/screenshot-overview.png" width="860" alt="The FluidBudgeting home screen on a computer: net worth, money spent this month, pending payments and card use, an Ask box, and a plain-language spending summary. Every name and number is made up.">
+</p>
 
 | | |
 |---|---|
@@ -422,15 +431,19 @@ FluidBudgeting is free and open source under the [Apache License 2.0](LICENSE).
 
 ---
 
-# A note from the person who made this
+# Why I made this
 
-I'm one person, not a company.
+I wanted a budgeting app that kept itself up to date, worked on all my devices and didn't hand my bank account to an advertiser. I couldn't find one I trusted, so I built it.
 
-I wanted a budgeting app that updated itself, worked on all my devices, and didn't hand my bank account to an advertiser. I couldn't find one I trusted. So I built it.
+In 2022 a man told Tim Cook that he couldn't send his mum certain videos, because he had an iPhone and she didn't, and asked if Apple would fix it. Cook's answer was ["Buy your mom an iPhone."](https://www.npr.org/2022/09/08/1121756012/iphone-android-text-message-green-blue-tim-cook) Apple had already talked about this in private. Years before, one of its executives [wrote in an email](https://www.theverge.com/2021/4/9/22375128/apple-imessage-android-eddy-cue-emails-epic-deposition) that putting iMessage on Android would make it easier for iPhone families to give their kids Android phones. The green bubble was a decision, and it sells iPhones.
 
-**I used AI tools to help write the code**, and I want to be upfront about that. Here is why I think you can still trust it: every line is public. You don't have to take my word for anything. Anyone can read the code, test it, and tell me what is wrong, and I will fix it.
+Samsung does its own version of this. It ran ads making fun of Apple for taking away the headphone jack, and when it took away its own, it [quietly took the ads down](https://appleinsider.com/articles/19/08/08/samsung-removes-ads-mocking-apple-after-removing-headphone-jack).
 
-There are no ads here and nothing to buy. I just think your money, and what it says about you, should belong to you.
+After a while you see it everywhere. Your phone or your app won't do some ordinary thing, and you assume it must be hard. Usually it isn't. Somebody worked out that they'd make more money if you couldn't. That bothers me, because tech is the one place where a person with an idea can make almost anything, and most people only ever get to see the fences. You should have some of that freedom too.
+
+So I want there to be free, open source versions of the apps we use every day. They should be safe, with all the code out in the open so anyone can check it. You should be able to back them up, and they should feel good enough that you'd put them on your mum's phone. I build them with AI because that's the quickest way for me to get an app to that point, keep it free, and still add the things people ask for. If something is missing or broken, [tell me](https://github.com/Lin8x/FluidBudgeting/issues).
+
+If you'd like to help me keep going, you can [support me on PayPal](https://paypal.me/parprogrammer) (@parprogrammer). The apps stay free either way.
 
 <br>
 
