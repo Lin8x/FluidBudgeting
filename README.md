@@ -31,13 +31,37 @@ A free budgeting app with no ads, no tracking, and no company reading your bank 
 
 # What it does
 
+
 Most budgeting apps start with a good evening. You type in what you spent, sort it into categories and feel on top of things, and by the third week you've stopped opening it. The ones that fill themselves in often charge you every month, or want to know more about your money than you'd tell a friend.
 
-FluidBudgeting connects to your banks once, then keeps a budget up to date for you. It tells you where your money went, what to do next, and how to put the good habits on autopilot. It's organized the same way on every device.
+FluidBudgeting connects to your banks once, then keeps a budget up to date for you. It tells you where your money went, what to do next, and how to put the good habits on autopilot.
 
 <p align="center">
-  <img src="docs/images/screenshot-overview.png" width="860" alt="The FluidBudgeting home screen on a computer: net worth, money spent this month, pending payments and card use, an Ask box, and a plain-language spending summary. Every name and number is made up.">
+  <img src="docs/images/how-it-works.svg" width="600" alt="A paycheck of 2,000 dollars drops in and splits into three jars: 1,000 for needs, 600 for fun and 400 for savings.">
 </p>
+
+<table>
+<tr>
+<td width="50%" valign="top"><h3>🏠 See where you stand</h3>What you have, owe and spent.</td>
+<td width="50%" valign="top"><h3>🧾 See where it went</h3>By type, by store and by bill.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><h3>🎯 Make a plan</h3>Pick a split and set it up once.</td>
+<td width="50%" valign="top"><h3>🔔 Spot what you pay for</h3>Every subscription in one list.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><h3>📈 Watch your savings grow</h3>All your accounts and investments.</td>
+<td width="50%" valign="top"><h3>💬 Just ask</h3>“Why is my spending up?”</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><h3>🏡 Thinking of moving?</h3>Compare the cost of two cities.</td>
+<td width="50%" valign="top"><h3>🔒 Keep it private</h3>Hidden until you unlock it.</td>
+</tr>
+</table>
+
+<details>
+<summary><b>See every feature</b></summary>
+<br>
 
 | | |
 |---|---|
@@ -47,25 +71,31 @@ FluidBudgeting connects to your banks once, then keeps a budget up to date for y
 | 🏦 **Wealth** | Every account, card and loan, your investments with fees and mix, a **portfolio plan** from your age and goals, and a 5 to 40 year forecast. Buttons jump straight to your bank's app. |
 | ✨ **Insights** | A financial health score, suggestions ranked by how much they save, money standards (emergency fund, 50/30/20, housing and debt ratios), local inflation, a salary check for your job, benefits you may qualify for, and a **moving calculator** for about 200 U.S. cities. |
 
+<b>Automate your split.</b> Choose 50/30/20, 60/20/20, 70/20/10, 40/30/30, pay yourself first, or your own. FluidBudgeting works out each transfer from your real income and walks you through setting it up at Chase, Bank of America, Wells Fargo, Capital One, Ally, SoFi, Chime, Fidelity and 15 more, or by splitting your paycheck in ADP, Workday, Gusto or Paychex.
+
+<b>Understand your investments.</b> Look at one account or several together, see your mix, fees and gains, compare with a starting plan for your age, and spot concentration, idle cash or pricey funds. Headlines about what you own are optional. General education, not financial advice.
+
+<b>Thinking of moving?</b> Pick a city and state for where you live and where you might go. See how rent, prices, sales and income tax, and take-home pay would change, based on your own spending.
+
+<b>See where it goes.</b> Spending by category and store, compared with any earlier period, with one-off random charges left out if you like.
+
 Every feature can be turned off in **Settings → Features**.
 
+</details>
+
+<p align="center">
+  <img src="docs/images/screenshot-overview.png" width="860" alt="The FluidBudgeting home screen on a computer: net worth, money spent this month, pending payments and card use, an Ask box, and a plain-language spending summary. Every name and number is made up.">
+</p>
+
 <table>
-  <tr>
-    <td width="50%"><img src="docs/images/screenshot-automate.png" alt="The Automate screen: a 50/30/20 split of $6,292 a month take-home pay into $1,452 for needs, $871 for wants and $581 for savings per paycheck, a checklist of transfers to set up, and step-by-step bank instructions. Made-up numbers."></td>
-    <td width="50%"><img src="docs/images/screenshot-investments.png" alt="Investments for two accounts: market value, gain, fund fees, what stands out, and ideas like trimming a single stock that's 10% of the portfolio. Made-up holdings."></td>
-  </tr>
-  <tr>
-    <td><b>Automate your split.</b> Choose 50/30/20, 60/20/20, 70/20/10, 40/30/30, pay yourself first, or your own. FluidBudgeting works out each transfer from your real income and walks you through setting it up at Chase, Bank of America, Wells Fargo, Capital One, Ally, SoFi, Chime, Fidelity and 15 more, or by splitting your paycheck in ADP, Workday, Gusto or Paychex.</td>
-    <td><b>Understand your investments.</b> Look at one account or several together, see your mix, fees and gains, compare with a starting plan for your age, and spot concentration, idle cash or pricey funds. Headlines about what you own are optional. General education, not financial advice.</td>
-  </tr>
-  <tr>
-    <td><img src="docs/images/screenshot-moving.png" alt="The moving calculator comparing Tampa, Florida with Austin, Texas: take-home pay, monthly costs and money left over each month, with a category-by-category table. Made-up spending."></td>
-    <td><img src="docs/images/screenshot-spending.png" alt="Spending by category for the month with a bar chart and a list of categories. Made-up numbers."></td>
-  </tr>
-  <tr>
-    <td><b>Thinking of moving?</b> Pick a city and state for where you live and where you might go. See how rent, prices, sales and income tax, and take-home pay would change, based on your own spending.</td>
-    <td><b>See where it goes.</b> Spending by category and store, compared with any earlier period, with one-off random charges left out if you like.</td>
-  </tr>
+<tr>
+<td width="50%"><img src="docs/images/screenshot-automate.png" alt="The Automate screen: a 50/30/20 split of $6,292 a month take-home pay into $1,452 for needs, $871 for wants and $581 for savings per paycheck, a checklist of transfers to set up, and step-by-step bank instructions. Made-up numbers."><br><sub>Split your pay</sub></td>
+<td width="50%"><img src="docs/images/screenshot-investments.png" alt="Investments for two accounts: market value, gain, fund fees, what stands out, and ideas like trimming a single stock that's 10% of the portfolio. Made-up holdings."><br><sub>See your investments</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/screenshot-moving.png" alt="The moving calculator comparing Tampa, Florida with Austin, Texas: take-home pay, monthly costs and money left over each month, with a category-by-category table. Made-up spending."><br><sub>Compare two cities</sub></td>
+<td width="50%"><img src="docs/images/screenshot-spending.png" alt="Spending by category for the month with a bar chart and a list of categories. Made-up numbers."><br><sub>See where it goes</sub></td>
+</tr>
 </table>
 
 <br>

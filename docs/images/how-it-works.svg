@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="470" viewBox="0 0 720 470" role="img" aria-label="A paycheck of 2,000 dollars drops in and splits into three jars: 1,000 for needs, 600 for fun and 400 for savings.">
+<defs><filter id="sh" x="-20%" y="-30%" width="140%" height="170%"><feDropShadow dx="0" dy="5" stdDeviation="7" flood-color="#000" flood-opacity=".13"/></filter>
+<style>text{font-family:-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif}.c{transform-box:fill-box;transform-origin:center}
+.a1{animation:a1 9s ease-out infinite;}@keyframes a1{0%,3%{opacity:0;transform:translateY(-30px)}7%,94%{opacity:1;transform:none}98%,100%{opacity:0;transform:none}}
+.a2{animation:a2 9s ease-in-out infinite;}@keyframes a2{0%,14%{opacity:0;transform:translate(220px,-110px)}16%{opacity:1;transform:translate(220px,-110px)}25%{opacity:1;transform:none}26%,100%{opacity:0;transform:none}}
+.a3{animation:a3 9s ease-in-out infinite;}@keyframes a3{0%,17%{opacity:0;transform:translate(220px,-110px)}19%{opacity:1;transform:translate(220px,-110px)}28%{opacity:1;transform:none}29%,100%{opacity:0;transform:none}}
+.a4{animation:a4 9s ease-in-out infinite;}@keyframes a4{0%,20%{opacity:0;transform:translate(220px,-110px)}22%{opacity:1;transform:translate(220px,-110px)}31%{opacity:1;transform:none}32%,100%{opacity:0;transform:none}}
+.a5{animation:a5 9s ease-in-out infinite;transform-box:fill-box;transform-origin:bottom;}@keyframes a5{0%,22%{transform:scaleY(0)}36%,94%{transform:none}98%,100%{transform:scaleY(0)}}
+.a6{animation:a6 9s ease-out infinite;}@keyframes a6{0%,36%{opacity:0;transform:translateY(10px)}40%,94%{opacity:1;transform:none}98%,100%{opacity:0;transform:none}}
+.a7{animation:a7 9s ease-in-out infinite;}@keyframes a7{0%,22%{opacity:0;transform:translate(0px,-110px)}24%{opacity:1;transform:translate(0px,-110px)}33%{opacity:1;transform:none}34%,100%{opacity:0;transform:none}}
+.a8{animation:a8 9s ease-in-out infinite;}@keyframes a8{0%,25%{opacity:0;transform:translate(0px,-110px)}27%{opacity:1;transform:translate(0px,-110px)}36%{opacity:1;transform:none}37%,100%{opacity:0;transform:none}}
+.a9{animation:a9 9s ease-in-out infinite;}@keyframes a9{0%,28%{opacity:0;transform:translate(0px,-110px)}30%{opacity:1;transform:translate(0px,-110px)}39%{opacity:1;transform:none}40%,100%{opacity:0;transform:none}}
+.a10{animation:a10 9s ease-in-out infinite;transform-box:fill-box;transform-origin:bottom;}@keyframes a10{0%,30%{transform:scaleY(0)}44%,94%{transform:none}98%,100%{transform:scaleY(0)}}
+.a11{animation:a11 9s ease-out infinite;}@keyframes a11{0%,44%{opacity:0;transform:translateY(10px)}48%,94%{opacity:1;transform:none}98%,100%{opacity:0;transform:none}}
+.a12{animation:a12 9s ease-in-out infinite;}@keyframes a12{0%,30%{opacity:0;transform:translate(-220px,-110px)}32%{opacity:1;transform:translate(-220px,-110px)}41%{opacity:1;transform:none}42%,100%{opacity:0;transform:none}}
+.a13{animation:a13 9s ease-in-out infinite;}@keyframes a13{0%,33%{opacity:0;transform:translate(-220px,-110px)}35%{opacity:1;transform:translate(-220px,-110px)}44%{opacity:1;transform:none}45%,100%{opacity:0;transform:none}}
+.a14{animation:a14 9s ease-in-out infinite;}@keyframes a14{0%,36%{opacity:0;transform:translate(-220px,-110px)}38%{opacity:1;transform:translate(-220px,-110px)}47%{opacity:1;transform:none}48%,100%{opacity:0;transform:none}}
+.a15{animation:a15 9s ease-in-out infinite;transform-box:fill-box;transform-origin:bottom;}@keyframes a15{0%,38%{transform:scaleY(0)}52%,94%{transform:none}98%,100%{transform:scaleY(0)}}
+.a16{animation:a16 9s ease-out infinite;}@keyframes a16{0%,52%{opacity:0;transform:translateY(10px)}56%,94%{opacity:1;transform:none}98%,100%{opacity:0;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.a2{opacity:0!important}.a3{opacity:0!important}.a4{opacity:0!important}.a7{opacity:0!important}.a8{opacity:0!important}.a9{opacity:0!important}.a12{opacity:0!important}.a13{opacity:0!important}.a14{opacity:0!important}}</style></defs>
+<rect width="720" height="470" rx="32" fill="#f2f4f8"/>
+<text x="360" y="62" fill="#141820" font-size="35" font-weight="800" text-anchor="middle">Payday sorts itself out</text>
+<text x="360" y="98" fill="#5b6070" font-size="22" text-anchor="middle">Pick a split and set it up once at your bank.</text>
+<g class="a1"><rect x="250" y="122" width="220" height="66" rx="18" fill="#1e8e3e" filter="url(#sh)"/><text x="360" y="164" fill="#fff" font-size="23" font-weight="800" text-anchor="middle">Payday: $2,000</text></g>
+<g class="a2"><circle cx="140" cy="310" r="15" fill="#ffd43b" stroke="#e6a700" stroke-width="3"/><text x="140" y="317" fill="#8a6200" font-size="18" font-weight="800" text-anchor="middle">$</text></g>
+<g class="a3"><circle cx="140" cy="310" r="15" fill="#ffd43b" stroke="#e6a700" stroke-width="3"/><text x="140" y="317" fill="#8a6200" font-size="18" font-weight="800" text-anchor="middle">$</text></g>
+<g class="a4"><circle cx="140" cy="310" r="15" fill="#ffd43b" stroke="#e6a700" stroke-width="3"/><text x="140" y="317" fill="#8a6200" font-size="18" font-weight="800" text-anchor="middle">$</text></g>
+<g class="a5"><rect x="78" y="264" width="124" height="120" rx="16" fill="#339af0" /></g>
+<rect x="74" y="240" width="132" height="148" rx="22" fill="none" stroke="#aab1c0" stroke-width="5"/>
+<rect x="90" y="226" width="100" height="16" rx="8" fill="#aab1c0" />
+<text x="140" y="436" fill="#5b6070" font-size="22" font-weight="600" text-anchor="middle">Needs</text>
+<g class="a6"><text x="140" y="372" fill="#fff" font-size="23" font-weight="800" text-anchor="middle">$1,000</text></g>
+<g class="a7"><circle cx="360" cy="310" r="15" fill="#ffd43b" stroke="#e6a700" stroke-width="3"/><text x="360" y="317" fill="#8a6200" font-size="18" font-weight="800" text-anchor="middle">$</text></g>
+<g class="a8"><circle cx="360" cy="310" r="15" fill="#ffd43b" stroke="#e6a700" stroke-width="3"/><text x="360" y="317" fill="#8a6200" font-size="18" font-weight="800" text-anchor="middle">$</text></g>
+<g class="a9"><circle cx="360" cy="310" r="15" fill="#ffd43b" stroke="#e6a700" stroke-width="3"/><text x="360" y="317" fill="#8a6200" font-size="18" font-weight="800" text-anchor="middle">$</text></g>
+<g class="a10"><rect x="298" y="310" width="124" height="74" rx="16" fill="#ff922b" /></g>
+<rect x="294" y="240" width="132" height="148" rx="22" fill="none" stroke="#aab1c0" stroke-width="5"/>
+<rect x="310" y="226" width="100" height="16" rx="8" fill="#aab1c0" />
+<text x="360" y="436" fill="#5b6070" font-size="22" font-weight="600" text-anchor="middle">Fun</text>
+<g class="a11"><text x="360" y="372" fill="#fff" font-size="23" font-weight="800" text-anchor="middle">$600</text></g>
+<g class="a12"><circle cx="580" cy="310" r="15" fill="#ffd43b" stroke="#e6a700" stroke-width="3"/><text x="580" y="317" fill="#8a6200" font-size="18" font-weight="800" text-anchor="middle">$</text></g>
+<g class="a13"><circle cx="580" cy="310" r="15" fill="#ffd43b" stroke="#e6a700" stroke-width="3"/><text x="580" y="317" fill="#8a6200" font-size="18" font-weight="800" text-anchor="middle">$</text></g>
+<g class="a14"><circle cx="580" cy="310" r="15" fill="#ffd43b" stroke="#e6a700" stroke-width="3"/><text x="580" y="317" fill="#8a6200" font-size="18" font-weight="800" text-anchor="middle">$</text></g>
+<g class="a15"><rect x="518" y="336" width="124" height="48" rx="16" fill="#51cf66" /></g>
+<rect x="514" y="240" width="132" height="148" rx="22" fill="none" stroke="#aab1c0" stroke-width="5"/>
+<rect x="530" y="226" width="100" height="16" rx="8" fill="#aab1c0" />
+<text x="580" y="436" fill="#5b6070" font-size="22" font-weight="600" text-anchor="middle">Savings</text>
+<g class="a16"><text x="580" y="372" fill="#fff" font-size="23" font-weight="800" text-anchor="middle">$400</text></g>
+</svg>
