@@ -4,7 +4,7 @@
   import { ui, refresh, toast, setTheme, setHide } from "../lib/state.svelte";
   import { biometricAvailable, biometricEnroll, download, pickFile, isTauri, kind } from "../lib/platform";
   import { openExternal } from "../lib/platform";
-  import { connectSimplefin, syncBanks, connectSnaptrade, syncBrokers, snaptradePortal, refreshPrices, registerDevice, syncDevices, runAuto } from "../lib/automation";
+  import { connectSimplefin, syncBanks, connectSnaptrade, syncBrokers, snaptradePortal, refreshPrices, registerDevice, syncDevices, runAuto, errText } from "../lib/automation";
   import { check, install, prefs, savePrefs, type UpdateInfo } from "../lib/updates";
   import { PRESETS, testConnection, nextDue, type Target } from "../lib/backup";
   import { RELEASE_KEY_FINGERPRINT, APK_CERT_SHA256, OFFICIAL_WEB_ORIGINS } from "../lib/release";
@@ -45,10 +45,11 @@
   async function run(label: string, f: () => Promise<unknown>, ok?: string) {
     busy = label;
     try {
-      await f();
-      if (ok) toast(ok);
+      const problems = ((await f()) as { errors?: string[] } | undefined)?.errors;
+      if (problems?.length) toast(problems[0], "error");
+      else if (ok) toast(ok);
     } catch (e: any) {
-      toast(e?.message ?? String(e), "error");
+      toast(errText(e), "error");
     } finally {
       busy = "";
       ui.settings = await call("settings");
@@ -442,6 +443,7 @@
           <div class="line"><span>{t("sf.connected")}<small>{s.bank_synced_at ? t("lastSync", { when: ago(s.bank_synced_at) }) : ""}</small></span>
             <div class="row"><button class="btn" disabled={!!busy} onclick={() => run("sf", () => syncBanks(), t("synced"))}><Icon name="sync" />{t("syncNow")}</button>
             <button class="btn danger" onclick={() => run("sf", () => call("simplefin_disconnect"))}>{t("disconnect")}</button></div></div>
+          {#each s.bank_errors ?? [] as e}<p class="warn small" role="status"><Icon name="warn" /> {e}</p>{/each}
         {:else}
           <ol class="steps"><li>{@html t("sf.step1")}</li><li>{t("sf.step2")}</li><li>{t("sf.step3")}</li></ol>
           <form class="row" onsubmit={(e) => { e.preventDefault(); run("sf", () => connectSimplefin(sfToken), t("sf.done")); }}>
@@ -460,6 +462,11 @@
             <div class="row"><button class="btn" disabled={!!busy} onclick={() => run("st", () => syncBrokers(), t("synced"))}><Icon name="sync" />{t("syncNow")}</button>
             <button class="btn" disabled={!!busy} onclick={() => run("st", async () => openExternal(await snaptradePortal()))}><Icon name="plus" />{t("st.addBroker")}</button>
             <button class="btn danger" onclick={() => run("st", () => call("snaptrade_disconnect"))}>{t("disconnect")}</button></div></div>
+          {#each s.brokers_broken ?? [] as b (b.id)}
+            <div class="line"><span class="warn small"><Icon name="warn" /> {t("st.broken", { name: b.name })}</span>
+              <button class="btn" disabled={!!busy} onclick={() => run("st", async () => openExternal(await snaptradePortal(b.id)))}>{t("st.reconnect")}</button></div>
+          {/each}
+          {#each s.brokers_errors ?? [] as e}<p class="warn small" role="status"><Icon name="warn" /> {e}</p>{/each}
         {:else}
           <ol class="steps"><li>{@html t("st.step1")}</li><li>{t("st.step2")}</li><li>{t("st.step3")}</li></ol>
           <form class="stack" onsubmit={(e) => { e.preventDefault(); run("st", () => connectSnaptrade(stId, stKey), t("st.done")); }}>

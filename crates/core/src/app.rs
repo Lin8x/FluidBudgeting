@@ -368,7 +368,7 @@ impl App {
                 "simplefin_request" => Some(match l.setting("simplefin_access").and_then(|a| a.as_str().map(String::from)) {
                     None => err("SimpleFIN isn't connected"),
                     Some(a) => {
-                        let since = l.setting("simplefin_last").and_then(|x| x.as_i64()).map(|t| t - 5 * 86_400).unwrap_or((now / 1000) as i64 - 90 * 86_400);
+                        let since = crate::simplefin::since(l, (now / 1000) as i64);
                         match crate::simplefin::accounts_request(&a, since) {
                             Ok(r) => json!({"url": r.url, "auth": r.auth}),
                             Err(e) => err(e),
@@ -515,6 +515,8 @@ impl App {
                     return err("SimpleFIN returned an unexpected access URL");
                 }
                 l.set_setting(now, "simplefin_access", json!(access));
+                // A new connection starts over with all the history SimpleFIN offers.
+                l.set_setting(now, "simplefin_last", Value::Null);
                 json!({"ok": true})
             }
             "snaptrade_connect" => {
@@ -529,12 +531,16 @@ impl App {
             "snaptrade_disconnect" => {
                 l.set_setting(now, "snaptrade_client_id", Value::Null);
                 l.set_setting(now, "snaptrade_consumer_key", Value::Null);
+                l.set_setting(now, "brokers_errors", Value::Null);
+                l.set_setting(now, "brokers_broken", Value::Null);
                 json!({"ok": true})
             }
             "snaptrade_apply" => {
                 let empty = serde_json::Map::new();
-                match crate::snaptrade::apply(l, now, s(v, "accounts"), v.get("holdings").and_then(|h| h.as_object()).unwrap_or(&empty)) {
+                match crate::snaptrade::apply(l, now, s(v, "accounts"), v.get("positions").and_then(|h| h.as_object()).unwrap_or(&empty), s(v, "connections")) {
                     Ok(r) => {
+                        l.set_setting(now, "brokers_broken", json!(r.broken));
+                        l.set_setting(now, "brokers_errors", json!([]));
                         l.set_setting(now, "brokers_synced_at", json!(now));
                         l.snapshot(now);
                         json!(r)
@@ -544,11 +550,13 @@ impl App {
             }
             "simplefin_disconnect" => {
                 l.set_setting(now, "simplefin_access", Value::Null);
+                l.set_setting(now, "bank_errors", Value::Null);
                 json!({"ok": true})
             }
             "simplefin_apply" => match crate::simplefin::apply(l, now, s(v, "body")) {
                 Ok(r) => {
                     l.set_setting(now, "simplefin_last", json!(now / 1000));
+                    l.set_setting(now, "bank_errors", json!(r.errors));
                     l.snapshot(now);
                     json!(r)
                 }

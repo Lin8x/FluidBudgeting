@@ -15,6 +15,9 @@
   const year = new Date().getFullYear();
   const synced = (a: any) => ["simplefin", "snaptrade"].includes(a.source);
 
+  // Banks can skip a weekend; longer than that, say how old the number is.
+  const behind = (a: any) => !!a.balance_date && Date.now() - Date.parse(a.balance_date) > 4 * 86_400_000;
+
   let cat = $state<Catalog | null>(null);
   let nw = $state<any>(null);
   let accounts = $state<any[]>([]);
@@ -155,7 +158,7 @@
     const s = eff(a);
     const ty = typeOf(s);
     if (a.institution) bits.push(a.institution);
-    if (synced(a)) bits.push(t("autoSynced"));
+    if (synced(a)) bits.push(behind(a) ? t("lastUpdated", { when: day(a.balance_date, "long") }) : t("autoSynced"));
     else if (value(a.id)?.estimated) bits.push(t("estimated", { rate: a.growth_rate }));
     if (CASH.includes(s) && a.apy) bits.push(`${a.apy}% APY`);
     if (ty?.group === "debt" && a.apr) bits.push(`${a.apr}% APR`);

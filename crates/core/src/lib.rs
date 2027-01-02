@@ -30,6 +30,7 @@ pub mod mix;
 pub mod model;
 pub mod moving;
 pub mod prices;
+pub mod relink;
 pub mod reports;
 pub mod schedule;
 pub mod simplefin;

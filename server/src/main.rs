@@ -338,7 +338,7 @@ async fn relay(State(s): State<S>, h: HeaderMap, Json(r): Json<RelayReq>) -> Api
         .unwrap();
     let mut req = client.request(method, &r.url);
     for (k, v) in r.headers.unwrap_or_default() {
-        if ["authorization", "content-type", "content-length", "accept"].contains(&k.to_lowercase().as_str()) {
+        if ["authorization", "content-type", "content-length", "accept", "signature"].contains(&k.to_lowercase().as_str()) {
             req = req.header(k, v);
         }
     }

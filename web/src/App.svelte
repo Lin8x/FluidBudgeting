@@ -53,7 +53,7 @@
   function syncNow() {
     syncing = true;
     runAuto(true)
-      .then(() => toast(t("synced")))
+      .then((errors) => toast(errors[0] ?? t("synced"), errors.length ? "error" : "info"))
       .finally(() => (syncing = false));
   }
   // The sidebar highlight slides to the current section.

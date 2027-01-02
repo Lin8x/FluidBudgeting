@@ -146,6 +146,9 @@ struct ConnectionSettings: View {
                     Label("Connected", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                     let at = store.settings.bank_synced_at.double
                     if at > 0 { LabeledContent("Last sync", value: Date(timeIntervalSince1970: at / 1000).formatted(.relative(presentation: .named))) }
+                    ForEach(store.settings.bank_errors.array.map(\.string), id: \.self) { e in
+                        Label(e, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).font(.footnote)
+                    }
                     Button("Sync now") { Task { busy = true; do { try await Automation.syncBanks(store) } catch { self.error = describe(error) }; busy = false } }
                         .disabled(busy)
                     Button("Disconnect", role: .destructive) { store.call("simplefin_disconnect"); store.settings = store.call("settings") }
@@ -172,6 +175,14 @@ struct ConnectionSettings: View {
                     Label("Connected", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                     let at = store.settings.brokers_synced_at.double
                     if at > 0 { LabeledContent("Last sync", value: Date(timeIntervalSince1970: at / 1000).formatted(.relative(presentation: .named))) }
+                    ForEach(store.settings.brokers_broken.array, id: \.id) { b in
+                        Button("Reconnect \(b.name.string)", systemImage: "exclamationmark.triangle") {
+                            Task { do { if let u = try await Automation.snaptradePortal(store, reconnect: b.id) { openURL(u) } } catch { self.error = describe(error) } }
+                        }
+                    }
+                    ForEach(store.settings.brokers_errors.array.map(\.string), id: \.self) { e in
+                        Label(e, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).font(.footnote)
+                    }
                     Button("Sync now") { Task { busy = true; do { try await Automation.syncBrokers(store) } catch { self.error = describe(error) }; busy = false } }
                         .disabled(busy)
                     Button("Add a brokerage") {
