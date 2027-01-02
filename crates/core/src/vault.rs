@@ -321,8 +321,10 @@ impl Vault {
     }
 
     /// Set (or replace) the decoy: the other compartment gets `decoy_pass` and `decoy_data`.
+    /// `current` is the decoy's compartment if it's known: its key is kept, so fingerprint
+    /// unlock tied to the decoy survives a new passcode.
     /// Returns an error if the decoy passphrase is the same as the real one.
-    pub fn set_decoy(&mut self, real: &Unlocked, decoy_pass: &str, decoy_data: &[u8]) -> Result<Unlocked, VaultError> {
+    pub fn set_decoy(&mut self, real: &Unlocked, decoy_pass: &str, decoy_data: &[u8], current: Option<&Unlocked>) -> Result<Unlocked, VaultError> {
         let s = &self.slots[real.slot];
         let same = if self.version == 1 {
             open_legacy_slot(decoy_pass, s, self.params).is_some()
@@ -334,7 +336,7 @@ impl Vault {
         }
         self.convert_to_v2();
         let other = 1 - real.slot;
-        let key: [u8; 32] = random();
+        let key: [u8; 32] = current.filter(|c| c.slot == other && self.read(c).is_ok()).map_or_else(random, |c| c.key);
         self.slots[other] = make_slot(decoy_pass, &key, self.params);
         self.known_v2[other] = true;
         let d = Unlocked { slot: other, key, legacy: false };
@@ -375,7 +377,7 @@ mod tests {
         let p = KdfParams::insecure_test();
         let (mut v, real) = Vault::create("real-pass", b"real data", p);
         let before = v.to_bytes().len();
-        let d = v.set_decoy(&real, "decoy-pass", b"fake data").unwrap();
+        let d = v.set_decoy(&real, "decoy-pass", b"fake data", None).unwrap();
         assert_eq!(v.to_bytes().len(), before, "adding a decoy must not change the file size");
         let v = Vault::from_bytes(&v.to_bytes()).unwrap();
         let ud = v.unlock("decoy-pass").unwrap();
@@ -388,7 +390,7 @@ mod tests {
     impl Vault {
         fn clone_set_same_pass_fails(&self, real: &Unlocked) -> bool {
             let mut c = Vault::from_bytes(&self.to_bytes()).unwrap();
-            c.set_decoy(real, "real-pass", b"x").is_err()
+            c.set_decoy(real, "real-pass", b"x", None).is_err()
         }
     }
 
@@ -396,7 +398,7 @@ mod tests {
     fn writing_real_keeps_decoy() {
         let p = KdfParams::insecure_test();
         let (mut v, real) = Vault::create("a", b"1", p);
-        v.set_decoy(&real, "b", b"fake").unwrap();
+        v.set_decoy(&real, "b", b"fake", None).unwrap();
         v.write(&real, b"2");
         assert_eq!(v.read(&v.unlock("b").unwrap()).unwrap(), b"fake");
         assert_eq!(v.read(&v.unlock("a").unwrap()).unwrap(), b"2");

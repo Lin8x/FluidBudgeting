@@ -51,7 +51,8 @@ Every command the apps use is available through `call`: `list`, `put`, `patch`, 
 `month_yoy`, `ytd`), `stats`, `features`, `set_feature` (`id`, `on`), `debts` (`extra`),
 `survivability` (`salary`), `apply_standards`, `dismiss_tip` (`id`), `set_random` (`id`,
 `value`: `yes`, `no` or empty), `decoy_vendors`, and `set_decoy` (`pass`, `source`: `real` or
-`generated`, `exclude`: vendor keys).
+`generated`, `exclude`: vendor keys), `decoy_status`, `set_bio_opens` (`opens`: `real` or `decoy`;
+returns the token to protect with biometrics) and `bio_offer`.
 
 Your situation lives in the `profile` setting (job title, state, metro, household, children,
 age, yearly income in cents, filing status and a few yes/no facts); inflation overrides in

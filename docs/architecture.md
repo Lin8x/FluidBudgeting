@@ -39,6 +39,9 @@ believable budget that refreshes itself daily. Unused slots are random bytes and
 padded to size buckets, so the file looks the same with or without a decoy. Repeated wrong
 passphrases slow down exponentially, and an optional wipe-after-N erases the vault.
 
+What belongs to one device's vault file (whether it has a decoy, the decoy's key, and whether
+fingerprint unlock opens it) is kept inside the encrypted real budget, never in sync or backups.
+
 ## Automatic everything
 
 * **Banks:** SimpleFIN Bridge, every 4 hours and on launch. New transactions are categorized by

@@ -92,7 +92,7 @@
     startAuto();
     bump();
     refresh();
-    if (!ui.onboarding && !localStorage.getItem("fb.bio") && !localStorage.getItem("fb.bioAsked") && (await biometricAvailable())) ui.bioPrompt = true;
+    if (!ui.onboarding && !localStorage.getItem("fb.bio") && !localStorage.getItem("fb.bioAsked") && (await core.call("bio_offer")).offer && (await biometricAvailable())) ui.bioPrompt = true;
   }
 
   function go(v: View) {

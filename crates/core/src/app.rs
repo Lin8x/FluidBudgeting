@@ -148,21 +148,29 @@ impl App {
 
     /// Unlock with a key the platform kept in its keychain behind biometrics.
     pub fn unlock_with_token(&mut self, token: &str, now_ms: u64) -> Result<(), String> {
-        let b = crate::unb64(token)?;
-        if b.len() != 33 {
-            return Err("Invalid unlock token".into());
-        }
-        let u = Unlocked { slot: b[0] as usize & 1, key: b[1..].try_into().unwrap(), legacy: false };
-        self.open(u, now_ms)
+        self.open(token_unlocked(token)?, now_ms)
     }
 
     /// Token for biometric unlock. Platforms store it in the Keychain / Keystore with
     /// user-presence protection, and delete it when biometrics are turned off.
+    ///
+    /// Opens whatever the person chose for their fingerprint: the real budget, or the decoy.
+    /// From inside the decoy it's always the decoy's own token.
     pub fn unlock_token(&self) -> Option<String> {
         let u = self.unlocked.as_ref()?;
-        let mut b = vec![u.slot as u8];
-        b.extend_from_slice(&u.key);
-        Some(crate::b64(&b))
+        if self.ledger.as_ref()?.device.bio_opens_decoy == Some(true) {
+            return self.decoy_unlocked().map(|d| token_of(&d));
+        }
+        Some(token_of(u))
+    }
+
+    /// The decoy compartment as known from the real one, checked against the vault.
+    fn decoy_unlocked(&self) -> Option<Unlocked> {
+        if self.is_decoy() {
+            return None;
+        }
+        let d = token_unlocked(self.ledger.as_ref()?.device.decoy_token.as_deref()?).ok()?;
+        (d.slot != self.unlocked.as_ref()?.slot && self.vault.as_ref()?.read(&d).is_ok()).then_some(d)
     }
 
     fn open(&mut self, u: Unlocked, now_ms: u64) -> Result<(), String> {
@@ -215,7 +223,7 @@ impl App {
         }
         // No decoy and the real slot is current: stop trying old-format slots.
         let real = !l.setting("_decoy").and_then(|v| v.as_bool()).unwrap_or(false);
-        if real && !l.setting("decoy_enabled").and_then(|v| v.as_bool()).unwrap_or(false) && self.vault.as_mut().is_some_and(|v| v.drop_legacy(&u)) {
+        if real && !decoy_on(&l) && self.vault.as_mut().is_some_and(|v| v.drop_legacy(&u)) {
             self.dirty = true;
         }
         self.guard.fails = 0;
@@ -404,7 +412,17 @@ impl App {
                     Err(e) => err(e),
                 }),
                 "settings" => Some(settings(l)),
-                "decoy_status" => Some(json!({"enabled": l.setting("decoy_enabled").and_then(|v| v.as_bool()).unwrap_or(false)})),
+                // `can_bio`: fingerprint can be tied to the decoy. False for a decoy set by an older
+                // version until its passcode is set again, which is when its key becomes known.
+                "decoy_status" => {
+                    let d = &l.device;
+                    Some(
+                        json!({"enabled": decoy_on(l), "can_bio": self.decoy_unlocked().is_some(), "bio_opens": if d.bio_opens_decoy == Some(true) { "decoy" } else { "real" }, "bio_chosen": d.bio_opens_decoy.is_some()}),
+                    )
+                }
+                // Whether to offer fingerprint unlock after a passphrase. Never in the decoy:
+                // accepting would leave the fingerprint opening made-up numbers from then on.
+                "bio_offer" => Some(json!({"offer": !self.is_decoy()})),
                 "unlock_token" => Some(json!({"token": self.unlock_token()})),
                 "sync_link_code" => Some(match (l.setting("sync_server"), l.setting("sync_key")) {
                     (Some(srv), Some(k)) => {
@@ -626,7 +644,8 @@ impl App {
                 let mut bad = 0;
                 for b in v.get("batches").and_then(|b| b.as_array()).cloned().unwrap_or_default() {
                     match crate::unb64(s(&b, "data")).and_then(|d| crate::sync::open_batch(&key, &d)) {
-                        Ok(ops) => {
+                        Ok(mut ops) => {
+                            ops.retain(|o| o.kind != SETTING || !is_decoy_mark(&o.entity));
                             applied += ops.len();
                             l.store.apply_remote(&ops, now);
                         }
@@ -645,11 +664,17 @@ impl App {
                 };
                 match crate::backup::open(&b, v.get("passphrase").and_then(|p| p.as_str())) {
                     Ok(a) => {
-                        let keep: Vec<(String, Value)> = ["_decoy", "_decoy_seed", "_decoy_source", "_decoy_day", "decoy_enabled"]
-                            .iter()
-                            .filter_map(|k| l.setting(k).map(|x| (k.to_string(), x)))
-                            .collect();
+                        let keep: Vec<(String, Value)> =
+                            ["_decoy", "_decoy_seed", "_decoy_source", "_decoy_day"].iter().filter_map(|k| l.setting(k).map(|x| (k.to_string(), x))).collect();
                         let mut fresh = crate::backup::restore_archive(&a, l.store.node);
+                        // A backup made inside a decoy must not mark the real budget as one: it
+                        // would be replaced with made-up numbers the next day.
+                        if let Some(m) = fresh.store.entities.get_mut(SETTING) {
+                            m.retain(|id, _| !is_decoy_mark(id));
+                        }
+                        // The backup may come from another device; this vault's decoy stays as it is.
+                        fresh.device = l.device.clone();
+                        fresh.device.decoy_on = Some(decoy_on(l));
                         for (k, x) in keep {
                             fresh.set_setting(now, &k, x);
                         }
@@ -678,7 +703,7 @@ impl App {
                 }
                 if decoy {
                     // Inside the decoy, pretend it worked and never touch the real data.
-                    l.set_setting(now, "decoy_enabled", json!(true));
+                    l.device.decoy_on = Some(true);
                     return json!({"ok": true});
                 }
                 let seed = u64::from_le_bytes(crate::vault::random());
@@ -702,24 +727,40 @@ impl App {
                 d.store.outbox.clear();
                 let data = serde_json::to_vec(&d).unwrap_or_default();
                 let real_bytes = serde_json::to_vec(&*l).unwrap_or_default();
+                let current = self.decoy_unlocked();
                 let (Some(vault), Some(u)) = (self.vault.as_mut(), self.unlocked.as_ref()) else { return err("Locked") };
                 vault.write(u, &real_bytes);
-                match vault.set_decoy(u, pass, &data) {
-                    Ok(_) => {
-                        self.ledger.as_mut().unwrap().set_setting(now, "decoy_enabled", json!(true));
+                match vault.set_decoy(u, pass, &data, current.as_ref()) {
+                    Ok(d) => {
+                        let dev = &mut self.ledger.as_mut().unwrap().device;
+                        dev.decoy_on = Some(true);
+                        dev.decoy_token = Some(token_of(&d));
                         json!({"ok": true})
                     }
                     Err(_) => err("Choose a decoy passcode that's different from your real one"),
                 }
             }
             "clear_decoy" => {
-                l.set_setting(now, "decoy_enabled", json!(false));
+                // Fingerprint unlock that opened the decoy has nothing left to open: the app
+                // must set it up again (or turn it off).
+                let bio_reset = l.device.bio_opens_decoy == Some(true);
+                l.device = crate::ledger::DeviceState { decoy_on: Some(false), ..Default::default() };
                 if !decoy {
                     if let (Some(vault), Some(u)) = (self.vault.as_mut(), self.unlocked.as_ref()) {
                         vault.clear_decoy(u);
                     }
                 }
-                json!({"ok": true})
+                json!({"ok": true, "bio_reset": bio_reset})
+            }
+            // What fingerprint unlock opens: `opens` is "real" or "decoy". Returns the token to
+            // protect with biometrics, replacing the stored one.
+            "set_bio_opens" => {
+                let to_decoy = s(v, "opens") == "decoy";
+                if to_decoy && !decoy && self.decoy_unlocked().is_none() {
+                    return err("Set the decoy passcode first");
+                }
+                self.ledger.as_mut().unwrap().device.bio_opens_decoy = Some(to_decoy && !decoy);
+                json!({"token": self.unlock_token()})
             }
             "set_wipe_after" => {
                 let n = v.get("n").and_then(|n| n.as_u64()).unwrap_or(0) as u32;
@@ -737,6 +778,30 @@ impl App {
         self.guard = Guard { install_id: self.guard.install_id, ..Default::default() };
         self.dirty = true;
     }
+}
+
+fn token_of(u: &Unlocked) -> String {
+    let mut b = vec![u.slot as u8];
+    b.extend_from_slice(&u.key);
+    crate::b64(&b)
+}
+
+fn token_unlocked(token: &str) -> Result<Unlocked, String> {
+    let b = crate::unb64(token)?;
+    if b.len() != 33 {
+        return Err("Invalid unlock token".into());
+    }
+    Ok(Unlocked { slot: b[0] as usize & 1, key: b[1..].try_into().unwrap(), legacy: false })
+}
+
+/// Settings that describe one device's decoy. They never come in from sync or a backup.
+fn is_decoy_mark(id: &str) -> bool {
+    id == "decoy_enabled" || id == "_decoy" || id.starts_with("_decoy_")
+}
+
+/// Whether this device's vault has a decoy.
+fn decoy_on(l: &Ledger) -> bool {
+    l.device.decoy_on.unwrap_or_else(|| l.setting("decoy_enabled").and_then(|v| v.as_bool()).unwrap_or(false))
 }
 
 fn sync_key(l: &Ledger) -> Option<[u8; 32]> {
@@ -988,6 +1053,109 @@ mod tests {
         let mut b = App::new(Some(&bytes), None, 1).unwrap();
         b.unlock_with_token(&tok, now).unwrap();
         assert!(b.is_unlocked());
+    }
+
+    #[test]
+    fn fingerprint_can_open_the_decoy() {
+        let now = 1_796_000_000_000;
+        let mut a = app();
+        a.create("real-pass", now, false).unwrap();
+        call(&mut a, json!({"cmd":"put","kind":"account","value":{"name":"Real Checking","kind":"checking","balance":4242}}));
+        // Opens a saved vault with a token and says whether it's the real budget.
+        let opens_real = |bytes: &[u8], tok: &str| {
+            let mut x = App::new(Some(bytes), None, 1).unwrap();
+            x.unlock_with_token(tok, now).map(|_| call(&mut x, json!({"cmd":"list","kind":"account"})).to_string().contains("Real Checking"))
+        };
+        assert!(call(&mut a, json!({"cmd":"set_bio_opens","opens":"decoy"})).get("error").is_some(), "no decoy yet");
+        let real_tok = a.unlock_token().unwrap();
+        call(&mut a, json!({"cmd":"set_decoy","pass":"1234"}));
+        assert_eq!(a.unlock_token().unwrap(), real_tok, "setting a decoy alone doesn't move the fingerprint");
+        assert_eq!(call(&mut a, json!({"cmd":"decoy_status"})), json!({"enabled":true,"can_bio":true,"bio_opens":"real","bio_chosen":false}));
+
+        let tok = call(&mut a, json!({"cmd":"set_bio_opens","opens":"decoy"}))["token"].as_str().unwrap().to_string();
+        let bytes = a.take_vault_bytes().unwrap();
+        assert_eq!(opens_real(&bytes, &tok), Ok(false));
+        assert_eq!(opens_real(&bytes, &real_tok), Ok(true));
+        // The choice and the key are remembered after unlocking again, and a new decoy
+        // passcode doesn't break the fingerprint.
+        let mut b = App::new(Some(&bytes), None, 1).unwrap().with_params(KdfParams::insecure_test());
+        b.unlock("real-pass", now).unwrap();
+        assert_eq!(b.unlock_token().unwrap(), tok);
+        assert_eq!(call(&mut b, json!({"cmd":"set_decoy","pass":"5678","source":"generated"}))["ok"], true);
+        let bytes = b.take_vault_bytes().unwrap();
+        assert_eq!(opens_real(&bytes, &tok), Ok(false));
+        assert!(App::new(Some(&bytes), None, 1).unwrap().unlock("1234", now).is_err(), "the old passcode is gone");
+
+        // Turning the decoy off asks for the fingerprint to be set up again.
+        assert_eq!(call(&mut b, json!({"cmd":"clear_decoy"}))["bio_reset"], true);
+        assert_eq!(b.unlock_token().unwrap(), real_tok);
+        assert!(opens_real(&b.take_vault_bytes().unwrap(), &tok).is_err());
+    }
+
+    #[test]
+    fn decoy_never_offers_fingerprint_or_reveals_itself() {
+        let now = 1_796_000_000_000;
+        let mut a = app();
+        a.create("real-pass", now, false).unwrap();
+        call(&mut a, json!({"cmd":"set_decoy","pass":"1234"}));
+        call(&mut a, json!({"cmd":"set_bio_opens","opens":"decoy"}));
+        assert_eq!(call(&mut a, json!({"cmd":"bio_offer"}))["offer"], true);
+        let real_tok = token_of(a.unlocked.as_ref().unwrap());
+        let mut d = App::new(Some(&a.take_vault_bytes().unwrap()), None, 1).unwrap();
+        d.unlock("1234", now).unwrap();
+        assert_eq!(call(&mut d, json!({"cmd":"bio_offer"}))["offer"], false);
+        // Looks like an app where no decoy was ever set, and never hands out the real key.
+        assert_eq!(call(&mut d, json!({"cmd":"decoy_status"})), json!({"enabled":false,"can_bio":false,"bio_opens":"real","bio_chosen":false}));
+        for opens in ["real", "decoy"] {
+            assert_ne!(call(&mut d, json!({"cmd":"set_bio_opens","opens":opens}))["token"], json!(real_tok));
+        }
+        assert!(!serde_json::to_string(d.ledger().unwrap()).unwrap().contains(&real_tok));
+    }
+
+    /// Data from inside a decoy used to mark the real budget as a decoy, and the next day's
+    /// refresh then replaced it with made-up numbers.
+    #[test]
+    fn decoy_marks_never_reach_the_real_budget() {
+        let now = 1_796_000_000_000;
+        let mut a = app();
+        a.create("real-pass", now, false).unwrap();
+        call(&mut a, json!({"cmd":"set_decoy","pass":"1234","source":"generated"}));
+        let mut d = App::new(Some(&a.take_vault_bytes().unwrap()), None, 1).unwrap();
+        d.unlock("1234", now).unwrap();
+        let backup = crate::b64(&crate::backup::create(d.ledger().unwrap(), "2026-12-01", None));
+        let key = [7u8; 32];
+        let batch = crate::b64(&crate::sync::seal_batch(&key, &d.ledger().unwrap().store.snapshot_ops()));
+        for via in [json!({"cmd":"backup_restore","data":backup}), json!({"cmd":"sync_pull_apply","batches":[{"data":batch}]})] {
+            let mut r = app();
+            r.create("other-pass", now, false).unwrap();
+            r.ledger_mut().unwrap().set_setting(now, "sync_key", json!(crate::b64(&key)));
+            assert!(call(&mut r, via).get("error").is_none());
+            assert!(!r.is_decoy());
+            call(&mut r, json!({"cmd":"put","kind":"account","value":{"name":"Real Checking","kind":"checking"}}));
+            let mut next = App::new(Some(&r.take_vault_bytes().unwrap()), None, 1).unwrap();
+            next.unlock("other-pass", now + 2 * 86_400_000).unwrap();
+            assert!(call(&mut next, json!({"cmd":"list","kind":"account"})).to_string().contains("Real Checking"));
+        }
+    }
+
+    #[test]
+    fn decoy_state_stays_on_this_device() {
+        let now = 1_796_000_000_000;
+        let mut a = app();
+        a.create("device-a", now, false).unwrap();
+        call(&mut a, json!({"cmd":"sync_setup","server":"http://localhost:8080"}));
+        call(&mut a, json!({"cmd":"set_decoy","pass":"1234"}));
+        let code = call(&mut a, json!({"cmd":"sync_link_code"}))["code"].clone();
+        let push = call(&mut a, json!({"cmd":"sync_push"}));
+        let mut b = App::new(None, None, 2).unwrap().with_params(KdfParams::insecure_test());
+        b.create("device-b", now, false).unwrap();
+        call(&mut b, json!({"cmd":"sync_setup","code": code}));
+        call(&mut b, json!({"cmd":"sync_pull_apply","batches": push["batches"], "cursor": 1}));
+        assert_eq!(call(&mut b, json!({"cmd":"decoy_status"}))["enabled"], false, "device B has no decoy");
+        // Restoring a backup keeps this device's decoy.
+        let data = crate::b64(&crate::backup::create(b.ledger().unwrap(), "2026-12-01", None));
+        call(&mut a, json!({"cmd":"backup_restore","data":data}));
+        assert_eq!(call(&mut a, json!({"cmd":"decoy_status"}))["can_bio"], true);
     }
 
     #[test]
