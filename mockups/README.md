@@ -15,6 +15,7 @@ iPhone and iPad.
 | [account-types](account-types/) | Account types (checking, HYSA, 401(k), Roth IRA, HSA, debts and more), net worth split by type, tax and access, and advice from the account mix | draft | [Open](https://claude.ai/artifact/LycFzohNbhiZBcVoPXDWGr) |
 | [periods](periods/) | Spending by month, quarter, year and custom ranges with comparisons; bulk edits, splits, re-sorting and budget actions | draft | [Open](https://claude.ai/artifact/BPyAnH3pgu44iVTyQa8Zz8) |
 | [app-icons](app-icons/) | Eighteen 3D app icon concepts (bars, wallets, spending rings), the App icon picker in Settings, each platform's versions, and section tiles, avatars and empty-state art. Chosen: the Modern wallet | approved 2026-12-23 | [Open](https://claude.ai/artifact/3kFyZPYUsoxntRtdVhQtHU) |
+| [decoy-fingerprint](decoy-fingerprint/) | Three-step decoy setup, choosing what fingerprint unlock opens, and opening the decoy from the lock screen | draft | [Open](https://claude.ai/artifact/B77g15NMVBmgEQpRVtXLj3) |
 
 Run `scripts/mockup-status.sh` to see which are current and which are stale.
 
