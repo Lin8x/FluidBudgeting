@@ -1,0 +1,19 @@
+{
+  "title": "Add an account from your saved banks and account types",
+  "artifact": "https://claude.ai/artifact/PMQjXKGDdLKGxLqYTnzzyF",
+  "status": "draft",
+  "approved_on": null,
+  "app_version": "0.11.0",
+  "commit": "c1f95e84763a52becf75cbef841cc1cf2bcd2daa",
+  "screens": [
+    "Wealth > Accounts > Add account: pick a bank (yours first), then a type (yours first), then details",
+    "First account, with no banks saved yet"
+  ],
+  "sources": [
+    "web/src/views/Accounts.svelte",
+    "apps/ios/FluidBudgeting/Sources/Views/AccountsView.swift"
+  ],
+  "notes": [
+    "Draft 1, 2027-01-02: banks and types come from the accounts themselves (crates/core/src/banks.rs), so there is no separate list to manage. Only confirmed types are suggested."
+  ]
+}

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saved banks mockup</title>
+<meta name="claude:search" content="Clickable mockup of a budgeting app's Add account flow. You pick one of the banks you already use, then an account type you already use, then fill in the name and balance. Has desktop and phone frames, light and dark, and made-up data.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="bar" aria-label="Mockup controls">
+  <span class="brand">FluidBudgeting mockup <small>made-up data</small></span>
+  <span class="tag">Draft</span>
+  <div class="seg" role="group" aria-label="Sample data"><button data-data="some" aria-pressed="true">Has banks</button><button data-data="empty" aria-pressed="false">First account</button></div>
+  <span class="spacer"></span>
+  <div class="seg" role="group" aria-label="Device"><button data-device="desktop" aria-pressed="true">Desktop</button><button data-device="phone" aria-pressed="false">Phone</button></div>
+  <div class="seg" role="group" aria-label="Appearance"><button data-scheme="auto" aria-pressed="true">Auto</button><button data-scheme="light" aria-pressed="false">Light</button><button data-scheme="dark" aria-pressed="false">Dark</button></div>
+  <button class="btn small" id="restart">Start over</button>
+</header>
+<div class="wrap">
+  <div class="stage"><div class="device" id="device" data-device="desktop" data-scheme="auto"><div class="screen" id="screen"></div></div></div>
+  <aside class="notes">
+    <h2>What to try</h2>
+    <ol>
+      <li>Press <b>Add account</b>. The banks you already use are at the top.</li>
+      <li>Pick <b>Summit Invest</b>, then a type. The types you already have there come first.</li>
+      <li>Pick <b>Harbor Bank</b>, which is connected. You can check it for new accounts.</li>
+      <li>Type a bank that isn't listed and save. It's in your banks the next time.</li>
+      <li>Switch to <b>First account</b> to see it with nothing saved yet.</li>
+    </ol>
+    <h3>How it works</h3>
+    <ul>
+      <li>Your banks come from your accounts, so there's no extra list to look after. Delete the last account at a bank and it leaves your banks.</li>
+      <li>Only types you've confirmed are suggested, not the app's guesses.</li>
+    </ul>
+  </aside>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

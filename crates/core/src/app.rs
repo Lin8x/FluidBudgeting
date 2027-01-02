@@ -354,6 +354,7 @@ impl App {
                     nw
                 }),
                 "account_types" => Some(crate::acct_types::catalog()),
+                "saved_banks" => Some(json!(crate::banks::saved(l))),
                 "account_mix" => Some(crate::mix::mix(l, &today)),
                 "account_guesses" => Some(json!(crate::mix::guesses(l, &today))),
                 "spending" => Some(json!(reports::spending(l, s(v, "from"), s(v, "to"), v.get("top").and_then(|x| x.as_u64()).unwrap_or(10) as usize))),
