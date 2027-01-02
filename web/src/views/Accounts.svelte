@@ -21,6 +21,8 @@
   let links = $state<any[]>([]);
   let history = $state<any[]>([]);
   let guesses = $state<any[]>([]);
+  /** Accounts, values and guesses have all arrived, so a sheet can be filled in. */
+  let loaded = $state(false);
   let open = $state(false);
   let picker = $state(false);
   let q = $state("");
@@ -32,9 +34,11 @@
   catalog().then((c) => (cat = c));
   $effect(() => {
     ui.rev;
-    call("net_worth").then((r) => (nw = r));
-    call("list", { kind: "account" }).then((a) => (accounts = a));
-    call("account_guesses").then((g) => (guesses = g));
+    Promise.all([
+      call("net_worth").then((r) => (nw = r)),
+      call("list", { kind: "account" }).then((a) => (accounts = a)),
+      call("account_guesses").then((g) => (guesses = g)),
+    ]).then(() => (loaded = true));
     call("list", { kind: "link" }).then((l) => (links = l.sort((a: any, b: any) => a.name.localeCompare(b.name))));
     call("list", { kind: "snapshot" }).then((s) => (history = s.sort((a: any, b: any) => a.id.localeCompare(b.id)).map((h: any) => ({ x: h.id, y: h.assets + h.liabilities }))));
   });
@@ -52,10 +56,12 @@
 
   // Deep links from Net worth and Advice.
   $effect(() => {
-    if (!ui.editAccount || !accounts.length) return;
+    if (!ui.editAccount || !loaded || !cat) return;
     const id = ui.editAccount;
     ui.editAccount = "";
-    if (id === "review") openReview();
+    if (id === "review") {
+      if (guesses.length) openReview();
+    }
     else if (id === "emergency") pickOpen = true;
     else {
       const a = accounts.find((x) => x.id === id);
@@ -129,13 +135,17 @@
     if (l?.web) openExternal(l.web);
   }
   function openReview() {
-    review = Object.fromEntries(guesses.map((g) => [g.id, { subtype: g.subtype, emergency: g.purpose === "emergency" }]));
+    review = {};
     reviewOpen = true;
   }
+  // A sync can bring in another account while the sheet is open; choices already made stay.
+  $effect(() => {
+    if (reviewOpen) for (const g of guesses) review[g.id] ??= { subtype: g.subtype, emergency: g.purpose === "emergency" };
+  });
   async function confirmTypes() {
     for (const g of guesses) {
       const r = review[g.id];
-      const ty = typeOf(r.subtype);
+      const ty = r && typeOf(r.subtype);
       if (!ty) continue;
       await call("patch", { kind: "account", id: g.id, patch: { subtype: ty.id, kind: ty.kind, purpose: CASH.includes(ty.id) ? (r.emergency ? "emergency" : g.purpose || "general") : "" } });
     }
