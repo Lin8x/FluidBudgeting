@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Decoy mode setup</title>
+<meta name="claude:search" content="Clickable mockup of a budgeting app's decoy mode: a three-step setup, a choice of what fingerprint unlock opens, and a lock screen to try it on. Shown in a phone frame beside a list of things to try. All numbers are made up.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main>
+  <div class="guide">
+    <h1>Decoy mode that works with your fingerprint</h1>
+    <p>A mockup to click through, with made-up numbers. Nothing here is the real app yet.</p>
+    <h2>Try this</h2>
+    <ol id="tries"></ol>
+    <p class="note" id="status" role="status"></p>
+    <h2>Good to know</h2>
+    <ul>
+      <li>Phones and computers only tell apps that a finger matched, not which one. So one finger for your budget and another for the decoy isn't possible.</li>
+      <li>FluidBudgeting is open source, so someone who knows the app could know about holding the logo. “Always the decoy” is the stronger choice if someone might make you unlock it.</li>
+    </ul>
+    <button class="btn" id="mixed">Mixed-up fingerprint</button>
+    <button class="btn" id="restart">Start over</button>
+  </div>
+  <div class="phone"><div class="screen" id="screen"></div></div>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

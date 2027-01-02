@@ -106,9 +106,8 @@
     e.preventDefault();
     if (pw.new !== pw.new2) return toast(t("lock.mismatch"), "error");
     await run("pw", () => call("change_passphrase", { old: pw.old, new: pw.new }), t("passChanged"));
+    // Fingerprint unlock keeps working: a new passphrase doesn't change the key it protects.
     pw = { old: "", new: "", new2: "" };
-    localStorage.removeItem("fb.bio");
-    bioOn = false;
   }
   let decoySource = $state<"real" | "generated">("real");
   let decoyVendors = $state<{ vendor: string; name: string; count?: number }[]>([]);

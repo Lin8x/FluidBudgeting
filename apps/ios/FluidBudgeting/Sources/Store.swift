@@ -113,7 +113,7 @@ final class Store: ObservableObject {
     @Published var offerBiometrics = false
 
     func offerBiometricsIfUseful() {
-        guard !biometricsEnabled, !onboarding, !UserDefaults.standard.bool(forKey: "bioAsked") else { return }
+        guard !biometricsEnabled, !onboarding, !UserDefaults.standard.bool(forKey: "bioAsked"), call("bio_offer")["offer"].bool else { return }
         var err: NSError?
         if LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &err) { offerBiometrics = true }
     }

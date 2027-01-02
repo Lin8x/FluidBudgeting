@@ -15,6 +15,30 @@ pub const SCHEMA_VERSION: u32 = 2;
 pub struct Ledger {
     pub schema: u32,
     pub store: Store,
+    /// Facts about this device's vault file. Never synced and never in a backup, because
+    /// they mean nothing (or something wrong) on another device.
+    #[serde(default)]
+    pub device: DeviceState,
+}
+
+#[derive(Clone, Default, Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct DeviceState {
+    /// Whether this vault has a decoy. None: set by a version that kept it in the synced
+    /// `decoy_enabled` setting.
+    pub decoy_on: Option<bool>,
+    /// The decoy compartment's unlock token, so the real side can hand it to fingerprint unlock.
+    pub decoy_token: Option<String>,
+    /// Fingerprint or face unlock opens the decoy instead of the real budget. None: never
+    /// chosen, so the fingerprint may have been turned on from inside the decoy.
+    pub bio_opens_decoy: Option<bool>,
+}
+
+impl std::fmt::Debug for DeviceState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // The token is a key: keep it out of logs.
+        f.debug_struct("DeviceState").finish_non_exhaustive()
+    }
 }
 
 fn to_map<T: Serialize>(v: &T) -> Map<String, Value> {
@@ -51,7 +75,7 @@ pub fn new_id() -> String {
 
 impl Ledger {
     pub fn new(node: u64) -> Self {
-        Ledger { schema: SCHEMA_VERSION, store: Store::new(node) }
+        Ledger { schema: SCHEMA_VERSION, store: Store::new(node), device: DeviceState::default() }
     }
 
     /// A fresh ledger with default categories and linked-app presets.

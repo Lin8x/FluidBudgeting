@@ -20,7 +20,7 @@ try {
   browser = await chromium.launch({ channel: process.env.FB_CHROME_CHANNEL ?? "chrome" }).catch(() => chromium.launch());
   const page = await browser.newPage();
   page.on("pageerror", (e) => fail("page error: " + e.message));
-  await page.goto(`http://127.0.0.1:${port}/`);
+  await page.goto(`http://localhost:${port}/`); // passkeys need a name, not an IP address
 
   const REAL = "correct horse battery";
   const DECOY = "1234-decoy";
@@ -61,12 +61,21 @@ try {
   await page.click("button.primary.big");
   await page.waitForSelector('[role="alert"]', { timeout: 30_000 });
 
+  // From here on the browser has a (virtual) fingerprint reader. The app offers it after the
+  // real passphrase, but never inside the decoy: accepting there would tie it to the decoy.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  await cdp.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", ctap2Version: "ctap2_1", transport: "internal", hasResidentKey: true, hasUserVerification: true, hasPrf: true, isUserVerified: true, automaticPresenceSimulation: true } });
+  await page.evaluate(() => localStorage.removeItem("fb.bioAsked")); // skipping the intro counts as "not now"
+
   await page.fill("#pass", DECOY);
   await page.click("button.primary.big");
   await page.waitForSelector("[data-nw]", { timeout: 60_000 });
   const decoyNet = (await page.textContent("[data-nw]")).trim();
   console.log("decoy net worth:", decoyNet);
   if (decoyNet === realNet) fail("decoy shows the real numbers");
+  await sleep(1000);
+  if (await page.isVisible("#bio-title")) fail("the decoy offered fingerprint unlock");
 
   await page.keyboard.press("Control+l");
   await page.reload();
@@ -76,6 +85,21 @@ try {
   await page.waitForSelector("[data-nw]", { timeout: 60_000 });
   const again = (await page.textContent("[data-nw]")).trim();
   if (again !== realNet) fail(`real data changed after reload: ${again} vs ${realNet}`);
+
+  // Turn fingerprint unlock on, change the passphrase, and unlock with the fingerprint.
+  await page.waitForSelector("#bio-title", { timeout: 10_000 });
+  await page.click(".scrim .primary");
+  await page.waitForSelector("#bio-title", { state: "detached", timeout: 10_000 });
+  await page.keyboard.press("Control+,");
+  await page.getByRole("button", { name: "Security and privacy" }).click();
+  await page.fill('input[aria-label="Current passphrase"]', REAL);
+  await page.fill('input[aria-label="New passphrase"]', "another long phrase");
+  await page.fill('form:has(input[aria-label="Current passphrase"]) input >> nth=2', "another long phrase");
+  await page.locator("form", { has: page.locator('input[aria-label="Current passphrase"]') }).locator("button").last().click();
+  await sleep(2000);
+  await page.keyboard.press("Control+l");
+  await page.waitForSelector("[data-nw]", { timeout: 60_000 }); // the lock screen asks for the fingerprint by itself
+  if ((await page.textContent("[data-nw]")).trim() !== realNet) fail("fingerprint didn't open the real budget");
   if (!process.exitCode) console.log("e2e passed");
 } catch (e) {
   fail(e.stack ?? String(e));

@@ -1,0 +1,26 @@
+{
+  "title": "Decoy mode setup and what fingerprint unlock opens",
+  "artifact": "https://claude.ai/artifact/B77g15NMVBmgEQpRVtXLj3",
+  "status": "draft",
+  "approved_on": null,
+  "app_version": "0.11.0",
+  "commit": "2546f8d54608f3ede83c2f8b6d05f02af25bd88a",
+  "screens": [
+    "Settings > Security and privacy: App lock and Decoy mode cards, off and on",
+    "Three-step decoy setup: passcode, what the fingerprint opens, ready",
+    "Sheets to change the passcode, the fingerprint choice and the decoy's data, and to turn it off",
+    "Lock screen: hold the logo for a second, then use the fingerprint, to open the decoy",
+    "After a passphrase unlock: choose what the fingerprint opens when that was never chosen",
+    "Errors: passcode too short or same as the passphrase, fingerprint not confirmed, wrong passphrase"
+  ],
+  "sources": [
+    "web/src/views/Settings.svelte",
+    "web/src/views/Lock.svelte",
+    "web/src/components/BioPrompt.svelte",
+    "apps/ios/FluidBudgeting/Sources/Views/MoreView.swift",
+    "apps/ios/FluidBudgeting/Sources/Views/LockView.swift"
+  ],
+  "notes": [
+    "Draft 1, 2027-01-02: Dan said decoy mode doesn't work because they log in with a fingerprint, and that it isn't easy to configure. Different fingers can't open different budgets, because the system doesn't tell apps which finger matched."
+  ]
+}
