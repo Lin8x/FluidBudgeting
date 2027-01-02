@@ -8,6 +8,7 @@
 
 use crate::ledger::{new_id, Ledger};
 use crate::model::*;
+use crate::relink::{adopt_transactions, relink, Remote};
 use base64::Engine;
 use serde::Deserialize;
 use serde_json::Value;
@@ -40,17 +41,54 @@ pub fn accounts_request(access_url: &str, since_unix: i64) -> Result<Request, St
     Ok(Request { url: format!("https://{host}/accounts?start-date={since_unix}&pending=1"), auth })
 }
 
+/// SimpleFIN serves at most 90 days of history per request.
+const MAX_DAYS: i64 = 89;
+
+/// Where the next request should start (unix seconds): a few days before the last sync, or
+/// before the oldest balance when an account has fallen behind, so a bank that was
+/// disconnected for a while gets the transactions it missed.
+pub fn since(l: &Ledger, now_s: i64) -> i64 {
+    let floor = now_s - MAX_DAYS * 86_400;
+    let Some(last) = l.setting("simplefin_last").and_then(|x| x.as_i64()) else { return floor };
+    let oldest = l
+        .accounts()
+        .iter()
+        .filter(|a| a.source == "simplefin" && !a.archived)
+        .filter_map(|a| crate::date::parse(&a.balance_date))
+        .min()
+        .map_or(last, |d| d * 86_400);
+    (last.min(oldest) - 5 * 86_400).max(floor)
+}
+
 #[derive(Deserialize, Default)]
 #[serde(default)]
 struct Resp {
+    /// Protocol 1.
     errors: Vec<String>,
+    /// Protocol 2, which also moves the bank's name to `connections`.
+    errlist: Vec<SfError>,
+    connections: Vec<SfConnection>,
     accounts: Vec<SfAccount>,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct SfError {
+    msg: String,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct SfConnection {
+    conn_id: String,
+    name: String,
 }
 
 #[derive(Deserialize, Default)]
 #[serde(default)]
 struct SfAccount {
     id: String,
+    conn_id: String,
     name: String,
     currency: String,
     balance: String,
@@ -133,17 +171,41 @@ fn link_for(domain: &str) -> String {
 /// Merge a SimpleFIN `/accounts` response into the ledger.
 pub fn apply(l: &mut Ledger, now_ms: u64, body: &str) -> Result<SyncResult, String> {
     let resp: Resp = serde_json::from_str(body).map_err(|e| format!("SimpleFIN sent an unexpected response: {e}"))?;
-    let mut res = SyncResult { errors: resp.errors, ..Default::default() };
+    let mut errors: Vec<String> = Vec::new();
+    for e in resp.errors.into_iter().chain(resp.errlist.into_iter().map(|e| e.msg)) {
+        let e = e.trim().to_string();
+        if !e.is_empty() && !errors.contains(&e) {
+            errors.push(e);
+        }
+    }
+    let mut res = SyncResult { errors, ..Default::default() };
+    let mut accounts = resp.accounts;
+    for a in accounts.iter_mut().filter(|a| a.org.name.is_empty()) {
+        if let Some(c) = resp.connections.iter().find(|c| !c.conn_id.is_empty() && c.conn_id == a.conn_id) {
+            a.org.name = c.name.clone();
+        }
+    }
+    let exts: Vec<String> = accounts.iter().map(|a| format!("sf:{}", a.id)).collect();
+    let remotes: Vec<Remote> =
+        accounts.iter().zip(&exts).map(|(a, e)| Remote { external_id: e, name: &a.name, institution: &a.org.name, currency: &a.currency }).collect();
+    let before: std::collections::HashSet<String> = l.accounts().into_iter().map(|a| a.external_id).collect();
+    relink(l, now_ms, "simplefin", &remotes);
     let existing = l.accounts();
-    for sa in resp.accounts {
-        let ext = format!("sf:{}", sa.id);
-        let balance = crate::import::parse_amount(&sa.balance).unwrap_or(0);
-        let bdate = crate::date::from_unix_ms((sa.balance_date.max(0) as u64) * 1000);
+    for (sa, ext) in accounts.into_iter().zip(exts) {
+        let balance = crate::import::parse_amount(&sa.balance);
+        let bdate = (sa.balance_date > 0).then(|| crate::date::from_unix_ms(sa.balance_date as u64 * 1000));
+        let mut relinked = false;
         let id = match existing.iter().find(|a| a.external_id == ext) {
             Some(a) => {
+                relinked = !before.contains(&ext);
+                // A balance the bank left out keeps its last value instead of becoming zero.
                 let mut p = serde_json::Map::new();
-                p.insert("balance".into(), Value::from(balance));
-                p.insert("balance_date".into(), Value::from(bdate));
+                if let Some(b) = balance {
+                    p.insert("balance".into(), Value::from(b));
+                    if let Some(d) = bdate {
+                        p.insert("balance_date".into(), Value::from(d));
+                    }
+                }
                 l.patch(now_ms, ACCOUNT, &a.id, &p);
                 a.id.clone()
             }
@@ -153,8 +215,8 @@ pub fn apply(l: &mut Ledger, now_ms: u64, body: &str) -> Result<SyncResult, Stri
                     name: sa.name.clone(),
                     kind: guess_kind(&sa.name).into(),
                     currency: if sa.currency.len() == 3 { sa.currency.clone() } else { "USD".into() },
-                    balance,
-                    balance_date: bdate,
+                    balance: balance.unwrap_or(0),
+                    balance_date: bdate.unwrap_or_default(),
                     institution: sa.org.name.clone(),
                     link: link_for(&sa.org.domain),
                     source: "simplefin".into(),
@@ -177,6 +239,9 @@ pub fn apply(l: &mut Ledger, now_ms: u64, body: &str) -> Result<SyncResult, Stri
                 external_id: format!("sf:{}", t.id),
             })
             .collect();
+        if relinked {
+            adopt_transactions(l, now_ms, &id, &rows);
+        }
         res.new_transactions += l.import(now_ms, &id, &rows);
         // Pending flags clear once posted.
         let pending: std::collections::HashSet<String> = sa.transactions.iter().filter(|t| t.pending).map(|t| format!("sf:{}", t.id)).collect();
@@ -192,6 +257,7 @@ pub fn apply(l: &mut Ledger, now_ms: u64, body: &str) -> Result<SyncResult, Stri
         if !sa.holdings.is_empty() {
             let current: Vec<Holding> = l.list::<Holding>(HOLDING).into_iter().filter(|h| h.account == id).collect();
             let today = crate::date::from_unix_ms(now_ms);
+            let mut seen = std::collections::HashSet::new();
             for sh in &sa.holdings {
                 let qty: f64 = sh.shares.parse().unwrap_or(0.0);
                 let mv = crate::import::parse_amount(&sh.market_value).unwrap_or(0);
@@ -201,6 +267,7 @@ pub fn apply(l: &mut Ledger, now_ms: u64, body: &str) -> Result<SyncResult, Stri
                     .find(|h| (!sh.symbol.is_empty() && h.symbol == sh.symbol) || (sh.symbol.is_empty() && h.name == sh.description))
                     .map(|h| h.id.clone())
                     .unwrap_or_else(new_id);
+                seen.insert(hid.clone());
                 let h = Holding {
                     id: hid.clone(),
                     account: id.clone(),
@@ -215,6 +282,9 @@ pub fn apply(l: &mut Ledger, now_ms: u64, body: &str) -> Result<SyncResult, Stri
                 l.put(now_ms, HOLDING, &hid, &h);
                 res.holdings += 1;
             }
+            for h in current.iter().filter(|h| !seen.contains(&h.id)) {
+                l.delete(now_ms, HOLDING, &h.id);
+            }
         }
     }
     Ok(res)
@@ -223,6 +293,7 @@ pub fn apply(l: &mut Ledger, now_ms: u64, body: &str) -> Result<SyncResult, Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
     #[test]
     fn token_and_apply() {
         let token = base64::engine::general_purpose::STANDARD.encode("https://bridge.example/simplefin/claim/abc");
@@ -244,5 +315,81 @@ mod tests {
         assert_eq!(res.new_transactions, 0);
         assert_eq!(l.list::<Holding>(HOLDING).len(), 1);
         assert_eq!(l.list::<Holding>(HOLDING)[0].value_minor(), 145_000);
+    }
+    const DAY: i64 = 86_400;
+    const NOW: i64 = 1_796_000_000;
+
+    fn body(id: &str, txn: &str, balance: &str, extra: &str) -> String {
+        format!(
+            r#"{{"accounts":[{{"org":{{"name":"Ally"}},"id":"{id}","name":"Savings","currency":"USD","balance":"{balance}","balance-date":{NOW},
+            "transactions":[{{"id":"{txn}","posted":{NOW},"amount":"-12.50","description":"STARBUCKS"}}]}}{extra}]}}"#
+        )
+    }
+
+    #[test]
+    fn reconnecting_a_bank_keeps_the_account_and_its_type() {
+        let now = NOW as u64 * 1000;
+        let mut l = Ledger::with_defaults(1, 1);
+        apply(&mut l, now, &body("old", "t1", "100.00", "")).unwrap();
+        let id = l.accounts()[0].id.clone();
+        l.patch(now, ACCOUNT, &id, json!({"subtype": "hysa", "purpose": "emergency"}).as_object().unwrap());
+
+        // The bank comes back with new ids for the account and its transactions.
+        let r = apply(&mut l, now + 1000, &body("new", "t9", "150.00", "")).unwrap();
+        assert_eq!(r.new_transactions, 0);
+        let a = l.accounts();
+        assert_eq!(a.len(), 1);
+        assert_eq!((a[0].id.as_str(), a[0].subtype.as_str(), a[0].purpose.as_str(), a[0].balance), (id.as_str(), "hysa", "emergency", 15_000));
+        assert_eq!(l.list::<Txn>(TXN).len(), 1);
+    }
+
+    #[test]
+    fn unclear_matches_are_not_relinked() {
+        let now = NOW as u64 * 1000;
+        // Still reported under its old id: the other one is a second account.
+        let mut l = Ledger::with_defaults(1, 1);
+        apply(&mut l, now, &body("old", "t1", "100.00", "")).unwrap();
+        let second = r#",{"org":{"name":"Ally"},"id":"two","name":"Savings","currency":"USD","balance":"5.00"}"#;
+        apply(&mut l, now, &body("old", "t1", "100.00", second)).unwrap();
+        assert_eq!(l.accounts().len(), 2);
+        // Two accounts with that name here: no way to tell which one came back.
+        apply(&mut l, now, &body("new", "t9", "1.00", "")).unwrap();
+        assert_eq!(l.accounts().len(), 3);
+        // A new name is a new account.
+        let mut l = Ledger::with_defaults(1, 1);
+        apply(&mut l, now, &body("old", "t1", "100.00", "")).unwrap();
+        apply(&mut l, now, &body("new", "t9", "1.00", "").replace("Savings", "Vacation")).unwrap();
+        assert_eq!(l.accounts().len(), 2);
+    }
+
+    #[test]
+    fn reports_problems_and_keeps_the_last_balance() {
+        let now = NOW as u64 * 1000;
+        let mut l = Ledger::with_defaults(1, 1);
+        apply(&mut l, now, &body("a", "t1", "100.00", "")).unwrap();
+        let r = apply(
+            &mut l,
+            now,
+            r#"{"errors":["Reconnect Ally"],"errlist":[{"code":"con.auth","msg":"Reconnect Ally","conn_id":"c"},{"code":"gen.","msg":"Slow down"}],
+                "connections":[{"conn_id":"c","name":"Ally"}],"accounts":[{"id":"a","conn_id":"c","name":"Savings","currency":"USD","balance":""}]}"#,
+        )
+        .unwrap();
+        assert_eq!(r.errors, ["Reconnect Ally", "Slow down"]);
+        assert_eq!(l.accounts()[0].balance, 10_000);
+        assert_eq!(l.accounts()[0].balance_date, crate::date::from_unix_ms(now));
+    }
+
+    #[test]
+    fn asks_for_the_days_an_account_missed() {
+        let mut l = Ledger::with_defaults(1, 1);
+        assert_eq!(since(&l, NOW), NOW - 89 * DAY);
+        apply(&mut l, NOW as u64 * 1000, &body("a", "t1", "1.00", "")).unwrap();
+        l.set_setting(1, "simplefin_last", json!(NOW));
+        assert!(since(&l, NOW) >= NOW - 6 * DAY);
+        // 30 days without an update from the bank.
+        assert!(since(&l, NOW + 30 * DAY) <= NOW - 5 * DAY);
+        l.set_setting(2, "simplefin_last", json!(NOW + 30 * DAY));
+        assert!(since(&l, NOW + 30 * DAY) <= NOW - 5 * DAY);
+        assert_eq!(since(&l, NOW + 300 * DAY), NOW + 211 * DAY);
     }
 }

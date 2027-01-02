@@ -48,27 +48,42 @@ enum Automation {
         }
         let c = s.call("simplefin_connect", ["access_url": r.body.trimmingCharacters(in: .whitespacesAndNewlines)])
         if let e = c.error { throw AppError(e) }
-        _ = try await syncBanks(s)
+        s.settings = s.call("settings")
+        try await syncBanks(s)
     }
 
-    @discardableResult
-    static func syncBanks(_ s: Store) async throws -> Int64 {
-        guard s.settings["simplefin_connected"].bool else { return 0 }
+    /// Keep a failed sync visible in Settings until one works.
+    private static func recorded(_ s: Store, _ key: String, _ f: () async throws -> Void) async throws {
+        s.setSetting("\(key)_tried_at", Fmt.nowMs())
+        do { try await f() } catch {
+            if s.unlocked { s.setSetting("\(key)_errors", [describe(error)]) }
+            throw error
+        }
+    }
+
+    static func syncBanks(_ s: Store) async throws {
+        guard s.settings["simplefin_connected"].bool else { return }
+        try await recorded(s, "bank") { try await fetchBanks(s) }
+    }
+
+    private static func fetchBanks(_ s: Store) async throws {
         let req = s.call("simplefin_request")
         if let e = req.error { throw AppError(e) }
         let r = try await http(req.url.string, headers: ["Authorization": req.auth.string])
         if r.status == 403 { throw AppError("SimpleFIN access was revoked. Connect again in Settings.") }
+        if r.status == 402 { throw AppError("Your SimpleFIN subscription needs payment before banks can sync.") }
         guard r.status == 200 else { throw AppError("SimpleFIN error \(r.status)") }
         let res = s.call("simplefin_apply", ["body": r.body])
         if let e = res.error { throw AppError(e) }
         s.setSetting("bank_synced_at", Fmt.nowMs())
-        return res.new_transactions.int
     }
 
     // MARK: brokerages (SnapTrade Personal key, read-only)
 
-    private static func snap(_ s: Store, _ method: String, _ path: String) async throws -> String {
-        let req = s.call("snaptrade_sign", ["method": method, "path": path])
+    private static func snap(_ s: Store, _ method: String, _ path: String, body: [String: Any]? = nil) async throws -> String {
+        var args: [String: Any] = ["method": method, "path": path]
+        if let body { args["body"] = body }
+        let req = s.call("snaptrade_sign", args)
         if let e = req.error { throw AppError(e) }
         var headers: [String: String] = [:]
         if let h = req.headers.raw as? [String: Any] { for (k, v) in h { headers[k] = "\(v)" } }
@@ -88,21 +103,32 @@ enum Automation {
         s.settings = s.call("settings")
     }
 
-    static func snaptradePortal(_ s: Store) async throws -> URL? {
-        let body = J(string: try await snap(s, "POST", "/api/v1/snapTrade/login"))
+    /// With a connection id, repairs that connection, which keeps its accounts.
+    static func snaptradePortal(_ s: Store, reconnect: String? = nil) async throws -> URL? {
+        let body = J(string: try await snap(s, "POST", "/api/v1/snapTrade/login", body: reconnect.map { ["reconnect": $0] }))
         return URL(string: body.redirectURI.string)
     }
 
     static func syncBrokers(_ s: Store) async throws {
+        try await recorded(s, "brokers") { try await fetchBrokers(s) }
+    }
+
+    private static func fetchBrokers(_ s: Store) async throws {
         let accounts = try await snap(s, "GET", "/api/v1/accounts")
         let parsed = J(string: accounts)
         let list = parsed.array.isEmpty ? parsed.results.array : parsed.array
-        var holdings: [String: Any] = [:]
+        var positions: [String: Any] = [:]
+        var failed = "SnapTrade sent an unexpected response"
         for a in list where !a.id.isEmpty {
-            holdings[a.id] = (try? await snap(s, "GET", "/api/v1/accounts/\(a.id)/holdings")) ?? "null"
+            do { positions[a.id] = try await snap(s, "GET", "/api/v1/accounts/\(a.id)/positions/all") } catch { failed = describe(error) }
         }
-        let res = s.call("snaptrade_apply", ["accounts": accounts, "holdings": holdings])
+        let connections = (try? await snap(s, "GET", "/api/v1/authorizations")) ?? "[]"
+        let res = s.call("snaptrade_apply", ["accounts": accounts, "positions": positions, "connections": connections])
         if let e = res.error { throw AppError(e) }
+        let stale = res.stale.array.map(\.string)
+        if !stale.isEmpty {
+            s.setSetting("brokers_errors", ["Couldn't update \(stale.joined(separator: ", ")): \(failed)"])
+        }
     }
 
     // MARK: prices
@@ -167,6 +193,12 @@ enum Automation {
 
     // MARK: loop
 
+    /// Time to sync again? After a failed try, wait an hour: SimpleFIN turns off a connection
+    /// that asks more than about 24 times a day.
+    private static func due(_ now: Double, _ syncedAt: Double, _ triedAt: Double, every: Double) -> Bool {
+        now - syncedAt > every && now - triedAt > hour
+    }
+
     static func run(_ s: Store, force: Bool) async {
         s.settings = s.call("settings")
         let st = s.settings
@@ -174,10 +206,10 @@ enum Automation {
         if force || now - st.devices_synced_at.double > 5 * 60_000 {
             do { try await syncDevices(s) } catch { s.show(describe(error)) }
         }
-        if st.simplefin_connected.bool, force || now - st.bank_synced_at.double > 4 * hour {
+        if st.simplefin_connected.bool, force || due(now, st.bank_synced_at.double, st.bank_tried_at.double, every: 4 * hour) {
             do { try await syncBanks(s) } catch { s.show(describe(error)) }
         }
-        if st.snaptrade_connected.bool, force || now - st.brokers_synced_at.double > 6 * hour {
+        if st.snaptrade_connected.bool, force || due(now, st.brokers_synced_at.double, st.brokers_tried_at.double, every: 6 * hour) {
             do { try await syncBrokers(s) } catch { s.show(describe(error)) }
         }
         if st.auto_prices.isNil || st.auto_prices.bool, force || now - st.prices_at.double > hour {

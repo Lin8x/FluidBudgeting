@@ -43,7 +43,10 @@ passphrases slow down exponentially, and an optional wipe-after-N erases the vau
 
 * **Banks:** SimpleFIN Bridge, every 4 hours and on launch. New transactions are categorized by
   vendor rules (moving a vendor updates its past and future payments; a single transaction can
-  override).
+  override). A failed sync is retried after an hour, because SimpleFIN turns off connections that
+  ask more than about 24 times a day. Problems it reports stay visible in Settings.
+* **Reconnected banks and brokers:** they can return under new ids. `relink.rs` matches them by
+  name, bank and currency, so the account keeps its type, settings and history.
 * **Investments:** prices from Stooq and CoinGecko every hour; only ticker symbols are sent.
 * **Net worth:** a snapshot every day; forecasts use each account's growth rate and contribution.
 * **Backups:** scheduled per destination with retention (keep last N plus daily, weekly, monthly),

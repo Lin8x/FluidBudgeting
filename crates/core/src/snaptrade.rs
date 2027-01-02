@@ -11,6 +11,7 @@
 
 use crate::ledger::{new_id, Ledger};
 use crate::model::*;
+use crate::relink::{relink, Remote};
 use base64::Engine;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -60,10 +61,10 @@ pub struct Signed {
 fn allowed(method: &str, path: &str) -> bool {
     match method {
         "GET" => {
-            path == "/api/v1/accounts"
+            matches!(path, "/api/v1/accounts" | "/api/v1/authorizations")
                 || path
                     .strip_prefix("/api/v1/accounts/")
-                    .and_then(|r| r.strip_suffix("/holdings"))
+                    .and_then(|r| r.strip_suffix("/positions/all"))
                     .is_some_and(|id| !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
         }
         "POST" => path == "/api/v1/snapTrade/login",
@@ -140,128 +141,160 @@ fn link_for(inst: &str) -> String {
         .to_string()
 }
 
+/// A brokerage connection that stopped working until you sign in to the brokerage again.
+#[derive(Debug, PartialEq, serde::Serialize)]
+pub struct Broken {
+    pub id: String,
+    pub name: String,
+}
+
 #[derive(Debug, Default, serde::Serialize)]
 pub struct SyncResult {
     pub accounts: u32,
     pub holdings: u32,
     pub removed: u32,
+    pub broken: Vec<Broken>,
+    /// Accounts whose positions couldn't be read this time; they keep their last values.
+    pub stale: Vec<String>,
 }
 
-/// Merge `GET /accounts` and each account's `GET /accounts/{id}/holdings` into the ledger.
-/// `holdings` maps SnapTrade account ids to response bodies.
-pub fn apply(l: &mut Ledger, now_ms: u64, accounts_body: &str, holdings: &serde_json::Map<String, Value>) -> Result<SyncResult, String> {
+/// Disabled connections in `GET /authorizations`. SnapTrade keeps answering for them with the
+/// last data it had, so nothing else shows that an account stopped updating.
+fn broken(body: &str) -> Vec<Broken> {
+    let v: Value = serde_json::from_str(body).unwrap_or(Value::Null);
+    list(&v)
+        .iter()
+        .filter(|c| c["disabled"].as_bool() == Some(true))
+        .map(|c| Broken { id: str_at(c, &[&["id"]]).into(), name: str_at(c, &[&["brokerage", "display_name"], &["brokerage", "name"], &["name"]]).into() })
+        .collect()
+}
+
+/// Merge `GET /accounts`, each account's `GET /accounts/{id}/positions/all` and
+/// `GET /authorizations` into the ledger. `positions` maps SnapTrade account ids to response
+/// bodies; an account whose request failed is missing or null.
+pub fn apply(l: &mut Ledger, now_ms: u64, accounts_body: &str, positions: &serde_json::Map<String, Value>, connections: &str) -> Result<SyncResult, String> {
     let accounts: Value = serde_json::from_str(accounts_body).map_err(|e| format!("SnapTrade sent an unexpected response: {e}"))?;
     let today = crate::date::from_unix_ms(now_ms);
+    let mut res = SyncResult { broken: broken(connections), ..Default::default() };
+    struct Item {
+        raw: Value,
+        sid: String,
+        ext: String,
+        inst: String,
+        name: String,
+        currency: String,
+    }
+    let items: Vec<Item> = list(&accounts)
+        .into_iter()
+        .filter_map(|a| {
+            let sid = str_at(&a, &[&["id"]]).to_string();
+            if sid.is_empty() {
+                return None;
+            }
+            let inst = str_at(&a, &[&["institution_name"], &["brokerage_authorization", "brokerage", "name"], &["meta", "institution_name"]]).to_string();
+            let name = str_at(&a, &[&["name"]]);
+            let name = if inst.is_empty() || name.to_lowercase().contains(&inst.to_lowercase()) { name.to_string() } else { format!("{inst} {name}") };
+            let currency = str_at(&a, &[&["balance", "total", "currency"]]).to_string();
+            Some(Item { ext: format!("st:{sid}"), raw: a, sid, inst, name, currency })
+        })
+        .collect();
+    let remotes: Vec<Remote> = items.iter().map(|i| Remote { external_id: &i.ext, name: &i.name, institution: &i.inst, currency: &i.currency }).collect();
+    relink(l, now_ms, "snaptrade", &remotes);
     let existing = l.accounts();
-    let mut res = SyncResult::default();
-    for a in list(&accounts) {
-        let sid = str_at(&a, &[&["id"]]).to_string();
-        if sid.is_empty() {
-            continue;
+    for Item { raw: a, sid, ext, inst, name, currency } in items {
+        let known = existing.iter().find(|x| x.external_id == ext);
+        let total = Some(&a["balance"]["total"]["amount"]).filter(|t| !t.is_null()).map(minor);
+        // When SnapTrade last heard from the broker, which can be days before today.
+        let as_of = str_at(&a, &[&["sync_status", "holdings", "last_successful_sync"]])
+            .get(..10)
+            .filter(|d| crate::date::parse(d).is_some())
+            .unwrap_or(&today)
+            .to_string();
+        let current: Vec<Holding> = known.map_or(vec![], |k| l.list::<Holding>(HOLDING).into_iter().filter(|x| x.account == k.id).collect());
+        let found: Option<Vec<Value>> = positions
+            .get(&sid)
+            .and_then(|b| b.as_str())
+            .and_then(|b| serde_json::from_str::<Value>(b).ok())
+            .filter(|v| v.is_array() || v["results"].is_array())
+            .map(|v| list(&v));
+        if found.is_none() {
+            res.stale.push(name.clone());
+            // The total covers the holdings too, so writing it next to them would count them twice.
+            if !current.is_empty() {
+                continue;
+            }
         }
-        let ext = format!("st:{sid}");
-        let inst = str_at(&a, &[&["institution_name"], &["brokerage_authorization", "brokerage", "name"], &["meta", "institution_name"]]).to_string();
-        let total = minor(&a["balance"]["total"]["amount"]);
-        let currency = str_at(&a, &[&["balance", "total", "currency"]]).to_string();
-        let h: Value = holdings.get(&sid).and_then(|b| b.as_str()).and_then(|b| serde_json::from_str(b).ok()).unwrap_or(Value::Null);
-        let positions = if h["positions"].is_array() { list(&h["positions"]) } else { list(&h) };
-        let cash: i64 = h["balances"].as_array().map(|b| b.iter().map(|x| minor(&x["cash"])).sum()).unwrap_or(0);
-        let h_total = minor(&h["total_value"]["value"]);
-        let has_positions = !positions.is_empty();
-        // With positions, the account's own balance is the cash; holdings carry the rest.
-        let balance = if has_positions {
-            cash
-        } else if h_total != 0 {
-            h_total
-        } else {
-            total
-        };
-        let id = match existing.iter().find(|x| x.external_id == ext) {
+        let id = known.map_or_else(new_id, |k| k.id.clone());
+        let mut holds = Vec::new();
+        for p in found.iter().flatten() {
+            let ins = &p["instrument"];
+            let class = match str_at(ins, &[&["kind"]]) {
+                "etf" => "etf",
+                "crypto" => "crypto",
+                "mutualfund" | "cef" => "fund",
+                "bond" => "bond",
+                "stock" | "adr" | "preferred_stock" | "other" => "stock",
+                // Options, futures and the like have no price here; they stay part of the balance.
+                _ => continue,
+            };
+            let symbol = str_at(ins, &[&["symbol"], &["raw_symbol"]]).to_string();
+            let desc = str_at(ins, &[&["description"]]).to_string();
+            let units = num(&p["units"]);
+            if units == 0.0 || p["price"].is_null() || p["cash_equivalent"].as_bool() == Some(true) || (symbol.is_empty() && desc.is_empty()) {
+                continue;
+            }
+            let hid = current.iter().find(|x| x.symbol == symbol && (!symbol.is_empty() || x.name == desc)).map_or_else(new_id, |x| x.id.clone());
+            holds.push(Holding {
+                id: hid,
+                account: id.clone(),
+                name: if desc.is_empty() { symbol.clone() } else { desc },
+                symbol,
+                quantity: units,
+                price: num(&p["price"]),
+                price_date: as_of.clone(),
+                cost_basis: (num(&p["cost_basis"]) * units * 100.0).round() as i64,
+                class: class.into(),
+            });
+        }
+        // The account's own balance is whatever the holdings don't cover: mostly cash.
+        let held: i64 = holds.iter().map(|h| h.value_minor()).sum();
+        let balance = total.map(|t| t - held);
+        match known {
             Some(x) => {
                 let mut p = serde_json::Map::new();
-                p.insert("balance".into(), json!(balance));
-                p.insert("balance_date".into(), json!(today));
+                if let Some(b) = balance {
+                    p.insert("balance".into(), json!(b));
+                }
+                p.insert("balance_date".into(), json!(as_of));
                 l.patch(now_ms, ACCOUNT, &x.id, &p);
-                x.id.clone()
             }
             None => {
-                let name = str_at(&a, &[&["name"]]);
                 let acct = Account {
-                    id: new_id(),
-                    name: if inst.is_empty() || name.to_lowercase().contains(&inst.to_lowercase()) { name.to_string() } else { format!("{inst} {name}") },
+                    id: id.clone(),
+                    name,
                     kind: kind_for(&a).into(),
-                    currency: if currency.len() == 3 { currency.clone() } else { "USD".into() },
-                    balance,
-                    balance_date: today.clone(),
-                    institution: inst.clone(),
+                    currency: if currency.len() == 3 { currency } else { "USD".into() },
+                    balance: balance.unwrap_or(0),
+                    balance_date: as_of,
                     link: link_for(&inst),
+                    institution: inst,
                     source: "snaptrade".into(),
                     external_id: ext,
                     growth_rate: 6.0,
                     ..Default::default()
                 };
-                l.put(now_ms, ACCOUNT, &acct.id.clone(), &acct);
-                acct.id
+                l.put(now_ms, ACCOUNT, &id, &acct);
             }
-        };
+        }
         res.accounts += 1;
-        if !has_positions {
-            continue;
-        }
-        let current: Vec<Holding> = l.list::<Holding>(HOLDING).into_iter().filter(|x| x.account == id).collect();
-        let mut seen = std::collections::HashSet::new();
-        for p in &positions {
-            let symbol = str_at(
-                p,
-                &[
-                    &["symbol", "symbol", "symbol"],
-                    &["symbol", "symbol", "raw_symbol"],
-                    &["instrument", "symbol"],
-                    &["symbol", "raw_symbol"],
-                    &["symbol", "symbol"],
-                ],
-            )
-            .to_string();
-            let desc = str_at(p, &[&["symbol", "symbol", "description"], &["instrument", "description"], &["instrument", "name"], &["symbol", "description"]])
-                .to_string();
-            let units = num(&p["units"]).max(num(&p["fractional_units"]));
-            if units == 0.0 || (symbol.is_empty() && desc.is_empty()) {
-                continue;
-            }
-            let price = num(&p["price"]);
-            let avg = num(&p["average_purchase_price"]);
-            let typ = str_at(p, &[&["symbol", "symbol", "type", "code"], &["instrument", "kind"]]).to_lowercase();
-            let class = match typ.as_str() {
-                "et" | "etf" => "etf",
-                "crypto" | "crypto_currency" => "crypto",
-                "oef" | "cef" | "mutual_fund" | "fund" => "fund",
-                "bnd" | "bond" => "bond",
-                _ => "stock",
-            };
-            let hid = current
-                .iter()
-                .find(|x| x.symbol == symbol && (symbol.is_empty() && x.name == desc || !symbol.is_empty()))
-                .map(|x| x.id.clone())
-                .unwrap_or_else(new_id);
-            seen.insert(hid.clone());
-            let hold = Holding {
-                id: hid.clone(),
-                account: id.clone(),
-                symbol: symbol.clone(),
-                name: if desc.is_empty() { symbol.clone() } else { desc },
-                quantity: units,
-                price,
-                price_date: today.clone(),
-                cost_basis: (avg * units * 100.0).round() as i64,
-                class: class.into(),
-            };
-            l.put(now_ms, HOLDING, &hid, &hold);
-            res.holdings += 1;
-        }
         // Positions you sold are gone from the broker; take them off here too.
-        for x in current.into_iter().filter(|x| !seen.contains(&x.id)) {
+        for x in current.iter().filter(|x| holds.iter().all(|h| h.id != x.id)) {
             l.delete(now_ms, HOLDING, &x.id);
             res.removed += 1;
+        }
+        for h in &holds {
+            l.put(now_ms, HOLDING, &h.id, h);
+            res.holdings += 1;
         }
     }
     Ok(res)
@@ -287,41 +320,80 @@ mod tests {
         assert_eq!(s.signature, base64::engine::general_purpose::STANDARD.encode(hmac_sha256(b"KEY", msg.as_bytes())));
         assert!(sign("CID", "KEY", "DELETE", "/api/v1/accounts", None, 1).is_err());
         assert!(sign("CID", "KEY", "POST", "/api/v1/trade/place", None, 1).is_err());
-        assert!(sign("CID", "KEY", "GET", "/api/v1/accounts/abc-123/holdings", None, 1).is_ok());
-        assert!(sign("CID", "KEY", "GET", "/api/v1/accounts/../x/holdings", None, 1).is_err());
+        assert!(sign("CID", "KEY", "GET", "/api/v1/accounts/abc-123/positions/all", None, 1).is_ok());
+        assert!(sign("CID", "KEY", "GET", "/api/v1/accounts/../x/positions/all", None, 1).is_err());
         assert_eq!(canonical(&json!({"b": 1, "a": {"d": [1, {"z": 0, "y": "x"}], "c": null}})), r#"{"a":{"c":null,"d":[1,{"y":"x","z":0}]},"b":1}"#);
     }
 
+    const ACCOUNTS: &str = r#"[{"id":"a1","name":"Individual","institution_name":"Robinhood","meta":{"type":"Margin"},"balance":{"total":{"amount":1234.5,"currency":"USD"}},
+            "sync_status":{"holdings":{"last_successful_sync":"2026-11-20T10:00:00Z"}}},
+        {"id":"a2","name":"Roth IRA","institution_name":"Fidelity","balance":{"total":{"amount":5000,"currency":"USD"}}}]"#;
+    const VTI: &str = r#"{"results":[
+        {"instrument":{"kind":"etf","symbol":"VTI","description":"Vanguard Total Stock Market ETF"},"units":"4","price":"300","cost_basis":"250"},
+        {"instrument":{"kind":"option","symbol":"AAPL  261218C00240000"},"units":"1","price":"0.10"},
+        {"instrument":{"kind":"stock","symbol":"AAPL","description":"Apple"},"units":"0","price":"200"}],"data_freshness":{}}"#;
+    const NOW: u64 = 1_796_000_000_000;
+
+    fn bodies(a1: &str) -> serde_json::Map<String, Value> {
+        json!({"a1": a1, "a2": r#"{"results":[]}"#}).as_object().unwrap().clone()
+    }
+
+    fn value(l: &Ledger, ext: &str) -> i64 {
+        let a = l.accounts().into_iter().find(|a| a.external_id == ext).unwrap();
+        l.account_value(&a, "2026-11-30", &l.holdings_by_account())
+    }
+
     #[test]
-    fn applies_accounts_and_holdings() {
+    fn applies_accounts_and_positions() {
         let mut l = Ledger::with_defaults(1, 1);
-        let accounts = r#"[{"id":"a1","name":"Individual","institution_name":"Robinhood","meta":{"type":"Margin"},"balance":{"total":{"amount":1234.5,"currency":"USD"}}},
-                           {"id":"a2","name":"Roth IRA","institution_name":"Fidelity","balance":{"total":{"amount":5000,"currency":"USD"}}}]"#;
-        let mut h = serde_json::Map::new();
-        h.insert(
-            "a1".into(),
-            json!(r#"{"balances":[{"currency":{"code":"USD"},"cash":34.5}],"positions":[
-                {"symbol":{"symbol":{"symbol":"VTI","description":"Vanguard Total Stock Market ETF","type":{"code":"et"}}},"units":4,"price":300,"average_purchase_price":250},
-                {"symbol":{"symbol":{"symbol":"AAPL","description":"Apple"}},"units":0,"price":200}],"total_value":{"value":1234.5}}"#),
-        );
-        let r = apply(&mut l, 1_796_000_000_000, accounts, &h).unwrap();
-        assert_eq!((r.accounts, r.holdings), (2, 1));
+        let r = apply(&mut l, NOW, ACCOUNTS, &bodies(VTI), "[]").unwrap();
+        assert_eq!((r.accounts, r.holdings, r.stale.len()), (2, 1, 0));
         let accts = l.accounts();
         let rh = accts.iter().find(|a| a.external_id == "st:a1").unwrap();
         assert_eq!((rh.name.as_str(), rh.kind.as_str(), rh.link.as_str(), rh.balance), ("Robinhood Individual", "investment", "robinhood", 3_450));
+        assert_eq!(rh.balance_date, "2026-11-20", "the day the broker last answered, not today");
         let ira = accts.iter().find(|a| a.external_id == "st:a2").unwrap();
         assert_eq!((ira.kind.as_str(), ira.balance), ("retirement", 500_000));
         let hs = l.list::<Holding>(HOLDING);
         assert_eq!((hs[0].symbol.as_str(), hs[0].value_minor(), hs[0].cost_basis, hs[0].class.as_str()), ("VTI", 120_000, 100_000, "etf"));
-        let holdings = l.holdings_by_account();
-        assert_eq!(l.account_value(rh, "2026-11-30", &holdings), 123_450);
+        assert_eq!(value(&l, "st:a1"), 123_450);
 
         // Sold VTI, bought BND: VTI goes away; accounts aren't duplicated.
-        h.insert("a1".into(), json!(r#"{"balances":[{"cash":1234.5}],"positions":[{"symbol":{"symbol":{"symbol":"BND"}},"units":1,"price":70}]}"#));
-        let r = apply(&mut l, 1_796_000_100_000, accounts, &h).unwrap();
+        let bnd = r#"{"results":[{"instrument":{"kind":"etf","symbol":"BND"},"units":"1","price":"70"}]}"#;
+        let r = apply(&mut l, NOW + 1, ACCOUNTS, &bodies(bnd), "[]").unwrap();
         assert_eq!(r.removed, 1);
         let hs = l.list::<Holding>(HOLDING);
         assert_eq!((hs.len(), hs[0].symbol.as_str()), (1, "BND"));
         assert_eq!(l.accounts().len(), 2);
+
+        // Sold everything: only the total is left.
+        apply(&mut l, NOW + 2, ACCOUNTS, &bodies(r#"{"results":[]}"#), "[]").unwrap();
+        assert!(l.list::<Holding>(HOLDING).is_empty());
+        assert_eq!(value(&l, "st:a1"), 123_450);
+    }
+
+    #[test]
+    fn failed_positions_keep_the_last_values() {
+        let mut l = Ledger::with_defaults(1, 1);
+        apply(&mut l, NOW, ACCOUNTS, &bodies(VTI), "[]").unwrap();
+        for bad in ["null", r#"{"detail":"Gone"}"#, "<html>"] {
+            let r = apply(&mut l, NOW + 1, ACCOUNTS, &bodies(bad), "").unwrap();
+            assert_eq!(r.stale, ["Robinhood Individual"]);
+            assert_eq!(value(&l, "st:a1"), 123_450, "not counted twice");
+        }
+    }
+
+    #[test]
+    fn reconnected_broker_keeps_the_account_and_its_type() {
+        let mut l = Ledger::with_defaults(1, 1);
+        apply(&mut l, NOW, ACCOUNTS, &bodies(VTI), "[]").unwrap();
+        let id = l.accounts().into_iter().find(|a| a.external_id == "st:a2").unwrap().id;
+        l.patch(NOW, ACCOUNT, &id, json!({"subtype": "roth_ira"}).as_object().unwrap());
+        let conns = r#"[{"id":"c1","disabled":true,"brokerage":{"name":"Robinhood"}},{"id":"c2","disabled":false,"brokerage":{"name":"Fidelity"}}]"#;
+        let r = apply(&mut l, NOW + 1, &ACCOUNTS.replace("\"a2\"", "\"b7\""), &bodies(VTI), conns).unwrap();
+        assert_eq!(r.broken, [Broken { id: "c1".into(), name: "Robinhood".into() }]);
+        assert_eq!(l.accounts().len(), 2);
+        let ira: Account = l.get(ACCOUNT, &id).unwrap();
+        assert_eq!((ira.external_id.as_str(), ira.subtype.as_str()), ("st:b7", "roth_ira"));
     }
 }

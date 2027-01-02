@@ -13,21 +13,47 @@ function relay(): string | undefined {
 }
 const tok = () => ui.settings.sync_token ?? "";
 
-export async function connectSimplefin(setupToken: string): Promise<void> {
+/** Native commands reject with a plain string, everything else with an Error. */
+export function errText(e: unknown): string {
+  return (e as Error)?.message || String(e);
+}
+
+export interface SyncOutcome {
+  /** What the bank or broker needs you to fix. The rest of the data still came through. */
+  errors: string[];
+}
+
+/** Keep a failed sync visible in Settings until one works; toasts are gone in seconds. */
+async function recorded<T>(key: "bank" | "brokers", f: () => Promise<T>): Promise<T> {
+  await call("set_setting", { key: `${key}_tried_at`, value: Date.now() });
+  try {
+    return await f();
+  } catch (e) {
+    // Locking mid-sync ends it too; that isn't a problem with the bank.
+    if (!ui.locked) await call("set_setting", { key: `${key}_errors`, value: [errText(e)] });
+    throw e;
+  }
+}
+
+export async function connectSimplefin(setupToken: string): Promise<SyncOutcome> {
   const { url } = await call<{ url: string }>("simplefin_claim_url", { token: setupToken });
   const r = await http({ url, method: "POST", headers: { "content-length": "0" }, body: "" }, relay(), tok());
   if (r.status !== 200) throw new Error(r.status === 403 ? t("sf.tokenUsed") : `SimpleFIN error ${r.status}`);
   await call("simplefin_connect", { access_url: r.body.trim() });
-  await syncBanks();
+  return syncBanks();
 }
 
-export async function syncBanks(): Promise<{ new_transactions: number } | undefined> {
-  if (!ui.settings.simplefin_connected) return;
+export function syncBanks(): Promise<SyncOutcome> {
+  return recorded("bank", fetchBanks);
+}
+
+async function fetchBanks(): Promise<SyncOutcome> {
   const req = await call<{ url: string; auth: string }>("simplefin_request");
   const r = await http({ url: req.url, headers: { authorization: req.auth } }, relay(), tok());
   if (r.status === 403) throw new Error(t("sf.revoked"));
+  if (r.status === 402) throw new Error(t("sf.unpaid"));
   if (r.status !== 200) throw new Error(`SimpleFIN error ${r.status}`);
-  const res = await call("simplefin_apply", { body: r.body });
+  const res = await call<SyncOutcome>("simplefin_apply", { body: r.body });
   await call("set_setting", { key: "bank_synced_at", value: Date.now() });
   return res;
 }
@@ -53,26 +79,35 @@ export async function connectSnaptrade(clientId: string, consumerKey: string): P
   }
 }
 
-/** The SnapTrade page where you link Robinhood, Fidelity and others (expires in 5 minutes). */
-export async function snaptradePortal(): Promise<string> {
-  const body = JSON.parse(await snap("POST", "/api/v1/snapTrade/login"));
+/** The SnapTrade page where you link Robinhood, Fidelity and others (expires in 5 minutes).
+ *  With a connection id it repairs that connection, which keeps its accounts. */
+export async function snaptradePortal(reconnect?: string): Promise<string> {
+  const body = JSON.parse(await snap("POST", "/api/v1/snapTrade/login", reconnect ? { reconnect } : undefined));
   if (!body.redirectURI) throw new Error(t("st.noPortal"));
   return body.redirectURI as string;
 }
 
-export async function syncBrokers(): Promise<{ accounts: number; holdings: number } | undefined> {
+export function syncBrokers(): Promise<SyncOutcome> {
+  return recorded("brokers", fetchBrokers);
+}
+
+async function fetchBrokers(): Promise<SyncOutcome> {
   const accounts = await snap("GET", "/api/v1/accounts");
   const list: any[] = (() => {
     const v = JSON.parse(accounts);
     return Array.isArray(v) ? v : (v.results ?? []);
   })();
-  const holdings: Record<string, string> = {};
+  const positions: Record<string, string | null> = {};
+  let failed = "";
   for (const a of list) {
     if (!a?.id) continue;
-    holdings[a.id] = await snap("GET", `/api/v1/accounts/${a.id}/holdings`).catch(() => "null");
+    positions[a.id] = await snap("GET", `/api/v1/accounts/${a.id}/positions/all`).catch((e) => ((failed = errText(e)), null));
   }
-  const res = await call<{ accounts: number; holdings: number }>("snaptrade_apply", { accounts, holdings });
-  return res;
+  const connections = await snap("GET", "/api/v1/authorizations").catch(() => "[]");
+  const res = await call<{ broken: { id: string; name: string }[]; stale: string[] }>("snaptrade_apply", { accounts, positions, connections });
+  const errors = res.stale.length ? [t("st.stale", { names: res.stale.join(", "), why: failed || t("st.badReply") })] : [];
+  if (errors.length) await call("set_setting", { key: "brokers_errors", value: errors });
+  return { errors: [...res.broken.map((b) => t("st.broken", { name: b.name })), ...errors] };
 }
 
 export async function refreshPrices(): Promise<number> {
@@ -123,6 +158,8 @@ function deviceToken(): string {
 async function api(path: string, init: RequestInit = {}): Promise<any> {
   const base = (ui.settings.sync_server as string).replace(/\/$/, "");
   const r = await fetch(base + path, {
+    // Without a limit, one request cut off while the phone slept would block every later sync.
+    signal: AbortSignal.timeout(60_000),
     ...init,
     headers: { "content-type": "application/json", authorization: `Bearer ${deviceToken()}`, ...(init.headers ?? {}) },
   });
@@ -176,30 +213,59 @@ async function syncOnce(): Promise<void> {
 // ---------- the automatic loop ----------
 
 let timer: ReturnType<typeof setInterval> | undefined;
-let running = false;
+let running: Promise<string[]> | undefined;
 
-export async function runAuto(force = false): Promise<void> {
-  if (running || ui.locked) return;
-  running = true;
+/** Time to sync again? After a failed try, wait an hour: SimpleFIN turns off a connection that
+ *  asks more than about 24 times a day. */
+export function due(now: number, syncedAt = 0, triedAt = 0, every = 0): boolean {
+  return now - syncedAt > every && now - triedAt > HOUR;
+}
+
+/** Sync whatever is due, or everything with `force`. Returns what went wrong. */
+export async function runAuto(force = false): Promise<string[]> {
+  if (running) {
+    const errors = await running;
+    if (!force) return errors;
+  }
+  running ??= autoOnce(force).finally(() => (running = undefined));
+  return running;
+}
+
+async function autoOnce(force: boolean): Promise<string[]> {
+  const errors: string[] = [];
+  if (ui.locked) return errors;
+  const attempt = async (f: () => Promise<SyncOutcome | void>) => {
+    try {
+      errors.push(...((await f())?.errors ?? []));
+    } catch (e) {
+      errors.push(errText(e));
+    }
+  };
   try {
     ui.settings = await call("settings");
     const s = ui.settings;
     const now = Date.now();
     if (navigator.onLine) {
-      if (force || now - (s.devices_synced_at ?? 0) > 5 * 60_000) await syncDevices().catch((e) => toast(e.message, "error"));
-      if (s.simplefin_connected && (force || now - (s.bank_synced_at ?? 0) > 4 * HOUR)) await syncBanks().catch((e) => toast(e.message, "error"));
-      if (s.snaptrade_connected && (force || now - (s.brokers_synced_at ?? 0) > 6 * HOUR)) await syncBrokers().catch((e) => toast(e.message, "error"));
+      if (force || now - (s.devices_synced_at ?? 0) > 5 * 60_000) await attempt(syncDevices);
+      if (s.simplefin_connected && (force || due(now, s.bank_synced_at, s.bank_tried_at, 4 * HOUR))) await attempt(syncBanks);
+      if (s.snaptrade_connected && (force || due(now, s.brokers_synced_at, s.brokers_tried_at, 6 * HOUR))) await attempt(syncBrokers);
       if (s.auto_prices !== false && (force || now - (s.prices_at ?? 0) > HOUR)) await refreshPrices().catch(() => {});
     }
+    if (ui.locked) return [];
     await call("snapshot");
-    await budgetAlerts();
+    ui.settings = await call("settings");
+    // Show the new numbers now; the steps below can wait on a permission prompt or a slow upload.
+    refresh();
+    if (errors.length) toast(errors[0], "error");
+    budgetAlerts().catch(() => {});
     if (navigator.onLine) await runDue((tg, e) => notify(t("backup.failedTitle"), `${tg.name}: ${e}`)).catch(() => {});
     ui.settings = await call("settings");
     ui.lastAuto = Date.now();
     refresh();
-  } finally {
-    running = false;
+  } catch (e) {
+    if (!ui.locked) errors.push(errText(e));
   }
+  return errors;
 }
 
 async function budgetAlerts(): Promise<void> {
@@ -217,14 +283,22 @@ export function startAuto(): void {
   runAuto();
   timer = setInterval(() => runAuto(), 15 * 60_000);
   window.addEventListener("online", onOnline);
+  document.addEventListener("visibilitychange", onVisible);
 }
 
 export function stopAuto(): void {
   clearInterval(timer);
   window.removeEventListener("online", onOnline);
+  document.removeEventListener("visibilitychange", onVisible);
 }
 
 function onOnline() {
   ui.online = true;
-  runAuto(true);
+  // Only what's due: phones go on and offline many times a day.
+  runAuto();
+}
+
+// Timers stop while a phone has the app in the background, so catch up when it comes back.
+function onVisible() {
+  if (document.visibilityState === "visible" && !ui.locked) runAuto();
 }
